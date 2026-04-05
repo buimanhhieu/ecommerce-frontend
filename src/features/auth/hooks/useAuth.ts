@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { authService } from './authService';
+import { authService } from '../services/authService';
 import { useAuthStore } from '@/stores/authStore';
+import { ApiResponse, AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
 
 export const useLogin = () => {
   const setUser = useAuthStore((state) => state.setUser);
-  return useMutation({
+  return useMutation<ApiResponse<AuthTokens>, Error, LoginPayload>({
     mutationFn: authService.login,
     onSuccess: (res) => {
       if (res.success && res.data) {
@@ -17,14 +18,14 @@ export const useLogin = () => {
 };
 
 export const useRegister = () => {
-  return useMutation({
+  return useMutation<ApiResponse<null>, Error, RegisterPayload>({
     mutationFn: authService.register,
   });
 };
 
 export const useLogout = () => {
   const logoutStore = useAuthStore((state) => state.logout);
-  return useMutation({
+  return useMutation<ApiResponse<null>, Error, void>({
     mutationFn: authService.logout,
     onSuccess: () => {
       logoutStore();
