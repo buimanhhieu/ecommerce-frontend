@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { ProtectedRoute } from './ProtectedRoute';
+import MainLayout from '@/components/layout/MainLayout';
+import PageSkeleton from '@/components/common/PageSkeleton';
 
 // Lazy loading all pages
 const HomePage = lazy(() => import('@/pages/HomePage'));
@@ -21,15 +23,14 @@ const ProfilePage = lazy(() => import('@/features/user/pages/ProfilePage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
 
-// Placeholder Skeleton 
-const PageSkeleton = () => <div className="p-8 text-center">Loading...</div>;
 
 export default function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={<HomePage />} />
+        <Route element={<MainLayout />}>
+          {/* Public Routes */}
+          <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -51,8 +52,9 @@ export default function AppRoutes() {
           <Route path="/seller/orders" element={<SellerOrdersPage />} />
         </Route>
 
-        {/* 404 */}
-        <Route path="*" element={<NotFoundPage />} />
+          {/* 404 */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Routes>
     </Suspense>
   );
