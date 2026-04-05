@@ -20,7 +20,7 @@ export default function EmptyState({ icon, title, description, actionLabel, onAc
       {actionLabel && onAction && (
         <button 
           onClick={onAction}
-          className="rounded-md bg-blue-600 px-6 py-2 font-medium text-white shadow hover:bg-blue-700 transition"
+          className="rounded-md bg-primary px-6 py-2 font-medium text-primary-foreground shadow hover:bg-primary/90 transition"
         >
           {actionLabel}
         </button>

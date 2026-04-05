@@ -95,13 +95,13 @@ export default function RegisterPage() {
           <button 
             type="submit" 
             disabled={isPending}
-            className="mt-2 w-full rounded bg-blue-600 py-2 text-white disabled:opacity-50"
+            className="mt-2 w-full rounded bg-primary py-2 text-primary-foreground disabled:opacity-50"
           >
             {isPending ? 'Đang xử lý...' : 'Đăng ký'}
           </button>
         </form>
         <p className="mt-4 text-center text-sm">
-          Đã có tài khoản? <Link to="/login" className="text-blue-600 hover:underline">Đăng nhập</Link>
+          Đã có tài khoản? <Link to="/login" className="text-primary hover:underline">Đăng nhập</Link>
         </p>
       </div>
     </div>

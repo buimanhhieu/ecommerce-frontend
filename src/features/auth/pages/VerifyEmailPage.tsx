@@ -60,7 +60,7 @@ export default function VerifyEmailPage() {
           <button 
             type="submit" 
             disabled={isPending}
-            className="mt-2 w-full rounded bg-blue-600 py-2 text-white disabled:opacity-50"
+            className="mt-2 w-full rounded bg-primary py-2 text-primary-foreground disabled:opacity-50"
           >
             {isPending ? 'Đang xử lý...' : 'Xác thực'}
           </button>

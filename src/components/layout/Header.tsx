@@ -27,8 +27,8 @@ export default function Header() {
             <Menu className="h-6 w-6" />
           </button>
           <Link to="/" className="flex items-center gap-2">
-            <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-              E-Shop
+            <span className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-orange-400 bg-clip-text text-transparent">
+              ZORA
             </span>
           </Link>
         </div>
@@ -60,11 +60,11 @@ export default function Header() {
             <>
               <button className="relative hidden p-2 text-foreground/80 hover:text-primary transition-colors sm:block">
                 <Bell className="h-6 w-6" />
-                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-blue-600 border-2 border-background"></span>
+                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-primary border-2 border-background"></span>
               </button>
               
               <div className="group relative flex items-center">
-                <button className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-100 to-indigo-100 text-blue-700 ring-2 ring-transparent transition-all group-hover:ring-blue-200">
+                <button className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-600 ring-2 ring-transparent transition-all group-hover:ring-orange-200">
                   <UserIcon className="h-5 w-5" />
                 </button>
                 {/* Dropdown menu */}
@@ -83,8 +83,8 @@ export default function Header() {
             </>
           ) : (
             <div className="hidden items-center gap-4 sm:flex">
-              <Link to="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">Đăng nhập</Link>
-              <Link to="/register" className="rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 transition-colors">
+              <Link to="/login" className="text-sm font-medium hover:text-primary transition-colors">Đăng nhập</Link>
+              <Link to="/register" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors">
                 Đăng ký
               </Link>
             </div>

@@ -6,7 +6,7 @@ export default function Footer() {
       <div className="container mx-auto px-4 md:px-6">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4 lg:gap-16">
           <div className="space-y-4">
-            <h4 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">E-Shop</h4>
+            <h4 className="text-xl font-bold bg-gradient-to-r from-orange-500 to-orange-400 bg-clip-text text-transparent">ZORA</h4>
             <p className="text-sm text-muted-foreground leading-relaxed">
               Trải nghiệm mua sắm tuyệt vời nhất, đem lại giá trị và chất lượng hàng đầu. Chúng tôi luôn đồng hành cùng bạn.
             </p>
@@ -43,7 +43,7 @@ export default function Footer() {
         </div>
         
         <div className="mt-12 flex flex-col items-center justify-between border-t border-border pt-8 sm:flex-row text-xs text-muted-foreground">
-          <p>© {new Date().getFullYear()} E-Shop Platform. Bảo lưu mọi quyền.</p>
+          <p>© {new Date().getFullYear()} ZORA Platform. Bảo lưu mọi quyền.</p>
           <div className="mt-4 flex space-x-4 sm:mt-0">
             <Link to="#" className="hover:text-primary transition-colors">Facebook</Link>
             <Link to="#" className="hover:text-primary transition-colors">Twitter</Link>
