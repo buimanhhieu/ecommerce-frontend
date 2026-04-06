@@ -5,7 +5,7 @@ import { useCartStore } from '@/stores/cartStore';
 import { useLogout } from '@/features/auth/hooks/useAuth';
 
 export default function Header() {
-  const { user, isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
   const { items } = useCartStore();
   const { mutate: logout } = useLogout();
   const navigate = useNavigate();

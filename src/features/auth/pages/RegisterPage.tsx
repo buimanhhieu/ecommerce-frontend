@@ -9,8 +9,7 @@ const registerSchema = z.object({
   email: z.string().email('Email không hợp lệ'),
   password: z.string().min(6, 'Mật khẩu ít nhất 6 ký tự'),
   confirmPassword: z.string().min(6, 'Mật khẩu xác nhận ít nhất 6 ký tự'),
-  firstName: z.string().min(1, 'Họ không được để trống'),
-  lastName: z.string().min(1, 'Tên không được để trống'),
+  fullName: z.string().min(1, 'Họ tên không được để trống'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Mật khẩu xác nhận không khớp',
   path: ['confirmPassword'],
@@ -30,15 +29,22 @@ export default function RegisterPage() {
     registerUser({
       email: data.email,
       password: data.password,
-      firstName: data.firstName,
-      lastName: data.lastName,
+      fullName: data.fullName,
+      role: 'USER',
     }, {
       onSuccess: () => {
         toast.success('Đăng ký thành công! Vui lòng xác thực email.');
-        navigate('/verify-email');
+        navigate('/verify-email', { state: { email: data.email } });
       },
       onError: (err: any) => {
-        toast.error(err.response?.data?.message || 'Lỗi đăng ký');
+        const errorData = err.response?.data;
+        let errorMessage = errorData?.message || errorData?.error || (typeof errorData === 'string' ? errorData : 'Lỗi đăng ký. Vui lòng thử lại.');
+        
+        if (errorMessage === 'EMAIL_ALREADY_EXISTS') {
+          errorMessage = 'Email này đã được đăng ký. Vui lòng sử dụng email khác.';
+        }
+        
+        toast.error(errorMessage);
       }
     });
   };
@@ -48,23 +54,13 @@ export default function RegisterPage() {
       <div className="w-full max-w-md rounded-lg border p-6 shadow-sm">
         <h2 className="mb-6 text-center text-2xl font-bold">Đăng Ký</h2>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <label className="mb-1 block text-sm font-medium">Họ</label>
-              <input 
-                {...register('firstName')}
-                className="w-full rounded border px-3 py-2"
-              />
-              {errors.firstName && <span className="text-sm text-red-500">{errors.firstName.message}</span>}
-            </div>
-            <div className="flex-1">
-              <label className="mb-1 block text-sm font-medium">Tên</label>
-              <input 
-                {...register('lastName')}
-                className="w-full rounded border px-3 py-2"
-              />
-              {errors.lastName && <span className="text-sm text-red-500">{errors.lastName.message}</span>}
-            </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium">Họ và tên</label>
+            <input 
+              {...register('fullName')}
+              className="w-full rounded border px-3 py-2"
+            />
+            {errors.fullName && <span className="text-sm text-red-500">{errors.fullName.message}</span>}
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium">Email</label>

@@ -1,31 +1,31 @@
 import { useMutation } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { useAuthStore } from '@/stores/authStore';
-import { ApiResponse, AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
+import { AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
 
 export const useLogin = () => {
   const setUser = useAuthStore((state) => state.setUser);
-  return useMutation<ApiResponse<AuthTokens>, Error, LoginPayload>({
+  return useMutation<AuthTokens, Error, LoginPayload>({
     mutationFn: authService.login,
     onSuccess: (res) => {
-      if (res.success && res.data) {
-        localStorage.setItem('access_token', res.data.accessToken);
-        localStorage.setItem('refresh_token', res.data.refreshToken);
-        setUser(res.data.user);
+      if (res) {
+        localStorage.setItem('access_token', res.accessToken);
+        localStorage.setItem('refresh_token', res.refreshToken);
+        setUser(res.user);
       }
     },
   });
 };
 
 export const useRegister = () => {
-  return useMutation<ApiResponse<null>, Error, RegisterPayload>({
+  return useMutation<{email: string; message: string}, Error, RegisterPayload>({
     mutationFn: authService.register,
   });
 };
 
 export const useLogout = () => {
   const logoutStore = useAuthStore((state) => state.logout);
-  return useMutation<ApiResponse<null>, Error, void>({
+  return useMutation<string, Error, void>({
     mutationFn: authService.logout,
     onSuccess: () => {
       logoutStore();
