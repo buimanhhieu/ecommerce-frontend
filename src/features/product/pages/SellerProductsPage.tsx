@@ -22,14 +22,14 @@ export default function SellerProductsPage() {
     name: '',
     description: '',
     price: 0,
-    stockQuantity: 0,
+    stock: 0,
     categoryId: '',
   });
   const [imageFiles, setImageFiles] = useState<File[]>([]);
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ name: '', description: '', price: 0, stockQuantity: 0, categoryId: '' });
+    setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '' });
     setImageFiles([]);
     setShowModal(true);
   };
@@ -40,7 +40,7 @@ export default function SellerProductsPage() {
       name: product.name,
       description: product.description || '',
       price: product.price,
-      stockQuantity: product.stockQuantity,
+      stock: product.stock,
       categoryId: product.categoryId,
     });
     setImageFiles([]);
@@ -139,7 +139,7 @@ export default function SellerProductsPage() {
                   </td>
                   <td className="px-4 py-3 font-medium">{product.name}</td>
                   <td className="px-4 py-3 text-orange-500 font-semibold">{formatPrice(product.price)}</td>
-                  <td className="px-4 py-3">{product.stockQuantity}</td>
+                  <td className="px-4 py-3">{product.stock}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -224,8 +224,8 @@ export default function SellerProductsPage() {
                   <label className="mb-1 block text-sm font-medium">Số lượng kho</label>
                   <input
                     type="number"
-                    value={form.stockQuantity}
-                    onChange={(e) => setForm((f) => ({ ...f, stockQuantity: Number(e.target.value) }))}
+                    value={form.stock}
+                    onChange={(e) => setForm((f) => ({ ...f, stock: Number(e.target.value) }))}
                     className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     required
                     min={0}

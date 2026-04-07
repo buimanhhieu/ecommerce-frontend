@@ -39,7 +39,7 @@ export interface ProductVariant {
   color: string | null;
   size: string | null;
   additionalPrice: number;
-  stockQuantity: number;
+  stock: number;
 }
 
 export interface Product {
@@ -47,7 +47,7 @@ export interface Product {
   name: string;
   description?: string;
   price: number;
-  stockQuantity: number;
+  stock: number;
   images: string[];
   variants: ProductVariant[];
   categoryId: string;
@@ -70,7 +70,7 @@ export interface CreateProductPayload {
   name: string;
   description: string;
   price: number;
-  stockQuantity: number;
+  stock: number;
   categoryId: string;
 }
 
@@ -78,7 +78,7 @@ export interface UpdateProductPayload {
   name?: string;
   description?: string;
   price?: number;
-  stockQuantity?: number;
+  stock?: number;
   categoryId?: string;
 }
 

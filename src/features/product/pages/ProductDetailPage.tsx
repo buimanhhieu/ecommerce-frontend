@@ -138,8 +138,8 @@ export default function ProductDetailPage() {
 
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Kho:</span>
-            <span className={product.stockQuantity > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
-              {product.stockQuantity > 0 ? `Còn ${product.stockQuantity} sản phẩm` : 'Hết hàng'}
+            <span className={product.stock > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
+              {product.stock > 0 ? `Còn ${product.stock} sản phẩm` : 'Hết hàng'}
             </span>
           </div>
 
@@ -162,7 +162,7 @@ export default function ProductDetailPage() {
           )}
 
           {/* Quantity + Add to Cart */}
-          {product.stockQuantity > 0 && (
+          {product.stock > 0 && (
             <div className="flex items-center gap-4 pt-2">
               <div className="flex items-center rounded-lg border border-border">
                 <button
@@ -173,7 +173,7 @@ export default function ProductDetailPage() {
                 </button>
                 <span className="min-w-[3rem] text-center text-sm font-medium">{quantity}</span>
                 <button
-                  onClick={() => setQuantity((q) => Math.min(product.stockQuantity, q + 1))}
+                  onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
                   className="px-3 py-2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <Plus className="h-4 w-4" />

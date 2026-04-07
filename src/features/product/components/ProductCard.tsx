@@ -38,7 +38,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
       </button>
 
       {/* Quick Add to Cart (Bottom Center of Image) */}
-      {onAddToCart && product.status === 'ACTIVE' && product.stockQuantity > 0 && (
+      {onAddToCart && product.status === 'ACTIVE' && product.stock > 0 && (
         <button
           onClick={(e) => {
             e.preventDefault();
@@ -65,11 +65,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
             <span className="text-lg font-bold text-primary tracking-tight">
               {formatPrice(product.price)}
             </span>
-            {product.stockQuantity <= 5 && product.stockQuantity > 0 ? (
+            {product.stock <= 5 && product.stock > 0 ? (
               <span className="text-[10px] font-bold uppercase tracking-wider text-red-500 bg-red-50 px-2 py-0.5 rounded-full">
-                Còn {product.stockQuantity}
+                Còn {product.stock}
               </span>
-            ) : product.stockQuantity === 0 ? (
+            ) : product.stock === 0 ? (
               <span className="text-[10px] font-bold uppercase tracking-wider text-secondary/50 bg-secondary/5 px-2 py-0.5 rounded-full">Hết hàng</span>
             ) : null}
           </div>
