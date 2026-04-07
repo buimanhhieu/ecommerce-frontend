@@ -15,6 +15,7 @@ const ProductDetailPage = lazy(() => import('@/features/product/pages/ProductDet
 const SellerProductsPage = lazy(() => import('@/features/product/pages/SellerProductsPage'));
 
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
+const CheckoutPage = lazy(() => import('@/features/order/pages/CheckoutPage'));
 const OrderListPage = lazy(() => import('@/features/order/pages/OrderListPage'));
 const OrderDetailPage = lazy(() => import('@/features/order/pages/OrderDetailPage'));
 const SellerOrdersPage = lazy(() => import('@/features/order/pages/SellerOrdersPage'));
@@ -40,6 +41,7 @@ export default function AppRoutes() {
         {/* Protected Routes (USER + SELLER) */}
         <Route element={<ProtectedRoute />}>
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders" element={<OrderListPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
