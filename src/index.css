@@ -1,8 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 @layer base {
   :root {
@@ -16,11 +16,11 @@
     --popover-foreground: 222.2 47.4% 11.2%;
 
     /* Vibrant Orange */
-    --primary: #f97316;
+    --primary: #FF6B35;
     --primary-foreground: #ffffff;
 
     /* Navy Blue */
-    --secondary: #102a43;
+    --secondary: #0A2540;
     --secondary-foreground: #ffffff;
 
     --muted: 210 40% 98%;
@@ -49,10 +49,10 @@
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: #f97316;
+    --primary: #FF6B35;
     --primary-foreground: #ffffff;
 
-    --secondary: #102a43;
+    --secondary: #0A2540;
     --secondary-foreground: #ffffff;
 
     --muted: 217.2 32.6% 17.5%;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart } from 'lucide-react';
+import { ShoppingCart, Heart } from 'lucide-react';
 import type { Product } from '@/types/api.types';
 import { formatPrice } from '@/utils/format';
 import RatingStars from '@/components/common/RatingStars';
@@ -32,16 +32,22 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
         )}
       </Link>
 
-      {/* Quick Add to Cart (hover overlay) */}
+      {/* Favorite Icon (Top Right) */}
+      <button className="absolute right-6 top-6 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-secondary shadow-sm opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:scale-110 hover:text-red-500 z-10">
+        <Heart className="h-4 w-4 stroke-[1.5]" />
+      </button>
+
+      {/* Quick Add to Cart (Bottom Center of Image) */}
       {onAddToCart && product.status === 'ACTIVE' && product.stockQuantity > 0 && (
         <button
           onClick={(e) => {
             e.preventDefault();
             onAddToCart(product);
           }}
-          className="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white shadow-lg opacity-0 transition-all duration-300 group-hover:opacity-100 hover:scale-110 hover:bg-orange-600"
+          className="absolute bottom-[calc(40%+1rem)] left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg opacity-0 transition-all duration-300 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 hover:bg-orange-600 hover:scale-105 z-10"
         >
           <ShoppingCart className="h-4 w-4 stroke-[2]" />
+          Thêm vào giỏ
         </button>
       )}
 
