@@ -1,42 +1,95 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { productService } from '@/features/product/services/productService';
-import { Product, ProductListResponse, CreateProductPayload, UpdateProductPayload } from '@/types/api.types';
+import type {
+  Product,
+  ProductsResponse,
+  CreateProductPayload,
+  UpdateProductPayload,
+  ProductReview,
+  CreateReviewPayload,
+} from '@/types/api.types';
 
-// Stale time 2 minutes (120000 ms)
-const STALE_TIME = 120000;
+const STALE_TIME = 2 * 60 * 1000; // 2 minutes
 
-export const useProducts = (page: number = 1, limit: number = 12) => {
-  return useQuery<ProductListResponse>(
-    ['products', page, limit],
-    () => productService.getProducts(page, limit),
-    { staleTime: STALE_TIME }
-  );
+// ─── Queries ────────────────────────────────────────────────────
+
+export const useProducts = (params?: { page?: number; size?: number; keyword?: string; categoryId?: string }) => {
+  return useQuery<ProductsResponse>({
+    queryKey: ['products', params],
+    queryFn: () => productService.getAll(params),
+    staleTime: STALE_TIME,
+  });
 };
 
-export const useProduct = (id: string) => {
-  return useQuery<Product>(['product', id], () => productService.getProduct(id), { staleTime: STALE_TIME });
+export const useProductDetail = (id: string) => {
+  return useQuery<Product>({
+    queryKey: ['product', id],
+    queryFn: () => productService.getById(id),
+    staleTime: STALE_TIME,
+    enabled: !!id,
+  });
 };
+
+export const useProductReviews = (productId: string) => {
+  return useQuery<ProductReview[]>({
+    queryKey: ['productReviews', productId],
+    queryFn: () => productService.getReviews(productId),
+    enabled: !!productId,
+  });
+};
+
+// ─── Mutations ──────────────────────────────────────────────────
 
 export const useCreateProduct = () => {
   const queryClient = useQueryClient();
-  return useMutation((payload: CreateProductPayload) => productService.createProduct(payload), {
-    onSuccess: () => queryClient.invalidateQueries(['products']),
+  return useMutation({
+    mutationFn: (payload: CreateProductPayload) => productService.create(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+    },
   });
 };
 
 export const useUpdateProduct = () => {
   const queryClient = useQueryClient();
-  return useMutation((params: { id: string; payload: UpdateProductPayload }) => productService.updateProduct(params.id, params.payload), {
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries(['product', variables.id]);
-      queryClient.invalidateQueries(['products']);
+  return useMutation({
+    mutationFn: (params: { id: string; payload: UpdateProductPayload }) =>
+      productService.update(params.id, params.payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['product', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
     },
   });
 };
 
 export const useDeleteProduct = () => {
   const queryClient = useQueryClient();
-  return useMutation((id: string) => productService.deleteProduct(id), {
-    onSuccess: () => queryClient.invalidateQueries(['products']),
+  return useMutation({
+    mutationFn: (id: string) => productService.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+    },
+  });
+};
+
+export const useUploadProductImages = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { id: string; files: File[] }) =>
+      productService.uploadImages(params.id, params.files),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['product', variables.id] });
+    },
+  });
+};
+
+export const useCreateReview = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { productId: string; payload: CreateReviewPayload }) =>
+      productService.createReview(params.productId, params.payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['productReviews', variables.productId] });
+    },
   });
 };

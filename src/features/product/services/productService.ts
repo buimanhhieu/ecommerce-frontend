@@ -1,24 +1,44 @@
-import axiosInstance from '@/lib/axios';
-import { Product, ProductListResponse, CreateProductPayload, UpdateProductPayload } from '@/types/api.types';
+import api from '@/lib/axios';
+import type {
+  Product,
+  ProductsResponse,
+  CreateProductPayload,
+  UpdateProductPayload,
+  ProductReview,
+  CreateReviewPayload,
+} from '@/types/api.types';
+
+const BASE = '/api/products';
 
 export const productService = {
-  getProducts: async (page: number = 0, size: number = 20) => {
-    const response = await axiosInstance.get<ProductListResponse>(`/api/products?page=${page}&size=${size}`);
-    return response.data;
+  getAll: (params?: { page?: number; size?: number; keyword?: string; categoryId?: string }) =>
+    api.get<ProductsResponse>(BASE, { params }).then((r) => r.data),
+
+  getById: (id: string) =>
+    api.get<Product>(`${BASE}/${id}`).then((r) => r.data),
+
+  create: (payload: CreateProductPayload) =>
+    api.post<Product>(BASE, payload).then((r) => r.data),
+
+  update: (id: string, payload: UpdateProductPayload) =>
+    api.put<Product>(`${BASE}/${id}`, payload).then((r) => r.data),
+
+  delete: (id: string) =>
+    api.delete<Product>(`${BASE}/${id}`).then((r) => r.data),
+
+  uploadImages: (id: string, files: File[]) => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    return api
+      .post<string[]>(`${BASE}/${id}/images`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data);
   },
-  getProduct: async (id: string) => {
-    const response = await axiosInstance.get<Product>(`/api/products/${id}`);
-    return response.data;
-  },
-  createProduct: async (payload: CreateProductPayload) => {
-    const response = await axiosInstance.post<Product>(`/api/products`, payload);
-    return response.data;
-  },
-  updateProduct: async (id: string, payload: UpdateProductPayload) => {
-    const response = await axiosInstance.put<Product>(`/api/products/${id}`, payload);
-    return response.data;
-  },
-  deleteProduct: async (id: string) => {
-    await axiosInstance.delete(`/api/products/${id}`);
-  },
+
+  getReviews: (productId: string) =>
+    api.get<ProductReview[]>(`${BASE}/${productId}/reviews`).then((r) => r.data),
+
+  createReview: (productId: string, payload: CreateReviewPayload) =>
+    api.post<ProductReview>(`${BASE}/${productId}/reviews`, payload).then((r) => r.data),
 };
