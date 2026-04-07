@@ -1,0 +1,47 @@
+import api from '@/lib/axios';
+
+export interface CartResponse {
+  success: boolean;
+  data: {
+    userId: string;
+    items: CartItemResponse[];
+    totalQuantity: number;
+    totalPrice: number;
+  };
+  message: string;
+}
+
+export interface CartItemResponse {
+  id: string;
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  subtotal: number;
+}
+
+export interface AddCartItemPayload {
+  productId: string;
+  quantity: number;
+  variantId?: string;
+}
+
+export const cartService = {
+  getCart: () => api.get<CartResponse>('/api/cart').then((r) => r.data),
+
+  addItem: (payload: AddCartItemPayload) =>
+    api.post<{ success: boolean; message: string }>('/api/cart/items', payload).then((r) => r.data),
+
+  updateItem: (itemId: string, quantity: number) =>
+    api
+      .put<{ success: boolean; message: string }>(`/api/cart/items/${itemId}`, null, {
+        params: { quantity },
+      })
+      .then((r) => r.data),
+
+  removeItem: (itemId: string) =>
+    api.delete<{ success: boolean; message: string }>(`/api/cart/items/${itemId}`).then((r) => r.data),
+
+  clearCart: () =>
+    api.delete<{ success: boolean; message: string }>('/api/cart').then((r) => r.data),
+};
