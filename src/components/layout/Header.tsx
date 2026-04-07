@@ -9,7 +9,7 @@ import { useLogout } from '@/features/auth/hooks/useAuth';
 
 export default function Header() {
   const { isAuthenticated, user } = useAuthStore();
-  const { totalItems: localTotalItems } = useCartStore();
+  const items = useCartStore((state) => state.items);
   const { data: serverCart } = useCart();
   const { mutate: logout } = useLogout();
   const navigate = useNavigate();
@@ -26,9 +26,9 @@ export default function Header() {
     navigate('/login');
   };
 
-  const cartItemCount = isAuthenticated && serverCart?.data
-    ? serverCart.data.totalQuantity
-    : localTotalItems();
+  const cartItemCount = isAuthenticated && serverCart?.data?.items
+    ? serverCart.data.items.reduce((sum, item) => sum + item.quantity, 0)
+    : items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <motion.header
