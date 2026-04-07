@@ -70,7 +70,7 @@ export default function Header() {
                 {/* Dropdown menu */}
                 <div className="absolute right-0 top-full mt-2 hidden w-48 flex-col rounded-md border border-border bg-popover p-1 shadow-md group-hover:flex animate-accordion-down">
                   <div className="px-3 py-2 text-sm text-foreground/80 border-b border-border mb-1">
-                    Xin chào, <span className="font-semibold">{user?.firstName || user?.email?.split('@')[0]}</span>
+                    Xin chào, <span className="font-semibold">{user?.fullName || user?.email?.split('@')[0]}</span>
                   </div>
                   <Link to="/profile" className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground">
                     <UserIcon className="h-4 w-4" /> Tài khoản của tôi
