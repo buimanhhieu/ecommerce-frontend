@@ -32,19 +32,30 @@ export interface RegisterPayload {
   role: string;
 }
 
-// Product related types
+// ─── Product ────────────────────────────────────────────────────
+
+export interface ProductVariant {
+  id?: string;
+  color: string | null;
+  size: string | null;
+  additionalPrice: number;
+  stockQuantity: number;
+}
+
 export interface Product {
   id: string;
   name: string;
-  description: string;
+  description?: string;
   price: number;
-  imageUrl: string;
-  rating: number; // average rating (e.g., 4.5)
-  reviewCount: number; // number of reviews
+  stockQuantity: number;
+  images: string[];
+  variants: ProductVariant[];
+  categoryId: string;
   sellerId: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'DISABLED';
 }
 
-export interface ProductListResponse {
+export interface ProductsResponse {
   content: Product[];
   pageable: {
     pageNumber: number;
@@ -59,12 +70,39 @@ export interface CreateProductPayload {
   name: string;
   description: string;
   price: number;
-  imageUrl: string;
+  stockQuantity: number;
+  categoryId: string;
 }
 
 export interface UpdateProductPayload {
   name?: string;
   description?: string;
   price?: number;
-  imageUrl?: string;
+  stockQuantity?: number;
+  categoryId?: string;
+}
+
+// ─── Product Review ─────────────────────────────────────────────
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  userId: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface CreateReviewPayload {
+  rating: number;
+  comment: string;
+}
+
+// ─── Category ───────────────────────────────────────────────────
+
+export interface Category {
+  id: string;
+  name: string;
+  parentId: string | null;
+  children?: Category[];
 }
