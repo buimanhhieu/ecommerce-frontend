@@ -31,6 +31,7 @@ export default function ProductListPage() {
       if (isAuthenticated) {
         serverAddToCart.mutate({
           productId: product.id,
+          price: product.price,
           quantity: 1,
         });
       } else {

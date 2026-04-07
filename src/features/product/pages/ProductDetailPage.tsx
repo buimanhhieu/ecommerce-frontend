@@ -60,6 +60,7 @@ export default function ProductDetailPage() {
     if (isAuthenticated) {
       serverAddToCart.mutate({
         productId: product.id,
+        price: product.price,
         quantity,
       });
     } else {

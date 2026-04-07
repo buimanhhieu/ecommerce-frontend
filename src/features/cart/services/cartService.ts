@@ -23,6 +23,7 @@ export interface CartItemResponse {
 export interface AddCartItemPayload {
   productId: string;
   quantity: number;
+  price: number;
   variantId?: string;
 }
 
