@@ -1,6 +1,9 @@
 import { useState, useCallback } from 'react';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useCartStore } from '@/stores/cartStore';
+import { useAuthStore } from '@/stores/authStore';
+import { useAddToCart } from '@/features/cart/hooks/useCart';
+import { toast } from 'sonner';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import ProductFilters from '@/features/product/components/ProductFilters';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
@@ -20,18 +23,28 @@ export default function ProductListPage() {
   });
 
   const addItem = useCartStore((s) => s.addItem);
+  const { isAuthenticated } = useAuthStore();
+  const serverAddToCart = useAddToCart();
 
   const handleAddToCart = useCallback(
     (product: Product) => {
-      addItem({
-        productId: product.id,
-        name: product.name,
-        price: product.price,
-        image: product.images?.[0] || '',
-        quantity: 1,
-      });
+      if (isAuthenticated) {
+        serverAddToCart.mutate({
+          productId: product.id,
+          quantity: 1,
+        });
+      } else {
+        addItem({
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          image: product.images?.[0] || '',
+          quantity: 1,
+        });
+        toast.success('Đã thêm vào giỏ hàng!');
+      }
     },
-    [addItem]
+    [addItem, isAuthenticated, serverAddToCart]
   );
 
   const handleFilter = useCallback((params: { keyword?: string; categoryId?: string; sort?: string }) => {

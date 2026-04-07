@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useProductDetail, useProductReviews, useCreateReview } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
+import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
 import { formatPrice, formatDate } from '@/utils/format';
 import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft, Star } from 'lucide-react';
@@ -16,6 +17,7 @@ export default function ProductDetailPage() {
   const { mutate: createReview, isPending: isReviewPending } = useCreateReview();
   const { isAuthenticated } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
+  const serverAddToCart = useAddToCart();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -55,14 +57,21 @@ export default function ProductDetailPage() {
   }
 
   const handleAddToCart = () => {
-    addItem({
-      productId: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.images?.[0] || '',
-      quantity,
-    });
-    toast.success('Đã thêm vào giỏ hàng!');
+    if (isAuthenticated) {
+      serverAddToCart.mutate({
+        productId: product.id,
+        quantity,
+      });
+    } else {
+      addItem({
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        image: product.images?.[0] || '',
+        quantity,
+      });
+      toast.success('Đã thêm vào giỏ hàng!');
+    }
   };
 
   const handleSubmitReview = (e: React.FormEvent) => {
