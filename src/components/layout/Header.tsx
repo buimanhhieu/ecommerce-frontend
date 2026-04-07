@@ -4,11 +4,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
+import { useCart } from '@/features/cart/hooks/useCart';
 import { useLogout } from '@/features/auth/hooks/useAuth';
 
 export default function Header() {
   const { isAuthenticated, user } = useAuthStore();
-  const { items } = useCartStore();
+  const { totalItems: localTotalItems } = useCartStore();
+  const { data: serverCart } = useCart();
   const { mutate: logout } = useLogout();
   const navigate = useNavigate();
 
@@ -24,7 +26,9 @@ export default function Header() {
     navigate('/login');
   };
 
-  const cartItemCount = items.length;
+  const cartItemCount = isAuthenticated && serverCart?.data
+    ? serverCart.data.totalQuantity
+    : localTotalItems();
 
   return (
     <motion.header
