@@ -31,8 +31,8 @@ export default function HomePage() {
                 transition={{ duration: 0.6, ease: "easeOut" }}
               >
                 <h1 className="text-4xl font-bold tracking-tight text-secondary sm:text-6xl lg:text-7xl">
-                  Định hình lại <br />
-                  không gian sống
+                  Thiết bị gia dụng <br />
+                  <span className="text-primary">thế hệ mới</span>
                 </h1>
               </motion.div>
               
@@ -42,7 +42,7 @@ export default function HomePage() {
                 transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
                 className="mt-6 max-w-lg text-lg leading-8 text-gray-600"
               >
-                Bộ sưu tập đồ gia dụng thiết kế tối giản & tinh tế. Không gian của bạn, phản chiếu con người bạn.
+                Tối ưu hoá không gian sống với bộ sưu tập Home Appliances mang thiết kế tối giản, công năng đa dạng và tiết kiệm năng lượng vượt trội.
               </motion.p>
               
               <motion.div 
@@ -52,16 +52,16 @@ export default function HomePage() {
                 className="mt-10 flex flex-wrap items-center gap-6"
               >
                 <Link
-                  to="/products"
+                  to="/products?category=home-appliances"
                   className="rounded-full bg-primary px-8 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-primary/20 hover:bg-orange-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-all duration-300 hover:scale-105"
                 >
-                  Khám phá ngay
+                  Mua sắm ngay
                 </Link>
                 <Link 
-                  to="/products?sort=newest" 
+                  to="/products?category=home-appliances&sort=newest" 
                   className="text-sm font-semibold leading-6 text-secondary flex items-center gap-2 group hover:text-primary transition-colors"
                 >
-                  Bộ sưu tập mới <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  Thiết bị mới ra mắt <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
               </motion.div>
             </div>
