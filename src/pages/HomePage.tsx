@@ -5,6 +5,20 @@ import { useProducts } from '@/features/product/hooks/useProducts';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 
+import heroBannerImg from '@/assets/hero-banner.jpg';
+import catDienThoai from '@/assets/cat-dien-thoai.jpg';
+import catLaptop from '@/assets/cat-laptop.jpg';
+import catThoiTrangNam from '@/assets/cat-thoi-trang-nam.jpg';
+import catThoiTrangNu from '@/assets/cat-thoi-trang-nu.jpg';
+import catDongHo from '@/assets/cat-dong-ho.jpg';
+import catGiayDep from '@/assets/cat-giay-dep.jpg';
+import catHomeAppliances from '@/assets/cat-home-appliances.jpg';
+import catMayAnh from '@/assets/cat-may-anh.jpg';
+import catSucKhoe from '@/assets/cat-suc-khoe.jpg';
+import catTheThao from '@/assets/cat-the-thao.jpg';
+import catDoChoi from '@/assets/cat-do-choi.jpg';
+import catXeCo from '@/assets/cat-xe-co.jpg';
+
 const UTILITIES = [
   { icon: Ticket, label: 'Voucher Giảm 50%', color: 'text-orange-500', bg: 'bg-orange-100' },
   { icon: Wallet, label: 'Thanh Toán Onl', color: 'text-blue-500', bg: 'bg-blue-100' },
@@ -17,18 +31,18 @@ const UTILITIES = [
 ];
 
 const MOCK_CATEGORIES = [
-  { name: 'Điện thoại & Phụ kiện', slug: 'dien-thoai', img: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=100&h=100&fit=crop' },
-  { name: 'Máy tính & Laptop', slug: 'laptop', img: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=100&h=100&fit=crop' },
-  { name: 'Thời trang Nam', slug: 'thoi-trang-nam', img: 'https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=100&h=100&fit=crop' },
-  { name: 'Thời trang Nữ', slug: 'thoi-trang-nu', img: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=100&h=100&fit=crop' },
-  { name: 'Đồng hồ', slug: 'dong-ho', img: 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=100&h=100&fit=crop' },
-  { name: 'Giày dép', slug: 'giay-dep', img: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100&h=100&fit=crop' },
-  { name: 'Thiết bị gia dụng', slug: 'home-appliances', img: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=100&h=100&fit=crop' },
-  { name: 'Máy ảnh', slug: 'may-anh', img: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=100&h=100&fit=crop' },
-  { name: 'Sức khỏe & Sắc đẹp', slug: 'suc-khoe', img: 'https://images.unsplash.com/photo-1596462502278-27bf85033e5a?w=100&h=100&fit=crop' },
-  { name: 'Thể thao & Dã ngoại', slug: 'the-thao', img: 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=100&h=100&fit=crop' },
-  { name: 'Đồ chơi', slug: 'do-choi', img: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=100&h=100&fit=crop' },
-  { name: 'Ô tô, Xe máy', slug: 'xe-co', img: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=100&h=100&fit=crop' },
+  { name: 'Điện thoại & Phụ kiện', slug: 'dien-thoai', img: catDienThoai },
+  { name: 'Máy tính & Laptop', slug: 'laptop', img: catLaptop },
+  { name: 'Thời trang Nam', slug: 'thoi-trang-nam', img: catThoiTrangNam },
+  { name: 'Thời trang Nữ', slug: 'thoi-trang-nu', img: catThoiTrangNu },
+  { name: 'Đồng hồ', slug: 'dong-ho', img: catDongHo },
+  { name: 'Giày dép', slug: 'giay-dep', img: catGiayDep },
+  { name: 'Thiết bị gia dụng', slug: 'home-appliances', img: catHomeAppliances },
+  { name: 'Máy ảnh', slug: 'may-anh', img: catMayAnh },
+  { name: 'Sức khỏe & Sắc đẹp', slug: 'suc-khoe', img: catSucKhoe },
+  { name: 'Thể thao & Dã ngoại', slug: 'the-thao', img: catTheThao },
+  { name: 'Đồ chơi', slug: 'do-choi', img: catDoChoi },
+  { name: 'Ô tô, Xe máy', slug: 'xe-co', img: catXeCo },
 ];
 
 export default function HomePage() {
@@ -42,7 +56,7 @@ export default function HomePage() {
           <div 
             className="absolute inset-0 bg-cover bg-[center_top_-4rem] opacity-30 mix-blend-multiply" 
             style={{ 
-              backgroundImage: 'url("https://images.unsplash.com/photo-1555041469-a586c61ea9bc?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80")' 
+              backgroundImage: `url(${heroBannerImg})` 
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-transparent"></div>
