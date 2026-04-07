@@ -1,5 +1,7 @@
-import { ShoppingCart, Bell, User as UserIcon, Menu, Search, LogOut } from 'lucide-react';
+import { useState } from 'react';
+import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useLogout } from '@/features/auth/hooks/useAuth';
@@ -10,6 +12,13 @@ export default function Header() {
   const { mutate: logout } = useLogout();
   const navigate = useNavigate();
 
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  const { scrollY } = useScroll();
+  const headerHeight = useTransform(scrollY, [0, 100], ["80px", "64px"]);
+  const headerBg = useTransform(scrollY, [0, 100], ["rgba(255, 255, 255, 1)", "rgba(255, 255, 255, 0.85)"]);
+  const headerShadow = useTransform(scrollY, [0, 100], ["none", "0 4px 20px -2px rgba(0, 0, 0, 0.05)"]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -18,73 +27,90 @@ export default function Header() {
   const cartItemCount = items.length;
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-sm transition-all duration-300">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
+    <motion.header
+      style={{ height: headerHeight, backgroundColor: headerBg, boxShadow: headerShadow }}
+      className="sticky top-0 z-50 w-full border-b border-gray-100/50 backdrop-blur-md transition-shadow"
+    >
+      <div className="container mx-auto h-full px-6 flex items-center justify-between">
         
         {/* Left: Logo & Mobile Menu */}
-        <div className="flex items-center gap-4">
-          <button className="md:hidden p-2 text-foreground/80 hover:text-primary transition-colors">
-            <Menu className="h-6 w-6" />
+        <div className="flex items-center gap-6">
+          <button className="md:hidden p-2 text-secondary hover:text-primary transition-colors">
+            <Menu className="h-5 w-5" />
           </button>
           <Link to="/" className="flex items-center gap-2">
-            <span className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-orange-400 bg-clip-text text-transparent">
-              ZORA
-            </span>
+            <span className="text-2xl font-bold tracking-tight text-secondary">ZORA</span>
           </Link>
         </div>
 
-        {/* Middle: Search Bar (Desktop) */}
+        {/* Middle: Minimalist Search */}
         <div className="hidden flex-1 items-center justify-center px-8 md:flex">
-          <div className="relative w-full max-w-lg">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input 
-              type="text" 
-              placeholder="Tìm kiếm sản phẩm..." 
-              className="h-10 w-full rounded-full border border-input bg-background pl-10 pr-4 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-all"
-            />
+          <div className="relative flex items-center justify-center">
+            {isSearchOpen ? (
+              <motion.div
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: 300, opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                className="relative"
+              >
+                <input 
+                  type="text" 
+                  autoFocus
+                  onBlur={() => setIsSearchOpen(false)}
+                  placeholder="Tìm kiếm..." 
+                  className="h-10 w-full border-b border-secondary/20 bg-transparent pr-8 text-sm text-secondary placeholder:text-secondary/40 focus:border-primary focus:outline-none transition-colors"
+                />
+                <Search className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/40" />
+              </motion.div>
+            ) : (
+              <button 
+                onClick={() => setIsSearchOpen(true)}
+                className="p-2 text-secondary/60 hover:text-secondary transition-colors"
+              >
+                <Search className="h-5 w-5 stroke-[1.5]" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-4 md:gap-6">
-          <Link to="/cart" className="relative p-2 text-foreground/80 hover:text-primary transition-colors">
-            <ShoppingCart className="h-6 w-6" />
+        <div className="flex items-center gap-6">
+          <Link to="/cart" className="relative p-2 text-secondary/80 hover:text-primary transition-colors group">
+            <ShoppingCart className="h-5 w-5 stroke-[1.5]" />
             {cartItemCount > 0 && (
-              <span className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+              <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white shadow-sm transition-transform group-hover:scale-110">
                 {cartItemCount > 99 ? '99+' : cartItemCount}
               </span>
             )}
           </Link>
 
           {isAuthenticated ? (
-            <>
-              <button className="relative hidden p-2 text-foreground/80 hover:text-primary transition-colors sm:block">
-                <Bell className="h-6 w-6" />
-                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-primary border-2 border-background"></span>
+            <div className="group relative flex items-center">
+              <button className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary/5 text-secondary transition-colors hover:bg-secondary/10">
+                <UserIcon className="h-4 w-4 stroke-[1.5]" />
               </button>
-              
-              <div className="group relative flex items-center">
-                <button className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-orange-600 ring-2 ring-transparent transition-all group-hover:ring-orange-200">
-                  <UserIcon className="h-5 w-5" />
-                </button>
-                {/* Dropdown menu */}
-                <div className="absolute right-0 top-full mt-2 hidden w-48 flex-col rounded-md border border-border bg-popover p-1 shadow-md group-hover:flex animate-accordion-down">
-                  <div className="px-3 py-2 text-sm text-foreground/80 border-b border-border mb-1">
-                    Xin chào, <span className="font-semibold">{user?.fullName || user?.email?.split('@')[0]}</span>
-                  </div>
-                  <Link to="/profile" className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground">
-                    <UserIcon className="h-4 w-4" /> Tài khoản của tôi
-                  </Link>
-                  <button onClick={handleLogout} className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors">
-                    <LogOut className="h-4 w-4" /> Đăng xuất
-                  </button>
+              {/* Dropdown menu */}
+              <div className="absolute right-0 top-full mt-2 hidden w-48 flex-col rounded-xl border border-gray-100 bg-white p-2 shadow-minimal group-hover:flex animate-in fade-in zoom-in-95 duration-200">
+                <div className="px-3 py-2 text-xs font-medium text-secondary/60 uppercase tracking-widest border-b border-gray-100 mb-2">
+                  {user?.fullName || user?.email?.split('@')[0]}
                 </div>
+                <Link to="/profile" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors">
+                  <UserIcon className="h-4 w-4 stroke-[2]" /> Tài khoản
+                </Link>
+                {['SELLER', 'ADMIN'].includes(user?.role || '') && (
+                  <Link to="/seller/products" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors">
+                    <Package className="h-4 w-4 stroke-[2]" /> Kênh bán hàng
+                  </Link>
+                )}
+                <button onClick={handleLogout} className="flex mt-1 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors">
+                  <LogOut className="h-4 w-4 stroke-[2]" /> Đăng xuất
+                </button>
               </div>
-            </>
+            </div>
           ) : (
-            <div className="hidden items-center gap-4 sm:flex">
-              <Link to="/login" className="text-sm font-medium hover:text-primary transition-colors">Đăng nhập</Link>
-              <Link to="/register" className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-colors">
+            <div className="hidden items-center gap-6 sm:flex">
+              <Link to="/login" className="text-sm font-semibold tracking-wide text-secondary/80 hover:text-secondary transition-colors">Đăng nhập</Link>
+              <Link to="/register" className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow-sm hover:bg-primary/90 hover:shadow-minimal transition-all">
                 Đăng ký
               </Link>
             </div>
@@ -92,6 +118,6 @@ export default function Header() {
         </div>
         
       </div>
-    </header>
+    </motion.header>
   );
 }

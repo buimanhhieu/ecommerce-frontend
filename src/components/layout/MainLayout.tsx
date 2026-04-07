@@ -5,9 +5,9 @@ import { Toaster } from 'sonner';
 
 export default function MainLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-background">
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-secondary">
       <Header />
-      <main className="flex-1">
+      <main className="flex-1 w-full max-w-[1400px] mx-auto overflow-hidden">
         <Outlet />
       </main>
       <Footer />
