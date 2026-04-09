@@ -49,9 +49,15 @@ export interface Product {
   price: number;
   stock: number;
   images: string[];
-  variants: ProductVariant[];
-  categoryId: string;
+  variants?: ProductVariant[];
   sellerId: string;
+  categoryId?: string;
+  categoryName?: string;
+  ratingAvg?: number;
+  ratingCount?: number;
+  discountPercent?: number;
+  verified?: boolean;
+  createdAt?: string;
   status: 'ACTIVE' | 'INACTIVE' | 'DISABLED';
 }
 
@@ -105,4 +111,64 @@ export interface Category {
   name: string;
   parentId: string | null;
   children?: Category[];
+}
+
+// ─── Notification ────────────────────────────────────────────────
+
+export interface Notification {
+  id: string;
+  userId: string;
+  type: 'ORDER_CREATED' | 'PAYMENT_SUCCESS' | 'ORDER_SHIPPED' | 'PRODUCT_CREATED' | 'PROMOTION' | 'ORDER_UPDATE' | 'SYSTEM_ALERT';
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+// ─── Order (Full) ────────────────────────────────────────────────
+
+export interface ShippingAddress {
+  fullName: string;
+  phoneNumber: string;
+  street: string;
+  ward: string;
+  district: string;
+  province: string;
+  postalCode: string;
+  fullAddress?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  productName: string;
+  productImage: string | null;
+  quantity: number;
+  price: number;
+  variantId: string | null;
+  subtotal?: number;
+}
+
+export interface CreateOrderPayload {
+  totalPrice: number;
+  items: {
+    productId: string;
+    productName: string;
+    productImage: string | null;
+    quantity: number;
+    price: number;
+    variantId: string | null;
+  }[];
+  shippingAddress: ShippingAddress;
+}
+
+// ─── Chat Unread ─────────────────────────────────────────────────
+
+export interface ChatNewNotification {
+  conversationId: string;
+  fromUserId: string;
+  fromRole: string;
+  preview: string;
+  type: string;
+  timestamp: string;
 }

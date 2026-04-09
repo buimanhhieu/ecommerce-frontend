@@ -1,10 +1,11 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
 
 export const useLogin = () => {
   const setUser = useAuthStore((state) => state.setUser);
+  const qc = useQueryClient();
   return useMutation<AuthTokens, Error, LoginPayload>({
     mutationFn: authService.login,
     onSuccess: (res) => {
@@ -12,6 +13,7 @@ export const useLogin = () => {
         localStorage.setItem('access_token', res.accessToken);
         localStorage.setItem('refresh_token', res.refreshToken);
         setUser(res.user);
+        qc.removeQueries({ queryKey: ['cart'] });
       }
     },
   });
@@ -25,13 +27,18 @@ export const useRegister = () => {
 
 export const useLogout = () => {
   const logoutStore = useAuthStore((state) => state.logout);
+  const qc = useQueryClient();
+
+  const clearAllCache = () => {
+    logoutStore(); // xóa auth-storage trong localStorage (bao gồm avatarUrl)
+    qc.removeQueries({ queryKey: ['cart'] });
+    qc.removeQueries({ queryKey: ['user'] }); // xóa cache profile
+    qc.clear(); // xóa toàn bộ React Query cache
+  };
+
   return useMutation<string, Error, void>({
     mutationFn: authService.logout,
-    onSuccess: () => {
-      logoutStore();
-    },
-    onError: () => {
-      logoutStore(); // always clear store locally
-    },
+    onSuccess: clearAllCache,
+    onError: clearAllCache,
   });
 };

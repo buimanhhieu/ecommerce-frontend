@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -13,11 +14,28 @@ const ADDRESSES_KEY = ['user', 'addresses'];
 
 export function useProfile() {
   const { isAuthenticated } = useAuthStore();
-  return useQuery({
+  const updateUser = useAuthStore((s) => s.updateUser);
+  const query = useQuery({
     queryKey: PROFILE_KEY,
     queryFn: () => userService.getProfile(),
     enabled: isAuthenticated,
+    staleTime: 5 * 60 * 1000, // cache 5 phút — không refetch liên tục khi navigate
   });
+
+  // Sync profile data vào authStore (persist → localStorage) sau mỗi lần fetch thành công
+  // Không đặt trong select() vì sẽ gây infinite re-render
+  useEffect(() => {
+    const data = query.data;
+    if (!data) return;
+    const patch: Partial<Record<string, string>> = {};
+    if (data.avatarUrl) patch.avatarUrl = data.avatarUrl;
+    if (data.fullName) patch.fullName = data.fullName;
+    if (data.phone) patch.phone = data.phone;
+    if (Object.keys(patch).length) updateUser(patch);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.data]);
+
+  return query;
 }
 
 export function useUpdateProfile() {
@@ -34,9 +52,17 @@ export function useUpdateProfile() {
 
 export function useUploadAvatar() {
   const qc = useQueryClient();
+  const updateUser = useAuthStore((s) => s.updateUser);
   return useMutation({
-    mutationFn: (file: File) => userService.uploadAvatar(file),
-    onSuccess: () => {
+    mutationFn: async (file: File) => {
+      // Upload lên S3 + backend tự lưu URL vào DB, trả về URL string
+      const avatarUrl = await userService.uploadAvatar(file);
+      if (!avatarUrl) throw new Error('Không nhận được URL từ server');
+      return avatarUrl;
+    },
+    onSuccess: (avatarUrl: string) => {
+      // Sync vào authStore (localStorage) để không mất sau re-login
+      updateUser({ avatarUrl });
       qc.invalidateQueries({ queryKey: PROFILE_KEY });
       toast.success('Cập nhật ảnh đại diện thành công!');
     },

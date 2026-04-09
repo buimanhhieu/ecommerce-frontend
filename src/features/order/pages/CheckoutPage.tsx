@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight } from 'lucide-react';
+import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone } from 'lucide-react';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
@@ -13,6 +13,17 @@ function formatPrice(price: number) {
 
 type PaymentMethod = 'COD' | 'ONLINE';
 
+interface AddressForm {
+  fullName: string;
+  phoneNumber: string;
+  street: string;
+  ward: string;
+  district: string;
+  province: string;
+  postalCode: string;
+  note: string;
+}
+
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
@@ -22,9 +33,14 @@ export default function CheckoutPage() {
   const clearServerCart = useClearCart();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
-  const [address, setAddress] = useState({
+  const [address, setAddress] = useState<AddressForm>({
+    fullName: user?.fullName || '',
+    phoneNumber: user?.phone || '',
     street: '',
-    city: '',
+    ward: '',
+    district: '',
+    province: '',
+    postalCode: '',
     note: '',
   });
 
@@ -33,21 +49,60 @@ export default function CheckoutPage() {
   const total =
     isAuthenticated && serverCart?.data ? serverCart.data.totalPrice : localTotalPrice();
 
+  const handleChange = (field: keyof AddressForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setAddress((p) => ({ ...p, [field]: e.target.value }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      navigate('/login');
-      return;
-    }
+    if (!user) { navigate('/login'); return; }
     if (cartItems.length === 0) return;
 
+    const orderItems = cartItems.map((item: CartItemResponse | LocalCartItem) => {
+      if ('productId' in item && !('id' in item && typeof (item as CartItemResponse).id === 'string' && (item as CartItemResponse).productId)) {
+        // LocalCartItem
+        const local = item as LocalCartItem;
+        return {
+          productId: local.productId,
+          productName: local.name,
+          productImage: local.image || null,
+          quantity: local.quantity,
+          price: local.price,
+          variantId: null,
+        };
+      } else {
+        // CartItemResponse from server
+        const server = item as CartItemResponse;
+        return {
+          productId: server.productId,
+          productName: server.name,
+          productImage: null,
+          quantity: server.quantity,
+          price: server.price,
+          variantId: null,
+        };
+      }
+    });
+
     createOrder.mutate(
-      { userId: user.id, totalPrice: total },
       {
-        onSuccess: () => {
+        totalPrice: total,
+        items: orderItems,
+        shippingAddress: {
+          fullName: address.fullName,
+          phoneNumber: address.phoneNumber,
+          street: address.street,
+          ward: address.ward,
+          district: address.district,
+          province: address.province,
+          postalCode: address.postalCode,
+        },
+      },
+      {
+        onSuccess: (order) => {
           clearLocalCart();
           if (isAuthenticated) clearServerCart.mutate();
-          navigate('/orders');
+          navigate(`/orders/${order.id}`);
         },
       }
     );
@@ -59,10 +114,7 @@ export default function CheckoutPage() {
         <div className="text-center">
           <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h2 className="text-xl font-semibold text-gray-700">Giỏ hàng trống</h2>
-          <button
-            onClick={() => navigate('/products')}
-            className="mt-4 text-orange-500 font-medium hover:underline"
-          >
+          <button onClick={() => navigate('/products')} className="mt-4 text-orange-500 font-medium hover:underline">
             Quay lại mua sắm
           </button>
         </div>
@@ -73,7 +125,6 @@ export default function CheckoutPage() {
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
         <div className="mb-8">
           <nav className="flex items-center gap-2 text-sm text-gray-500 mb-4">
             <button onClick={() => navigate('/cart')} className="hover:text-orange-500 transition-colors">
@@ -87,8 +138,9 @@ export default function CheckoutPage() {
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left: Address + Payment */}
+            {/* Left */}
             <div className="lg:col-span-2 space-y-6">
+
               {/* Delivery Address */}
               <div className="bg-white rounded-2xl shadow-sm p-6">
                 <div className="flex items-center gap-2 mb-5">
@@ -96,45 +148,102 @@ export default function CheckoutPage() {
                   <h2 className="font-semibold text-gray-900">Địa chỉ giao hàng</h2>
                 </div>
 
-                <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="street" className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Địa chỉ cụ thể <span className="text-red-500">*</span>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <span className="flex items-center gap-1"><User className="w-3.5 h-3.5" /> Họ và tên <span className="text-red-500">*</span></span>
                     </label>
                     <input
-                      id="street"
                       type="text"
                       required
-                      placeholder="Số nhà, tên đường, phường/xã..."
-                      value={address.street}
-                      onChange={(e) => setAddress((p) => ({ ...p, street: e.target.value }))}
+                      placeholder="Nguyễn Văn A"
+                      value={address.fullName}
+                      onChange={handleChange('fullName')}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
                     />
                   </div>
                   <div>
-                    <label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5" /> Số điện thoại <span className="text-red-500">*</span></span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="0912 345 678"
+                      value={address.phoneNumber}
+                      onChange={handleChange('phoneNumber')}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Địa chỉ cụ thể (số nhà, đường) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="123 Đường Đinh Tiên Hoàng"
+                      value={address.street}
+                      onChange={handleChange('street')}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Phường / Xã <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Bến Thành"
+                      value={address.ward}
+                      onChange={handleChange('ward')}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Quận / Huyện <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Quận 1"
+                      value={address.district}
+                      onChange={handleChange('district')}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
                       Tỉnh / Thành phố <span className="text-red-500">*</span>
                     </label>
                     <input
-                      id="city"
                       type="text"
                       required
-                      placeholder="Hồ Chí Minh, Hà Nội..."
-                      value={address.city}
-                      onChange={(e) => setAddress((p) => ({ ...p, city: e.target.value }))}
+                      placeholder="TP. Hồ Chí Minh"
+                      value={address.province}
+                      onChange={handleChange('province')}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
                     />
                   </div>
                   <div>
-                    <label htmlFor="note" className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Ghi chú (không bắt buộc)
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Mã bưu điện</label>
+                    <input
+                      type="text"
+                      placeholder="700000"
+                      value={address.postalCode}
+                      onChange={handleChange('postalCode')}
+                      className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Ghi chú (không bắt buộc)</label>
                     <textarea
-                      id="note"
                       rows={2}
                       placeholder="Ghi chú thêm cho người giao hàng..."
                       value={address.note}
-                      onChange={(e) => setAddress((p) => ({ ...p, note: e.target.value }))}
+                      onChange={handleChange('note')}
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all resize-none"
                     />
                   </div>
@@ -147,72 +256,42 @@ export default function CheckoutPage() {
                   <CreditCard className="w-5 h-5 text-orange-500" />
                   <h2 className="font-semibold text-gray-900">Phương thức thanh toán</h2>
                 </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    {
-                      key: 'COD' as const,
-                      label: 'Thanh toán khi nhận hàng',
-                      desc: 'Trả tiền mặt cho shipper',
-                      icon: <Truck className="w-5 h-5" />,
-                    },
-                    {
-                      key: 'ONLINE' as const,
-                      label: 'Thanh toán trực tuyến',
-                      desc: 'Chuyển khoản / Ví điện tử',
-                      icon: <CreditCard className="w-5 h-5" />,
-                    },
+                    { key: 'COD' as const, label: 'Thanh toán khi nhận hàng', desc: 'Trả tiền mặt cho shipper', icon: <Truck className="w-5 h-5" /> },
+                    { key: 'ONLINE' as const, label: 'Thanh toán trực tuyến', desc: 'Chuyển khoản / Ví điện tử', icon: <CreditCard className="w-5 h-5" /> },
                   ].map((method) => (
                     <button
                       key={method.key}
                       type="button"
                       onClick={() => setPaymentMethod(method.key)}
-                      className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                        paymentMethod === method.key
-                          ? 'border-orange-400 bg-orange-50'
-                          : 'border-gray-200 hover:border-gray-300 bg-white'
-                      }`}
-                      aria-label={`Chọn phương thức ${method.label}`}
+                      className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${paymentMethod === method.key ? 'border-orange-400 bg-orange-50' : 'border-gray-200 hover:border-gray-300 bg-white'}`}
                     >
-                      <div
-                        className={`p-2 rounded-lg ${
-                          paymentMethod === method.key
-                            ? 'bg-orange-100 text-orange-600'
-                            : 'bg-gray-100 text-gray-500'
-                        }`}
-                      >
+                      <div className={`p-2 rounded-lg ${paymentMethod === method.key ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'}`}>
                         {method.icon}
                       </div>
                       <div>
                         <p className="font-medium text-sm text-gray-900">{method.label}</p>
                         <p className="text-xs text-gray-500 mt-0.5">{method.desc}</p>
                       </div>
-                      {paymentMethod === method.key && (
-                        <CheckCircle2 className="w-5 h-5 text-orange-500 ml-auto shrink-0 mt-0.5" />
-                      )}
+                      {paymentMethod === method.key && <CheckCircle2 className="w-5 h-5 text-orange-500 ml-auto shrink-0 mt-0.5" />}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Order Items Preview */}
+              {/* Order Items */}
               <div className="bg-white rounded-2xl shadow-sm p-6">
-                <h2 className="font-semibold text-gray-900 mb-4">Sản phẩm đã chọn</h2>
+                <h2 className="font-semibold text-gray-900 mb-4">Sản phẩm đã chọn ({cartItems.length})</h2>
                 <ul className="space-y-3">
                   {cartItems.map((item: CartItemResponse | LocalCartItem) => {
-                    const id = 'id' in item ? (item as CartItemResponse).id : (item as LocalCartItem).productId;
+                    const key = 'productId' in item ? (item as LocalCartItem).productId : (item as CartItemResponse).id;
+                    const imageUrl = 'image' in item ? (item as LocalCartItem).image : undefined;
                     return (
-                      <li key={id} className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden shrink-0">
-                          {'image' in item && (item as LocalCartItem).image ? (
-                            <img
-                              src={(item as LocalCartItem).image}
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              loading="lazy"
-                              width={48}
-                              height={48}
-                            />
+                      <li key={key} className="flex items-center gap-3">
+                        <div className="w-14 h-14 rounded-xl bg-gray-100 overflow-hidden shrink-0">
+                          {imageUrl ? (
+                            <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <ShoppingBag className="w-5 h-5 text-gray-300" />
@@ -223,9 +302,7 @@ export default function CheckoutPage() {
                           <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
                           <p className="text-xs text-gray-500">x{item.quantity}</p>
                         </div>
-                        <p className="text-sm font-semibold text-gray-900 shrink-0">
-                          {formatPrice(item.price * item.quantity)}
-                        </p>
+                        <p className="text-sm font-semibold text-gray-900 shrink-0">{formatPrice(item.price * item.quantity)}</p>
                       </li>
                     );
                   })}
@@ -237,10 +314,9 @@ export default function CheckoutPage() {
             <div className="lg:col-span-1">
               <div className="bg-white rounded-2xl shadow-sm p-6 sticky top-24">
                 <h2 className="text-lg font-bold text-gray-900 mb-5">Tổng thanh toán</h2>
-
                 <div className="space-y-3 mb-5 text-sm">
                   <div className="flex justify-between text-gray-600">
-                    <span>Tạm tính</span>
+                    <span>Tạm tính ({cartItems.length} sản phẩm)</span>
                     <span>{formatPrice(total)}</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
@@ -248,23 +324,20 @@ export default function CheckoutPage() {
                     <span className="text-green-600 font-medium">Miễn phí</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
-                    <span>Phương thức thanh toán</span>
+                    <span>Thanh toán</span>
                     <span className="font-medium">{paymentMethod === 'COD' ? 'COD' : 'Online'}</span>
                   </div>
                 </div>
-
                 <div className="border-t border-gray-100 pt-4 mb-6">
                   <div className="flex justify-between font-bold text-xl text-gray-900">
                     <span>Tổng cộng</span>
                     <span className="text-orange-500">{formatPrice(total)}</span>
                   </div>
                 </div>
-
                 <button
                   type="submit"
                   disabled={createOrder.isPending}
                   className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:opacity-60 text-white font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-md shadow-orange-200 hover:shadow-orange-300"
-                  aria-label="Xác nhận đặt hàng"
                 >
                   {createOrder.isPending ? (
                     <>
@@ -278,7 +351,6 @@ export default function CheckoutPage() {
                     </>
                   )}
                 </button>
-
                 <p className="text-xs text-center text-gray-400 mt-3">
                   Bằng cách đặt hàng, bạn đồng ý với{' '}
                   <span className="text-orange-500 cursor-pointer hover:underline">Điều khoản dịch vụ</span>

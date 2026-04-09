@@ -1,17 +1,20 @@
 import api from '@/lib/axios';
 
+// Khớp với UserResponse của user-service backend
 export interface UserProfile {
   id: string;
-  email: string;
-  role: 'USER' | 'SELLER' | 'ADMIN';
   fullName?: string;
   phone?: string;
   avatarUrl?: string;
+  // email & role không có trong user-service — lấy từ authStore (auth-service)
+  email?: string;
+  role?: 'USER' | 'SELLER' | 'ADMIN';
 }
 
 export interface UpdateProfilePayload {
   fullName?: string;
   phone?: string;
+  avatarUrl?: string;
 }
 
 export interface Address {
@@ -32,7 +35,7 @@ export interface AddressPayload {
 }
 
 export interface ChangePasswordPayload {
-  oldPassword: string;
+  currentPassword: string;
   newPassword: string;
 }
 
@@ -46,10 +49,13 @@ export const userService = {
     const form = new FormData();
     form.append('file', file);
     return api
-      .post<{ message: string; data: { avatarUrl?: string } }>('/api/users/avatar', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      .post<string>('/api/users/avatar', form, {
+        headers: { 'Content-Type': undefined }, // xoá default application/json, để Axios tự set multipart/form-data; boundary=...
       })
-      .then((r) => r.data);
+      .then((r) => {
+        const url = typeof r.data === 'string' ? r.data : (r.data as any)?.url ?? (r.data as any)?.data?.url ?? '';
+        return url as string;
+      });
   },
 
   getAddresses: () => api.get<Address[]>('/api/users/address').then((r) => r.data),
@@ -64,5 +70,5 @@ export const userService = {
     api.delete<Address>(`/api/users/address/${id}`).then((r) => r.data),
 
   changePassword: (payload: ChangePasswordPayload) =>
-    api.put('/api/users/password', payload).then((r) => r.data),
+    api.put('/api/auth/password', payload).then((r) => r.data),
 };

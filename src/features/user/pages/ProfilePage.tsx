@@ -1,5 +1,6 @@
 import { useState, useRef, ChangeEvent } from 'react';
 import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff } from 'lucide-react';
+import ProvinceSelect from '@/components/common/ProvinceSelect';
 import {
   useProfile,
   useUpdateProfile,
@@ -49,8 +50,20 @@ export default function ProfilePage() {
   const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Hiển thị preview local ngay lập tức trong khi chờ upload
     setAvatarPreview(URL.createObjectURL(file));
-    uploadAvatar.mutate(file);
+    uploadAvatar.mutate(file, {
+      onSuccess: () => {
+        // Sau khi upload thành công, xóa blob URL — dùng URL thật từ API/localStorage
+        setAvatarPreview(null);
+      },
+      onError: () => {
+        // Upload thất bại, xóa preview giả
+        setAvatarPreview(null);
+      },
+    });
+    // Reset input để có thể chọn lại cùng file
+    e.target.value = '';
   };
 
   // ─── Addresses ──────────────────────────────────────────────────
@@ -83,7 +96,7 @@ export default function ProfilePage() {
 
   // ─── Password ───────────────────────────────────────────────────
   const changePassword = useChangePassword();
-  const [pwForm, setPwForm] = useState({ oldPassword: '', newPassword: '', confirmNewPassword: '' });
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
   const [showPw, setShowPw] = useState({ old: false, new: false, confirm: false });
   const [pwError, setPwError] = useState('');
 
@@ -99,13 +112,14 @@ export default function ProfilePage() {
     }
     setPwError('');
     changePassword.mutate(
-      { oldPassword: pwForm.oldPassword, newPassword: pwForm.newPassword },
-      { onSuccess: () => setPwForm({ oldPassword: '', newPassword: '', confirmNewPassword: '' }) }
+      { currentPassword: pwForm.currentPassword, newPassword: pwForm.newPassword },
+      { onSuccess: () => setPwForm({ currentPassword: '', newPassword: '', confirmNewPassword: '' }) }
     );
   };
 
   const displayName = profile?.fullName || user?.fullName || user?.email?.split('@')[0] || 'User';
-  const avatarUrl = avatarPreview || profile?.avatarUrl;
+  // Priority: local preview > profile from API > persisted in authStore (survives reload)
+  const avatarUrl = avatarPreview || profile?.avatarUrl || user?.avatarUrl;
   const avatarInitial = displayName.charAt(0).toUpperCase();
 
   return (
@@ -264,11 +278,41 @@ export default function ProfilePage() {
                   <form onSubmit={handleAddAddress} className="mb-6 rounded-xl border border-orange-100 bg-orange-50/50 p-5 space-y-3">
                     <p className="text-sm font-semibold text-gray-800 mb-2">Địa chỉ mới</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <input required placeholder="Số nhà, tên đường..." value={newAddress.street} onChange={(e) => setNewAddress((p) => ({ ...p, street: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                      <input required placeholder="Tỉnh / Thành phố" value={newAddress.city} onChange={(e) => setNewAddress((p) => ({ ...p, city: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                      <input placeholder="Tỉnh / Bang" value={newAddress.state} onChange={(e) => setNewAddress((p) => ({ ...p, state: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                      <input placeholder="Quốc gia" value={newAddress.country} onChange={(e) => setNewAddress((p) => ({ ...p, country: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                      <input placeholder="Mã bưu chính" value={newAddress.zipCode} onChange={(e) => setNewAddress((p) => ({ ...p, zipCode: e.target.value }))} className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
+                      <div className="sm:col-span-2">
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường, phường/xã *</label>
+                        <input
+                          required
+                          placeholder="VD: 123 Nguyễn Huệ, Phường Bến Nghé"
+                          value={newAddress.street}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, street: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố *</label>
+                        <ProvinceSelect
+                          value={newAddress.city}
+                          onChange={(v) => setNewAddress((p) => ({ ...p, city: v }))}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện</label>
+                        <input
+                          placeholder="VD: Quận 1, Huyện Bình Chánh"
+                          value={newAddress.state}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, state: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Mã bưu chính</label>
+                        <input
+                          placeholder="VD: 700000"
+                          value={newAddress.zipCode}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, zipCode: e.target.value }))}
+                          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                        />
+                      </div>
                     </div>
                     <div className="flex gap-2 pt-1">
                       <button type="submit" disabled={addAddress.isPending} className="flex items-center gap-1.5 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60 transition-colors">
@@ -296,9 +340,30 @@ export default function ProfilePage() {
                         {editingAddr?.id === addr.id ? (
                           <form onSubmit={handleUpdateAddress} className="space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              <input value={editingAddr.street} onChange={(e) => setEditingAddr((p) => p ? { ...p, street: e.target.value } : p)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                              <input value={editingAddr.city} onChange={(e) => setEditingAddr((p) => p ? { ...p, city: e.target.value } : p)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
-                              <input value={editingAddr.country} onChange={(e) => setEditingAddr((p) => p ? { ...p, country: e.target.value } : p)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40" />
+                              <div className="sm:col-span-2">
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường, phường/xã</label>
+                                <input
+                                  value={editingAddr.street}
+                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, street: e.target.value } : p)}
+                                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố</label>
+                                <ProvinceSelect
+                                  value={editingAddr.city}
+                                  onChange={(v) => setEditingAddr((p) => p ? { ...p, city: v } : p)}
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện</label>
+                                <input
+                                  value={editingAddr.state ?? ''}
+                                  placeholder="VD: Quận 1"
+                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, state: e.target.value } : p)}
+                                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/40"
+                                />
+                              </div>
                             </div>
                             <div className="flex gap-2">
                               <button type="submit" disabled={updateAddress.isPending} className="flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 transition-colors">
@@ -339,7 +404,7 @@ export default function ProfilePage() {
                 <h2 className="text-lg font-bold text-gray-900 mb-6">Đổi mật khẩu</h2>
                 <form onSubmit={handlePasswordSubmit} className="space-y-4">
                   {[
-                    { id: 'oldPassword', label: 'Mật khẩu hiện tại', key: 'old' as const },
+                    { id: 'currentPassword', label: 'Mật khẩu hiện tại', key: 'old' as const },
                     { id: 'newPassword', label: 'Mật khẩu mới', key: 'new' as const },
                     { id: 'confirmNewPassword', label: 'Xác nhận mật khẩu mới', key: 'confirm' as const },
                   ].map(({ id, label, key }) => (
