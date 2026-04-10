@@ -1,14 +1,16 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './ProtectedRoute';
 import MainLayout from '@/components/layout/MainLayout';
 import PageSkeleton from '@/components/common/PageSkeleton';
+import { useAuthStore } from '@/stores/authStore';
 
 // Lazy loading all pages
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
 
 const ProductListPage = lazy(() => import('@/features/product/pages/ProductListPage'));
 const ProductDetailPage = lazy(() => import('@/features/product/pages/ProductDetailPage'));
@@ -22,8 +24,16 @@ const SellerOrdersPage = lazy(() => import('@/features/order/pages/SellerOrdersP
 
 const ProfilePage = lazy(() => import('@/features/user/pages/ProfilePage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
+const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
 
+// Redirect SELLER/ADMIN away from home
+function HomeRoute() {
+  const user = useAuthStore((s) => s.user);
+  if (user?.role === 'SELLER') return <Navigate to="/seller" replace />;
+  if (user?.role === 'ADMIN') return <Navigate to="/admin" replace />;
+  return <HomePage />;
+}
 
 export default function AppRoutes() {
   return (
@@ -31,28 +41,35 @@ export default function AppRoutes() {
       <Routes>
         <Route element={<MainLayout />}>
           {/* Public Routes */}
-          <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/products" element={<ProductListPage />} />
-        <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/" element={<HomeRoute />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/products" element={<ProductListPage />} />
+          <Route path="/products/:id" element={<ProductDetailPage />} />
 
-        {/* Protected Routes (USER + SELLER) */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<CheckoutPage />} />
-          <Route path="/orders" element={<OrderListPage />} />
-          <Route path="/orders/:id" element={<OrderDetailPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/chat" element={<ChatPage />} />
-        </Route>
+          {/* Protected Routes — USER ONLY (SELLER/ADMIN redirected away) */}
+          <Route element={<ProtectedRoute userOnly />}>
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/orders" element={<OrderListPage />} />
+            <Route path="/orders/:id" element={<OrderDetailPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/chat" element={<ChatPage />} />
+          </Route>
 
-        {/* Protected Routes (SELLER) */}
-        <Route element={<ProtectedRoute allowedRoles={['SELLER', 'ADMIN']} />}>
-          <Route path="/seller/products" element={<SellerProductsPage />} />
-          <Route path="/seller/orders" element={<SellerOrdersPage />} />
-        </Route>
+          {/* Protected Routes — SELLER */}
+          <Route element={<ProtectedRoute allowedRoles={['SELLER', 'ADMIN']} />}>
+            <Route path="/seller" element={<SellerDashboardPage />} />
+            <Route path="/seller/products" element={<SellerProductsPage />} />
+            <Route path="/seller/orders" element={<SellerOrdersPage />} />
+          </Route>
+
+          {/* Admin placeholder */}
+          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+            <Route path="/admin" element={<div className="flex items-center justify-center min-h-screen text-2xl font-bold text-secondary">Admin Dashboard — Coming Soon</div>} />
+          </Route>
 
           {/* 404 */}
           <Route path="*" element={<NotFoundPage />} />

@@ -28,4 +28,10 @@ export const authService = {
 
   changePassword: (oldPassword: string, newPassword: string) =>
     api.put<string>(`${BASE}/password`, { oldPassword, newPassword }).then((r) => r.data),
+
+  forgotPassword: (email: string) =>
+    api.post<string>(`${BASE}/forgot-password`, { email }).then((r) => r.data),
+
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    api.post<string>(`${BASE}/reset-password`, { email, otp, newPassword }).then((r) => r.data),
 };
