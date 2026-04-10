@@ -19,19 +19,23 @@ export interface UpdateProfilePayload {
 
 export interface Address {
   id: string;
+  receiverName: string;
+  phone: string;
+  province: string;
+  district: string;
+  ward: string;
   street: string;
-  city: string;
-  state?: string;
-  country: string;
-  zipCode?: string;
+  default: boolean;
 }
 
 export interface AddressPayload {
+  receiverName: string;
+  phone: string;
+  province: string;
+  district: string;
+  ward: string;
   street: string;
-  city: string;
-  state?: string;
-  country: string;
-  zipCode?: string;
+  default?: boolean;
 }
 
 export interface ChangePasswordPayload {
