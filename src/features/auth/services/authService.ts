@@ -23,6 +23,9 @@ export const authService = {
   verifyEmail: (email: string, code: string) =>
     api.post<string>(`${BASE}/verify-email?email=${encodeURIComponent(email)}&code=${encodeURIComponent(code)}`).then((r) => r.data),
 
+  resendVerification: (email: string) =>
+    api.post<string>(`${BASE}/resend-verification?email=${encodeURIComponent(email)}`).then((r) => r.data),
+
   changePassword: (oldPassword: string, newPassword: string) =>
     api.put<string>(`${BASE}/password`, { oldPassword, newPassword }).then((r) => r.data),
 };
