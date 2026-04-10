@@ -56,6 +56,10 @@ export default function AppRoutes() {
             <Route path="/orders" element={<OrderListPage />} />
             <Route path="/orders/:id" element={<OrderDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+          </Route>
+
+          {/* Chat — accessible by all authenticated users (USER & SELLER) */}
+          <Route element={<ProtectedRoute allowedRoles={['USER', 'SELLER', 'ADMIN']} />}>
             <Route path="/chat" element={<ChatPage />} />
           </Route>
 

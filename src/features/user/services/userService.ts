@@ -46,6 +46,9 @@ export interface ChangePasswordPayload {
 export const userService = {
   getProfile: () => api.get<UserProfile>('/api/users/me').then((r) => r.data),
 
+  getProfileById: (id: string) =>
+    api.get<UserProfile>(`/api/users/${id}`).then((r) => r.data),
+
   updateProfile: (payload: UpdateProfilePayload) =>
     api.put<UserProfile>('/api/users/me', payload).then((r) => r.data),
 

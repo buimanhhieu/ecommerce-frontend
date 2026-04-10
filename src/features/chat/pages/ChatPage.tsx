@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MessageCircle, Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -6,9 +6,20 @@ import { useChatStore } from '@/stores/chatStore';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { chatService } from '../services/chatService';
+import { userService } from '@/features/user/services/userService';
 import ConversationItem from '../components/ConversationItem';
 import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
+import type { Conversation } from '../types';
+
+const autoCreatedConversationKeys = new Set<string>();
+const pendingAutoCreatedConversationKeys = new Set<string>();
+
+interface ParticipantProfile {
+  id: string;
+  fullName?: string;
+  avatarUrl?: string;
+}
 
 export default function ChatPage() {
   const navigate = useNavigate();
@@ -16,10 +27,14 @@ export default function ChatPage() {
   const { user, isAuthenticated } = useAuthStore();
   const { activeConversationId, setActiveConversation, messages, typingUsers } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isSendingMessageRef = useRef(false);
+
+  // Cache of fetched participant profiles keyed by userId
+  const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
   // Data hooks
   const { data: conversations, isLoading: convsLoading } = useConversations();
-  const { isLoading: msgsLoading } = useMessages(activeConversationId);
+  const { data: fetchedMessages, isLoading: msgsLoading } = useMessages(activeConversationId);
   const createConversation = useCreateConversation();
   const sendMessage = useSendMessage();
   const markAsRead = useMarkAsRead();
@@ -32,20 +47,69 @@ export default function ChatPage() {
     if (!isAuthenticated) navigate('/login');
   }, [isAuthenticated, navigate]);
 
+  // Fetch participant profiles for all conversations
+  useEffect(() => {
+    if (!conversations || !user) return;
+    const isSeller = user.role?.toUpperCase() === 'SELLER';
+
+    const idsToFetch = conversations
+      .map((conv: Conversation) => (isSeller ? conv.userId : conv.sellerId))
+      .filter((id): id is string => !!id && !profileCache[id]);
+
+    const uniqueIds = [...new Set(idsToFetch)];
+    if (uniqueIds.length === 0) return;
+
+    uniqueIds.forEach((id) => {
+      userService.getProfileById(id).then((profile) => {
+        setProfileCache((prev) => ({ ...prev, [id]: { id, fullName: profile.fullName, avatarUrl: profile.avatarUrl } }));
+      }).catch(() => {
+        // silently ignore — fallback to generic name
+      });
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversations, user]);
+
   // Auto-create conversation from query params (from product detail page)
   useEffect(() => {
     const sellerId = searchParams.get('sellerId');
-    const productId = searchParams.get('productId');
-    if (sellerId) {
-      createConversation.mutate(
-        { sellerId, productId: productId ?? undefined },
-        {
-          onSuccess: (conv) => setActiveConversation(conv.id),
-        }
-      );
+    const rawProductId = searchParams.get('productId');
+    const productId = rawProductId && rawProductId !== 'undefined' ? rawProductId : undefined;
+    if (!sellerId || sellerId === 'undefined') return;
+
+    const key = `${sellerId}:${productId ?? ''}`;
+    if (
+      activeConversationId ||
+      autoCreatedConversationKeys.has(key) ||
+      pendingAutoCreatedConversationKeys.has(key) ||
+      createConversation.isPending
+    ) {
+      return;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+    const existingConversation = conversations?.find(
+      (conv) => conv.sellerId === sellerId && conv.productId === productId
+    );
+    if (existingConversation) {
+      autoCreatedConversationKeys.add(key);
+      setActiveConversation(existingConversation.id);
+      return;
+    }
+
+    pendingAutoCreatedConversationKeys.add(key);
+    createConversation.mutate(
+      { sellerId, productId },
+      {
+        onSuccess: (conv) => {
+          autoCreatedConversationKeys.add(key);
+          pendingAutoCreatedConversationKeys.delete(key);
+          setActiveConversation(conv.id);
+        },
+        onError: () => {
+          pendingAutoCreatedConversationKeys.delete(key);
+        },
+      }
+    );
+  }, [searchParams, activeConversationId, conversations, createConversation, setActiveConversation]);
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
@@ -65,8 +129,16 @@ export default function ChatPage() {
 
   const handleSend = useCallback(
     (content: string, type: 'TEXT' | 'IMAGE' = 'TEXT') => {
-      if (!activeConversationId) return;
-      sendMessage.mutate({ conversationId: activeConversationId, payload: { type, content } });
+      if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
+      isSendingMessageRef.current = true;
+      sendMessage.mutate(
+        { conversationId: activeConversationId, payload: { type, content } },
+        {
+          onSettled: () => {
+            isSendingMessageRef.current = false;
+          },
+        }
+      );
     },
     [activeConversationId, sendMessage]
   );
@@ -85,9 +157,21 @@ export default function ChatPage() {
     [activeConversationId, handleSend]
   );
 
-  const activeMessages = activeConversationId ? (messages[activeConversationId] ?? []) : [];
+  // Prefer store (has real-time socket messages) but fall back to query data on initial load
+  const storeMessages = activeConversationId ? (messages[activeConversationId] ?? []) : [];
+  const activeMessages = storeMessages.length > 0 ? storeMessages : (fetchedMessages ?? []);
   const activeConversation = conversations?.find((c) => c.id === activeConversationId);
-  const otherParticipant = activeConversation?.participants?.find((p) => p !== user?.id) ?? '';
+  const isSeller = user?.role?.toUpperCase() === 'SELLER';
+
+  // Resolve name for active conversation header
+  const getOtherParticipantId = (conv: Conversation | undefined) => {
+    if (!conv || !user) return undefined;
+    return isSeller ? conv.userId : conv.sellerId;
+  };
+
+  const activeOtherParticipantId = getOtherParticipantId(activeConversation);
+  const activeOtherProfile = activeOtherParticipantId ? profileCache[activeOtherParticipantId] : undefined;
+  const activeParticipantName = activeOtherProfile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
 
   // People currently typing (excluding self)
   const someoneTyping = Object.entries(typingUsers).some(
@@ -120,15 +204,21 @@ export default function ChatPage() {
               <p className="text-xs text-gray-400 mt-1">Chat với người bán từ trang sản phẩm</p>
             </div>
           ) : (
-            conversations.map((conv) => (
-              <ConversationItem
-                key={conv.id}
-                conversation={conv}
-                isActive={conv.id === activeConversationId}
-                currentUserId={user?.id ?? ''}
-                onClick={() => handleSelectConversation(conv.id)}
-              />
-            ))
+            conversations.map((conv) => {
+              const otherId = isSeller ? conv.userId : conv.sellerId;
+              const otherProfile = otherId ? profileCache[otherId] : undefined;
+              return (
+                <ConversationItem
+                  key={conv.id}
+                  conversation={conv}
+                  isActive={conv.id === activeConversationId}
+                  currentUserId={user?.id ?? ''}
+                  onClick={() => handleSelectConversation(conv.id)}
+                  otherParticipantName={otherProfile?.fullName}
+                  otherParticipantAvatar={otherProfile?.avatarUrl}
+                />
+              );
+            })
           )}
         </div>
       </div>
@@ -146,12 +236,16 @@ export default function ChatPage() {
               >
                 ←
               </button>
-              <div className="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold text-sm">
-                {otherParticipant.charAt(0).toUpperCase() || '?'}
+              <div className="w-9 h-9 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold text-sm overflow-hidden shrink-0">
+                {activeOtherProfile?.avatarUrl ? (
+                  <img src={activeOtherProfile.avatarUrl} alt={activeParticipantName} className="w-full h-full object-cover" />
+                ) : (
+                  activeParticipantName.charAt(0).toUpperCase()
+                )}
               </div>
               <div>
                 <p className="text-sm font-semibold text-gray-900">
-                  {otherParticipant.length > 20 ? `${otherParticipant.slice(0, 8)}...${otherParticipant.slice(-6)}` : otherParticipant || 'Người dùng'}
+                  {activeParticipantName}
                 </p>
                 {someoneTyping && (
                   <p className="text-xs text-orange-500 animate-pulse">đang nhập...</p>
