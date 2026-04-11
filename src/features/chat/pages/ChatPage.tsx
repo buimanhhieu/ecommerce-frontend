@@ -135,7 +135,7 @@ export default function ChatPage() {
     if (!activeConversationId) return;
     try {
       const res = await chatService.uploadFile(file, activeConversationId);
-      const url = res?.data?.url;
+      const url = res?.url;
       if (url) handleSend(url, 'IMAGE');
     } catch {}
   }, [activeConversationId, handleSend]);
