@@ -15,7 +15,6 @@ interface Props {
   onReact?: (messageId: string, emoji: string) => void;
 }
 
-const QUICK_EMOJIS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
 const ALL_EMOJIS = [
   '❤️','😂','😮','😢','😡','👍','🥰','😎','🤩','🥳',
   '🤔','😅','😭','😱','🤯','🤗','🙄','😏','😤','🥺',
@@ -54,10 +53,11 @@ function highlightText(text: string, query: string): React.ReactNode {
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
   onClose: () => void;
-  isMine: boolean;
+  /** true = toolbar is on the LEFT of bubble → popup opens to the right */
+  openRight: boolean;
 }
 
-const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, isMine }) => {
+const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, openRight }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -71,7 +71,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, isMine }) 
     <div
       ref={ref}
       className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 w-56 ${
-        isMine ? 'right-0' : 'left-0'
+        openRight ? 'left-0' : 'right-0'
       }`}
     >
       <div className="grid grid-cols-8 gap-0.5">
@@ -94,6 +94,8 @@ interface DropdownProps {
   isMine: boolean;
   canRecall: boolean;
   canCopy: boolean;
+  /** true = toolbar is on the LEFT of bubble → dropdown opens to the right */
+  openRight: boolean;
   onRecall: () => void;
   onDelete: () => void;
   onForward: () => void;
@@ -102,7 +104,7 @@ interface DropdownProps {
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
-  isMine, canRecall, canCopy,
+  isMine, canRecall, canCopy, openRight,
   onRecall, onDelete, onForward, onCopy, onClose,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -118,7 +120,7 @@ const Dropdown: React.FC<DropdownProps> = ({
     <div
       ref={ref}
       className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 py-1 min-w-[168px] ${
-        isMine ? 'right-0' : 'left-0'
+        openRight ? 'left-0' : 'right-0'
       }`}
     >
       {canCopy && (
@@ -232,42 +234,31 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
 
+  // Toolbar is on the LEFT of bubble for isMine=true,
+  // on the RIGHT of bubble for isMine=false.
+  // Popups open toward the bubble (inward).
+  // isMine=true → toolbar on left → popups open rightward (left-0)
+  // isMine=false → toolbar on right → popups open leftward (right-0)
+  const openRight = isMine; // true means popup aligns to left edge (opens right)
+
   const handleCopy = () => {
     if (messageType === 'TEXT') navigator.clipboard.writeText(messageContent).catch(() => {});
   };
 
   return (
-    // opacity-0 → group-hover:opacity-100, transition smooth
-    <div
-      className={`
-        flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150
-        ${isMine ? 'flex-row-reverse mr-2' : 'flex-row ml-2'}
-      `}
-    >
-      {/* Quick emoji buttons */}
-      {QUICK_EMOJIS.map((emoji) => (
-        <button
-          key={emoji}
-          onClick={() => onReact?.(messageId, emoji)}
-          className="text-base p-1 rounded-full hover:bg-gray-200/80 transition-colors leading-none"
-          title={emoji}
-        >
-          {emoji}
-        </button>
-      ))}
-
-      {/* Emoji picker trigger */}
+    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 mx-1.5">
+      {/* Smile+ icon → opens emoji picker */}
       <div className="relative">
         <button
           onClick={() => { setShowEmojiPicker((v) => !v); setShowDropdown(false); }}
-          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/80 transition-colors"
-          title="Thêm cảm xúc"
+          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/70 transition-colors"
+          title="Thả cảm xúc"
         >
           <SmilePlus className="w-4 h-4" />
         </button>
         {showEmojiPicker && (
           <EmojiPicker
-            isMine={isMine}
+            openRight={openRight}
             onSelect={(emoji) => onReact?.(messageId, emoji)}
             onClose={() => setShowEmojiPicker(false)}
           />
@@ -278,8 +269,8 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
       <div className="relative">
         <button
           onClick={() => { setShowDropdown((v) => !v); setShowEmojiPicker(false); }}
-          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/80 transition-colors"
-          title="Thêm"
+          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/70 transition-colors"
+          title="Tuỳ chọn"
         >
           <MoreHorizontal className="w-4 h-4" />
         </button>
@@ -288,6 +279,7 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
             isMine={isMine}
             canRecall={!!(isMine && onRecall)}
             canCopy={messageType === 'TEXT'}
+            openRight={openRight}
             onRecall={() => onRecall?.(messageId)}
             onDelete={() => onDelete?.(messageId)}
             onForward={() => onForward?.()}
@@ -369,21 +361,26 @@ const MessageBubble: React.FC<Props> = ({
     }
   };
 
+  const toolbar = (
+    <HoverToolbar
+      isMine={isMine}
+      messageId={message.id}
+      messageType={message.type}
+      messageContent={message.content}
+      onRecall={onRecall}
+      onDelete={onDelete}
+      onForward={() => onForward?.(message)}
+      onReact={onReact}
+    />
+  );
+
   return (
     <div className={`flex items-end ${isMine ? 'justify-end' : 'justify-start'} mb-2 group`}>
-      {/* Toolbar left (for received messages) */}
-      {!isMine && (
-        <HoverToolbar
-          isMine={false}
-          messageId={message.id}
-          messageType={message.type}
-          messageContent={message.content}
-          onRecall={onRecall}
-          onDelete={onDelete}
-          onForward={() => onForward?.(message)}
-          onReact={onReact}
-        />
-      )}
+      {/*
+        isMine=true  → bubble right-aligned → toolbar on the LEFT  → render toolbar first
+        isMine=false → bubble left-aligned  → toolbar on the RIGHT → render toolbar after
+      */}
+      {isMine && toolbar}
 
       {/* Bubble + reactions + time */}
       <div className={`max-w-[70%] flex flex-col gap-1 ${isMine ? 'items-end' : 'items-start'}`}>
@@ -395,19 +392,7 @@ const MessageBubble: React.FC<Props> = ({
         <span className="text-[11px] text-gray-400 px-1">{formatTime(message.createdAt)}</span>
       </div>
 
-      {/* Toolbar right (for own messages) */}
-      {isMine && (
-        <HoverToolbar
-          isMine={true}
-          messageId={message.id}
-          messageType={message.type}
-          messageContent={message.content}
-          onRecall={onRecall}
-          onDelete={onDelete}
-          onForward={() => onForward?.(message)}
-          onReact={onReact}
-        />
-      )}
+      {!isMine && toolbar}
     </div>
   );
 };
