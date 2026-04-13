@@ -41,7 +41,7 @@ export default function SellerProductsPage() {
       description: product.description || '',
       price: product.price,
       stock: product.stock,
-      categoryId: product.categoryId,
+      categoryId: product.categoryId ?? '',
     });
     setImageFiles([]);
     setShowModal(true);

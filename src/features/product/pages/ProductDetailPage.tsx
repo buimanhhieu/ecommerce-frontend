@@ -202,7 +202,14 @@ export default function ProductDetailPage() {
 
           {/* Chat with seller */}
           <button
-            onClick={() => navigate(`/chat?sellerId=${product.sellerId}&productId=${product.id}`)}
+            onClick={() => {
+              if (!isAuthenticated) { navigate('/login'); return; }
+              if (!product.sellerId) {
+                toast.error('Không tìm thấy thông tin người bán. Vui lòng thử lại sau.');
+                return;
+              }
+              navigate(`/chat?sellerId=${product.sellerId}&productId=${product.id}`);
+            }}
             className="flex items-center justify-center gap-2 rounded-lg border border-primary px-6 py-3 text-sm font-medium text-primary hover:bg-primary/5 transition-colors"
           >
             <MessageCircle className="h-4 w-4" />

@@ -15,7 +15,14 @@ export const productService = {
     api.get<ProductsResponse>(BASE, { params }).then((r) => r.data),
 
   getById: (id: string) =>
-    api.get<Product>(`${BASE}/${id}`).then((r) => r.data),
+    api.get(`${BASE}/${id}`).then((r) => {
+      // Handle both direct object and wrapped { data: {...} }
+      const raw = r.data;
+      if (raw?.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) {
+        return raw.data as Product;
+      }
+      return raw as Product;
+    }),
 
   create: (payload: CreateProductPayload) =>
     api.post<Product>(BASE, payload).then((r) => r.data),

@@ -1,17 +1,38 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { chatService } from '../services/chatService';
 import { useChatStore } from '@/stores/chatStore';
-import type { CreateConversationPayload, SendMessagePayload } from '../types';
+import { useAuthStore } from '@/stores/authStore';
+import type { CreateConversationPayload, SendMessagePayload, Conversation } from '../types';
 
 const CONVERSATIONS_KEY = ['chat', 'conversations'];
 
 export function useConversations() {
-  return useQuery({
+  const setTotalUnreadChat = useChatStore((s) => s.setTotalUnreadChat);
+  const user = useAuthStore((s) => s.user);
+
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  const query = useQuery({
     queryKey: CONVERSATIONS_KEY,
     queryFn: () => chatService.getConversations(),
-    refetchInterval: 15000, // poll mỗi 15 giây
+    enabled: isAuthenticated,
+    refetchInterval: isAuthenticated ? 30000 : false,
   });
+
+  useEffect(() => {
+    if (query.data && user) {
+      const list = Array.isArray(query.data) ? query.data : [];
+      const total = list.reduce((sum, conv: Conversation) => {
+        const unread = user.role?.toUpperCase() === 'SELLER' ? (conv.unreadSeller ?? 0) : (conv.unreadUser ?? 0);
+        return sum + unread;
+      }, 0);
+      setTotalUnreadChat(total);
+    }
+  }, [query.data, user, setTotalUnreadChat]);
+
+  return query;
 }
 
 export function useMessages(conversationId: string | null) {
@@ -24,6 +45,8 @@ export function useMessages(conversationId: string | null) {
       return msgs;
     },
     enabled: !!conversationId,
+    staleTime: 0,       // always consider data stale so it refetches on mount/focus
+    refetchOnMount: true,
   });
 }
 
@@ -40,7 +63,6 @@ export function useCreateConversation() {
 }
 
 export function useSendMessage() {
-  const addMessage = useChatStore((s) => s.addMessage);
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -50,10 +72,11 @@ export function useSendMessage() {
       conversationId: string;
       payload: SendMessagePayload;
     }) => chatService.sendMessage(conversationId, payload),
-    onSuccess: (message, { conversationId }) => {
-      // Optimistic: thêm ngay vào store
-      addMessage(conversationId, message);
+    onSuccess: (_, { conversationId }) => {
+      // Do NOT add to store here — the socket's new_message event will deliver it.
+      // Adding here + socket would cause duplicates.
       qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+      qc.invalidateQueries({ queryKey: ['chat', 'messages', conversationId] });
     },
     onError: () => toast.error('Không thể gửi tin nhắn.'),
   });
