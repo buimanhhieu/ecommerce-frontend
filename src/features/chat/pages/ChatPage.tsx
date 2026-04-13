@@ -59,6 +59,7 @@ export default function ChatPage() {
     updateReactions: storeUpdateReactions,
   } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isSendingMessageRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
@@ -131,7 +132,10 @@ export default function ChatPage() {
   }, [searchParams, activeConversationId, conversations, createConversation, setActiveConversation]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [messages, activeConversationId]);
 
   useEffect(() => {
@@ -403,7 +407,7 @@ export default function ChatPage() {
             )}
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50">
+            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50">
               {msgsLoading ? (
                 <div className="flex items-center justify-center h-full">
                   <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />

@@ -1,5 +1,6 @@
 import React, { useState, useRef, FormEvent, KeyboardEvent, useEffect } from 'react';
-import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt } from 'lucide-react';
+import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt, Pencil } from 'lucide-react';
+import ImageEditorModal from './ImageEditorModal';
 
 interface Props {
   onSend: (content: string, type?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE') => void;
@@ -26,6 +27,8 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   const [showEmoji, setShowEmoji] = useState(false);
   const [preview, setPreview] = useState<{ name: string; type: string; file: File; objectUrl: string } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
+  const [editorSrc, setEditorSrc] = useState<string | null>(null);
 
   const fileInputRef  = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -83,9 +86,44 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   const pickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
+    // If image → open editor first
+    if (file.type.startsWith('image/')) {
+      if (editorSrc) URL.revokeObjectURL(editorSrc);
+      const src = URL.createObjectURL(file);
+      setEditorSrc(src);
+      setShowEditor(true);
+      return;
+    }
     if (preview?.objectUrl) URL.revokeObjectURL(preview.objectUrl);
     setPreview({ name: file.name, type: file.type, file, objectUrl: URL.createObjectURL(file) });
-    e.target.value = '';
+  };
+
+  const openEditorForPreview = () => {
+    if (!preview || !preview.type.startsWith('image/')) return;
+    if (editorSrc) URL.revokeObjectURL(editorSrc);
+    const src = URL.createObjectURL(preview.file);
+    setEditorSrc(src);
+    setShowEditor(true);
+  };
+
+  const handleEditorDone = (editedFile: File) => {
+    if (preview?.objectUrl) URL.revokeObjectURL(preview.objectUrl);
+    if (editorSrc) URL.revokeObjectURL(editorSrc);
+    setEditorSrc(null);
+    setShowEditor(false);
+    setPreview({
+      name: editedFile.name,
+      type: editedFile.type,
+      file: editedFile,
+      objectUrl: URL.createObjectURL(editedFile),
+    });
+  };
+
+  const handleEditorCancel = () => {
+    if (editorSrc) URL.revokeObjectURL(editorSrc);
+    setEditorSrc(null);
+    setShowEditor(false);
   };
 
   const handleSendFile = async () => {
@@ -114,7 +152,17 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
       {preview && (
         <div className="mb-3 flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
           {isImage ? (
-            <img src={preview.objectUrl} alt={preview.name} className="w-14 h-14 object-cover rounded-lg shrink-0" />
+            <div className="relative shrink-0">
+              <img src={preview.objectUrl} alt={preview.name} className="w-14 h-14 object-cover rounded-lg" />
+              <button
+                type="button"
+                onClick={openEditorForPreview}
+                className="absolute -top-1.5 -right-1.5 p-1 rounded-full bg-orange-500 text-white shadow-md hover:bg-orange-600 transition-colors"
+                title="Chỉnh sửa ảnh"
+              >
+                <Pencil className="w-3 h-3" />
+              </button>
+            </div>
           ) : isVideo ? (
             <video src={preview.objectUrl} className="w-14 h-14 object-cover rounded-lg shrink-0 bg-black" />
           ) : (
@@ -132,6 +180,15 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
             <X className="w-4 h-4" />
           </button>
         </div>
+      )}
+
+      {/* Image Editor Modal */}
+      {showEditor && editorSrc && (
+        <ImageEditorModal
+          imageSrc={editorSrc}
+          onDone={handleEditorDone}
+          onCancel={handleEditorCancel}
+        />
       )}
 
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
