@@ -1,5 +1,5 @@
 import api from '@/lib/axios';
-import type { Conversation, Message, SendMessagePayload, CreateConversationPayload } from '../types';
+import type { Conversation, Message, SendMessagePayload, CreateConversationPayload, MessageType } from '../types';
 
 // WebSocket messages use `messageId`, REST API uses `id` — normalize to `id`
 function normalizeMessage(raw: Record<string, unknown>): Message {
@@ -7,8 +7,10 @@ function normalizeMessage(raw: Record<string, unknown>): Message {
     id: (raw.id ?? raw.messageId ?? '') as string,
     conversationId: raw.conversationId as string | undefined,
     senderId: (raw.senderId ?? '') as string,
-    type: (raw.type ?? 'TEXT') as 'TEXT' | 'IMAGE',
+    type: (raw.type ?? 'TEXT') as MessageType,
     content: (raw.content ?? '') as string,
+    recalled: (raw.recalled ?? false) as boolean,
+    reactions: (raw.reactions ?? {}) as Record<string, string[]>,
     createdAt: (raw.createdAt ?? new Date().toISOString()) as string,
   };
 }
@@ -123,4 +125,10 @@ export const chatService = {
       )
       .then((r) => r.data);
   },
+
+  recallMessage: (conversationId: string, messageId: string) =>
+    api.put(`/api/chat/conversations/${conversationId}/messages/${messageId}/recall`).then((r) => r.data),
+
+  addReaction: (conversationId: string, messageId: string, emoji: string) =>
+    api.post(`/api/chat/conversations/${conversationId}/messages/${messageId}/reactions`, { emoji }).then((r) => r.data),
 };

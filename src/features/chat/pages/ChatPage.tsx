@@ -10,6 +10,8 @@ import { userService } from '@/features/user/services/userService';
 import ConversationItem from '../components/ConversationItem';
 import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
+import ForwardModal from '../components/ForwardModal';
+import InvoiceModal from '../components/InvoiceModal';
 import type { Conversation, Message } from '../types';
 
 const autoCreatedConversationKeys = new Set<string>();
@@ -49,11 +51,21 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isAuthenticated } = useAuthStore();
-  const { activeConversationId, setActiveConversation, messages, typingUsers } = useChatStore();
+  const {
+    activeConversationId, setActiveConversation,
+    messages, typingUsers,
+    recallMessage: storeRecall,
+    deleteMessage: storeDelete,
+    updateReactions: storeUpdateReactions,
+  } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isSendingMessageRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
+
+  // Modal states
+  const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   const { data: conversations, isLoading: convsLoading } = useConversations();
   const { data: fetchedMessages, isLoading: msgsLoading } = useMessages(activeConversationId);
@@ -122,7 +134,7 @@ export default function ChatPage() {
 
   const handleSelectConversation = useCallback((id: string) => setActiveConversation(id), [setActiveConversation]);
 
-  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' = 'TEXT') => {
+  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' = 'TEXT') => {
     if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
     isSendingMessageRef.current = true;
     sendMessage.mutate(
@@ -131,14 +143,55 @@ export default function ChatPage() {
     );
   }, [activeConversationId, sendMessage]);
 
-  const handleUploadImage = useCallback(async (file: File) => {
+  const handleUploadFile = useCallback(async (file: File) => {
+    if (!activeConversationId) return;
+    const res = await chatService.uploadFile(file, activeConversationId);
+    const url = res?.url;
+    if (!url) return;
+
+    // Determine message type based on MIME type
+    if (file.type.startsWith('video/')) {
+      handleSend(url, 'VIDEO');
+    } else if (file.type === 'application/pdf') {
+      handleSend(url, 'PDF');
+    } else {
+      handleSend(url, 'IMAGE');
+    }
+  }, [activeConversationId, handleSend]);
+
+  const handleRecall = useCallback(async (messageId: string) => {
     if (!activeConversationId) return;
     try {
-      const res = await chatService.uploadFile(file, activeConversationId);
-      const url = res?.url;
-      if (url) handleSend(url, 'IMAGE');
+      await chatService.recallMessage(activeConversationId, messageId);
+      storeRecall(activeConversationId, messageId);
     } catch {}
-  }, [activeConversationId, handleSend]);
+  }, [activeConversationId, storeRecall]);
+
+  const handleDelete = useCallback((messageId: string) => {
+    if (!activeConversationId) return;
+    storeDelete(activeConversationId, messageId);
+  }, [activeConversationId, storeDelete]);
+
+  const handleReact = useCallback(async (messageId: string, emoji: string) => {
+    if (!activeConversationId) return;
+    try {
+      const res = await chatService.addReaction(activeConversationId, messageId, emoji);
+      if (res?.data?.reactions) {
+        storeUpdateReactions(activeConversationId, messageId, res.data.reactions);
+      }
+    } catch {}
+  }, [activeConversationId, storeUpdateReactions]);
+
+  const handleForward = useCallback(async (targetConversationId: string, message: Message) => {
+    await chatService.sendMessage(targetConversationId, {
+      type: message.type,
+      content: message.content,
+    });
+  }, []);
+
+  const handleSendInvoice = useCallback((content: string) => {
+    handleSend(content, 'INVOICE');
+  }, [handleSend]);
 
   const storeMessages = activeConversationId ? (messages[activeConversationId] ?? []) : [];
   const activeMessages = storeMessages.length > 0 ? storeMessages : (fetchedMessages ?? []);
@@ -167,12 +220,10 @@ export default function ChatPage() {
 
       {/* ── Left: Sidebar ── */}
       <div className={`w-full md:w-80 shrink-0 bg-white flex flex-col border-r border-gray-200 ${activeConversationId ? 'hidden md:flex' : 'flex'}`}>
-        {/* Header */}
         <div className="px-5 py-5 border-b border-gray-100">
           <h2 className="text-xl font-bold text-gray-900">Messages</h2>
         </div>
 
-        {/* Search */}
         <div className="px-4 py-3 border-b border-gray-100">
           <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-3 py-2">
             <Search className="w-4 h-4 text-gray-400 shrink-0" />
@@ -186,7 +237,6 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* Conversation list */}
         <div className="flex-1 overflow-y-auto">
           {convsLoading ? (
             <div className="flex items-center justify-center py-16">
@@ -231,7 +281,6 @@ export default function ChatPage() {
                 <ArrowLeft className="w-5 h-5" />
               </button>
 
-              {/* Avatar */}
               <div className="relative shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600">
                   {activeOtherProfile?.avatarUrl ? (
@@ -243,7 +292,6 @@ export default function ChatPage() {
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-white rounded-full" />
               </div>
 
-              {/* Name & status */}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-gray-900 truncate">{activeParticipantName}</p>
                 <p className="text-xs text-gray-500">
@@ -255,7 +303,6 @@ export default function ChatPage() {
                 </p>
               </div>
 
-              {/* Actions */}
               <div className="flex items-center gap-1 shrink-0">
                 <button className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors">
                   <Search className="w-4 h-4" />
@@ -280,7 +327,6 @@ export default function ChatPage() {
               ) : (
                 messageGroups.map((group, gi) => (
                   <div key={gi}>
-                    {/* Date separator */}
                     <div className="flex items-center gap-3 my-4">
                       <div className="flex-1 h-px bg-gray-200" />
                       <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">
@@ -289,7 +335,15 @@ export default function ChatPage() {
                       <div className="flex-1 h-px bg-gray-200" />
                     </div>
                     {group.messages.map((msg) => (
-                      <MessageBubble key={msg.id} message={msg} isMine={msg.senderId === user?.id} />
+                      <MessageBubble
+                        key={msg.id}
+                        message={msg}
+                        isMine={msg.senderId === user?.id}
+                        onRecall={handleRecall}
+                        onDelete={handleDelete}
+                        onForward={setForwardMsg}
+                        onReact={handleReact}
+                      />
                     ))}
                   </div>
                 ))
@@ -300,8 +354,9 @@ export default function ChatPage() {
             {/* Input */}
             <ChatInput
               onSend={handleSend}
-              onUploadImage={handleUploadImage}
+              onUploadFile={handleUploadFile}
               onTyping={emitTyping}
+              onOpenInvoice={() => setShowInvoiceModal(true)}
               disabled={sendMessage.isPending}
             />
           </>
@@ -317,6 +372,27 @@ export default function ChatPage() {
           </div>
         )}
       </div>
+
+      {/* Forward Modal */}
+      {forwardMsg && conversations && (
+        <ForwardModal
+          message={forwardMsg}
+          conversations={conversations}
+          currentConversationId={activeConversationId ?? ''}
+          profileCache={profileCache}
+          isSeller={isSeller}
+          onForward={handleForward}
+          onClose={() => setForwardMsg(null)}
+        />
+      )}
+
+      {/* Invoice Modal */}
+      {showInvoiceModal && (
+        <InvoiceModal
+          onSend={handleSendInvoice}
+          onClose={() => setShowInvoiceModal(false)}
+        />
+      )}
     </div>
   );
 }

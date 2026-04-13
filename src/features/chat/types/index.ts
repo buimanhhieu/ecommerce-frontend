@@ -1,23 +1,40 @@
 export interface Conversation {
-  id: string;
+  id: string;           // normalized from conversationId
   participants: string[];
   productId?: string;
   lastMessage?: string;
+  lastMessageAt?: string;
   updatedAt?: string;
-  unreadCount?: number;
+  unreadUser?: number;
+  unreadSeller?: number;
+  // Raw backend fields for display
+  userId?: string;      // buyer ID
+  sellerId?: string;    // seller ID
+}
+
+export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE';
+
+export interface InvoiceContent {
+  orderId: string;
+  status: string;
+  totalPrice: number;
+  createdAt: string;
+  items?: { productName: string; quantity: number; price: number }[];
 }
 
 export interface Message {
   id: string;
   conversationId?: string;
   senderId: string;
-  type: 'TEXT' | 'IMAGE';
+  type: MessageType;
   content: string;
+  recalled?: boolean;
+  reactions?: Record<string, string[]>; // { emoji: [userId, ...] }
   createdAt: string;
 }
 
 export interface SendMessagePayload {
-  type: 'TEXT' | 'IMAGE';
+  type: MessageType;
   content: string;
 }
 
