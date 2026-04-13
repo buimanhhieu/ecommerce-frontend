@@ -29,6 +29,7 @@ export interface Message {
   type: MessageType;
   content: string;
   recalled?: boolean;
+  isDeleted?: boolean;
   reactions?: Record<string, string[]>; // { emoji: [userId, ...] }
   createdAt: string;
 }

@@ -174,9 +174,12 @@ export default function ChatPage() {
     } catch {}
   }, [activeConversationId, storeRecall]);
 
-  const handleDelete = useCallback((messageId: string) => {
+  const handleDelete = useCallback(async (messageId: string) => {
     if (!activeConversationId) return;
-    storeDelete(activeConversationId, messageId);
+    try {
+      await chatService.deleteMessage(activeConversationId, messageId);
+      storeDelete(activeConversationId, messageId);
+    } catch {}
   }, [activeConversationId, storeDelete]);
 
   const handleReact = useCallback(async (messageId: string, emoji: string) => {

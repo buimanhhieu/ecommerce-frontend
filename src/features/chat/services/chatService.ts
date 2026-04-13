@@ -126,6 +126,9 @@ export const chatService = {
       .then((r) => r.data);
   },
 
+  deleteMessage: (conversationId: string, messageId: string) =>
+    api.delete(`/api/chat/conversations/${conversationId}/messages/${messageId}`).then((r) => r.data),
+
   recallMessage: (conversationId: string, messageId: string) =>
     api.put(`/api/chat/conversations/${conversationId}/messages/${messageId}/recall`).then((r) => r.data),
 
