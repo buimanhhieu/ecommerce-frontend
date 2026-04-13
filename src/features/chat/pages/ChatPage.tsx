@@ -1,6 +1,6 @@
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead } from '../hooks/useChat';
@@ -60,12 +60,19 @@ export default function ChatPage() {
   } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isSendingMessageRef = useRef(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
   // Modal states
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+
+  // Message search within active conversation
+  const [showMsgSearch, setShowMsgSearch] = useState(false);
+  const [msgSearchQuery, setMsgSearchQuery] = useState('');
+  const [msgSearchIndex, setMsgSearchIndex] = useState(0);
+  const msgSearchInputRef = useRef<HTMLInputElement>(null);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const { data: conversations, isLoading: convsLoading } = useConversations();
   const { data: fetchedMessages, isLoading: msgsLoading } = useMessages(activeConversationId);
@@ -197,6 +204,36 @@ export default function ChatPage() {
   const activeMessages = storeMessages.length > 0 ? storeMessages : (fetchedMessages ?? []);
   const messageGroups = groupMessagesByDate(activeMessages);
   const activeConversation = conversations?.find((c) => c.id === activeConversationId);
+
+  // Message search: matched message IDs in order
+  const searchMatches = useMemo(() => {
+    const q = msgSearchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return activeMessages
+      .filter((m) => !m.recalled && m.type === 'TEXT' && m.content.toLowerCase().includes(q))
+      .map((m) => m.id);
+  }, [activeMessages, msgSearchQuery]);
+
+  const currentMatchId = searchMatches[msgSearchIndex] ?? null;
+
+  // Scroll to current match
+  useEffect(() => {
+    if (!currentMatchId) return;
+    const el = msgRefs.current[currentMatchId];
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [currentMatchId]);
+
+  // Reset index when query changes
+  useEffect(() => { setMsgSearchIndex(0); }, [msgSearchQuery]);
+
+  // Focus input when panel opens
+  useEffect(() => {
+    if (showMsgSearch) setTimeout(() => msgSearchInputRef.current?.focus(), 50);
+    else setMsgSearchQuery('');
+  }, [showMsgSearch]);
+
+  // Close msg search when conversation changes
+  useEffect(() => { setShowMsgSearch(false); setMsgSearchQuery(''); }, [activeConversationId]);
   const isSeller = user?.role?.toUpperCase() === 'SELLER';
 
   const getOtherParticipantId = (conv?: Conversation) => conv && user ? (isSeller ? conv.userId : conv.sellerId) : undefined;
@@ -304,7 +341,11 @@ export default function ChatPage() {
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <button className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors">
+                <button
+                  onClick={() => setShowMsgSearch((v) => !v)}
+                  className={`p-2 rounded-full transition-colors ${showMsgSearch ? 'text-orange-500 bg-orange-50' : 'text-gray-500 hover:bg-gray-100'}`}
+                  title="Tìm kiếm trong cuộc hội thoại"
+                >
                   <Search className="w-4 h-4" />
                 </button>
                 <button className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors">
@@ -312,6 +353,51 @@ export default function ChatPage() {
                 </button>
               </div>
             </div>
+
+            {/* Message Search Panel */}
+            {showMsgSearch && (
+              <div className="flex items-center gap-2 px-4 py-2 bg-white border-b border-gray-100 shadow-sm">
+                <Search className="w-4 h-4 text-gray-400 shrink-0" />
+                <input
+                  ref={msgSearchInputRef}
+                  type="text"
+                  placeholder="Tìm kiếm trong cuộc trò chuyện..."
+                  value={msgSearchQuery}
+                  onChange={(e) => setMsgSearchQuery(e.target.value)}
+                  className="flex-1 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none"
+                />
+                {/* Match count & navigation */}
+                {msgSearchQuery.trim() && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-xs text-gray-500 whitespace-nowrap">
+                      {searchMatches.length === 0
+                        ? 'Không tìm thấy'
+                        : `${msgSearchIndex + 1} / ${searchMatches.length}`}
+                    </span>
+                    <button
+                      onClick={() => setMsgSearchIndex((i) => Math.max(0, i - 1))}
+                      disabled={searchMatches.length === 0 || msgSearchIndex === 0}
+                      className="p-1 rounded text-gray-400 hover:text-gray-600 disabled:opacity-30 transition-colors"
+                    >
+                      <ChevronUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setMsgSearchIndex((i) => Math.min(searchMatches.length - 1, i + 1))}
+                      disabled={searchMatches.length === 0 || msgSearchIndex === searchMatches.length - 1}
+                      className="p-1 rounded text-gray-400 hover:text-gray-600 disabled:opacity-30 transition-colors"
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                <button
+                  onClick={() => setShowMsgSearch(false)}
+                  className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50">
@@ -335,15 +421,21 @@ export default function ChatPage() {
                       <div className="flex-1 h-px bg-gray-200" />
                     </div>
                     {group.messages.map((msg) => (
-                      <MessageBubble
+                      <div
                         key={msg.id}
-                        message={msg}
-                        isMine={msg.senderId === user?.id}
-                        onRecall={handleRecall}
-                        onDelete={handleDelete}
-                        onForward={setForwardMsg}
-                        onReact={handleReact}
-                      />
+                        ref={(el) => { msgRefs.current[msg.id] = el; }}
+                        className={currentMatchId === msg.id ? 'ring-2 ring-orange-300 ring-offset-1 rounded-2xl' : ''}
+                      >
+                        <MessageBubble
+                          message={msg}
+                          isMine={msg.senderId === user?.id}
+                          searchQuery={showMsgSearch ? msgSearchQuery : ''}
+                          onRecall={handleRecall}
+                          onDelete={handleDelete}
+                          onForward={setForwardMsg}
+                          onReact={handleReact}
+                        />
+                      </div>
                     ))}
                   </div>
                 ))

@@ -1,10 +1,14 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { FileText, RotateCcw, Trash2, Forward, SmilePlus, Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  FileText, RotateCcw, Trash2, Forward, SmilePlus,
+  Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
+} from 'lucide-react';
 import type { Message, InvoiceContent } from '../types';
 
 interface Props {
   message: Message;
   isMine: boolean;
+  searchQuery?: string;
   onRecall?: (messageId: string) => void;
   onDelete?: (messageId: string) => void;
   onForward?: (message: Message) => void;
@@ -12,6 +16,11 @@ interface Props {
 }
 
 const QUICK_EMOJIS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+const ALL_EMOJIS = [
+  '❤️','😂','😮','😢','😡','👍','🥰','😎','🤩','🥳',
+  '🤔','😅','😭','😱','🤯','🤗','🙄','😏','😤','🥺',
+  '👏','🙌','🤝','🔥','✨','💯','🎉','🙏','💪','👀',
+];
 
 const ORDER_STATUS_MAP: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   PENDING:   { label: 'Chờ xác nhận', color: 'text-yellow-600 bg-yellow-50', icon: <Clock className="w-3.5 h-3.5" /> },
@@ -29,123 +38,138 @@ function formatCurrency(amount: number): string {
   return amount.toLocaleString('vi-VN') + '₫';
 }
 
-// ── Context Menu ────────────────────────────────────────────────────────────
-interface ContextMenuProps {
-  x: number;
-  y: number;
-  isMine: boolean;
-  onRecall?: () => void;
-  onDelete?: () => void;
-  onForward?: () => void;
-  onCopy?: () => void;
-  onReact?: (emoji: string) => void;
-  onClose: () => void;
+// Highlight matching search text inside a string
+function highlightText(text: string, query: string): React.ReactNode {
+  if (!query.trim()) return text;
+  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const parts = text.split(regex);
+  return parts.map((part, i) =>
+    regex.test(part)
+      ? <mark key={i} className="bg-yellow-200 text-yellow-900 rounded px-0.5">{part}</mark>
+      : part
+  );
 }
 
-const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, isMine, onRecall, onDelete, onForward, onCopy, onReact, onClose }) => {
-  const ref = useRef<HTMLDivElement>(null);
+// ── Emoji Picker Popup ────────────────────────────────────────────────────────
+interface EmojiPickerProps {
+  onSelect: (emoji: string) => void;
+  onClose: () => void;
+  isMine: boolean;
+}
 
+const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, isMine }) => {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const h = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
   }, [onClose]);
-
-  // Adjust position so menu stays in viewport
-  const style: React.CSSProperties = {
-    position: 'fixed',
-    zIndex: 1000,
-    top: y,
-    left: x,
-    maxWidth: '200px',
-  };
 
   return (
     <div
       ref={ref}
-      style={style}
-      className="bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden py-1 min-w-[180px]"
+      className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 w-56 ${
+        isMine ? 'right-0' : 'left-0'
+      }`}
     >
-      {/* Quick emoji reactions */}
-      <div className="flex items-center gap-1 px-3 py-2 border-b border-gray-100">
-        {QUICK_EMOJIS.map((emoji) => (
+      <div className="grid grid-cols-8 gap-0.5">
+        {ALL_EMOJIS.map((e) => (
           <button
-            key={emoji}
-            onClick={() => { onReact?.(emoji); onClose(); }}
-            className="text-xl hover:scale-125 transition-transform leading-none"
+            key={e}
+            onClick={() => { onSelect(e); onClose(); }}
+            className="text-lg p-1 hover:bg-gray-100 rounded-lg transition-colors leading-none"
           >
-            {emoji}
+            {e}
           </button>
         ))}
-        <button
-          onClick={() => { onReact?.('😀'); onClose(); }}
-          className="text-gray-400 hover:text-gray-600 ml-1"
-          title="Thêm reaction"
-        >
-          <SmilePlus className="w-4 h-4" />
-        </button>
       </div>
-
-      {onCopy && (
-        <button
-          onClick={() => { onCopy(); onClose(); }}
-          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
-        >
-          <Copy className="w-4 h-4 text-gray-400" /> Sao chép
-        </button>
-      )}
-      {onForward && (
-        <button
-          onClick={() => { onForward(); onClose(); }}
-          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
-        >
-          <Forward className="w-4 h-4 text-gray-400" /> Chuyển tiếp
-        </button>
-      )}
-      {isMine && onRecall && (
-        <button
-          onClick={() => { onRecall(); onClose(); }}
-          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-orange-600 hover:bg-orange-50 transition-colors text-left"
-        >
-          <RotateCcw className="w-4 h-4" /> Thu hồi
-        </button>
-      )}
-      {onDelete && (
-        <button
-          onClick={() => { onDelete(); onClose(); }}
-          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors text-left"
-        >
-          <Trash2 className="w-4 h-4" /> Xoá (chỉ mình tôi)
-        </button>
-      )}
     </div>
   );
 };
 
-// ── Invoice Card ─────────────────────────────────────────────────────────────
+// ── 3-dot Dropdown ────────────────────────────────────────────────────────────
+interface DropdownProps {
+  isMine: boolean;
+  canRecall: boolean;
+  canCopy: boolean;
+  onRecall: () => void;
+  onDelete: () => void;
+  onForward: () => void;
+  onCopy: () => void;
+  onClose: () => void;
+}
+
+const Dropdown: React.FC<DropdownProps> = ({
+  isMine, canRecall, canCopy,
+  onRecall, onDelete, onForward, onCopy, onClose,
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [onClose]);
+
+  return (
+    <div
+      ref={ref}
+      className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 py-1 min-w-[168px] ${
+        isMine ? 'right-0' : 'left-0'
+      }`}
+    >
+      {canCopy && (
+        <button
+          onClick={() => { onCopy(); onClose(); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+        >
+          <Copy className="w-4 h-4 text-gray-400 shrink-0" /> Sao chép
+        </button>
+      )}
+      <button
+        onClick={() => { onForward(); onClose(); }}
+        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+      >
+        <Forward className="w-4 h-4 text-gray-400 shrink-0" /> Chuyển tiếp
+      </button>
+      {isMine && canRecall && (
+        <button
+          onClick={() => { onRecall(); onClose(); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-orange-600 hover:bg-orange-50 transition-colors text-left"
+        >
+          <RotateCcw className="w-4 h-4 shrink-0" /> Thu hồi
+        </button>
+      )}
+      <button
+        onClick={() => { onDelete(); onClose(); }}
+        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors text-left border-t border-gray-100"
+      >
+        <Trash2 className="w-4 h-4 shrink-0" /> Xoá tin nhắn
+      </button>
+    </div>
+  );
+};
+
+// ── Invoice Card ──────────────────────────────────────────────────────────────
 const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, isMine }) => {
   let data: InvoiceContent | null = null;
   try { data = JSON.parse(content); } catch { return null; }
   if (!data) return null;
-
   const statusInfo = ORDER_STATUS_MAP[data.status] ?? { label: data.status, color: 'text-gray-600 bg-gray-50', icon: null };
 
   return (
     <div className={`rounded-2xl overflow-hidden border shadow-sm w-64 ${isMine ? 'border-gray-700 bg-gray-700' : 'border-gray-200 bg-white'}`}>
-      {/* Header */}
       <div className={`flex items-center gap-2 px-4 py-3 border-b ${isMine ? 'border-gray-600 bg-gray-800' : 'border-gray-100 bg-orange-50'}`}>
         <ShoppingBag className={`w-4 h-4 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
         <span className={`text-xs font-semibold ${isMine ? 'text-orange-300' : 'text-orange-600'}`}>Hoá đơn đơn hàng</span>
       </div>
-
       <div className="px-4 py-3 space-y-2">
         <p className={`text-xs ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
           Mã đơn: <span className={`font-mono font-medium ${isMine ? 'text-gray-200' : 'text-gray-800'}`}>#{data.orderId.slice(-8).toUpperCase()}</span>
         </p>
-
-        {/* Items preview */}
         {data.items && data.items.length > 0 && (
           <div className="space-y-1">
             {data.items.slice(0, 2).map((item, i) => (
@@ -154,22 +178,15 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
                 <span className="shrink-0">{formatCurrency(item.price)}</span>
               </div>
             ))}
-            {data.items.length > 2 && (
-              <p className={`text-xs ${isMine ? 'text-gray-400' : 'text-gray-400'}`}>+{data.items.length - 2} sản phẩm khác</p>
-            )}
+            {data.items.length > 2 && <p className={`text-xs text-gray-400`}>+{data.items.length - 2} sản phẩm khác</p>}
           </div>
         )}
-
-        {/* Total */}
         <div className={`flex justify-between items-center pt-1 border-t ${isMine ? 'border-gray-600' : 'border-gray-100'}`}>
           <span className={`text-xs ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>Tổng cộng</span>
           <span className={`text-sm font-bold ${isMine ? 'text-white' : 'text-gray-900'}`}>{formatCurrency(data.totalPrice)}</span>
         </div>
-
-        {/* Status badge */}
         <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.color}`}>
-          {statusInfo.icon}
-          {statusInfo.label}
+          {statusInfo.icon}{statusInfo.label}
         </div>
       </div>
     </div>
@@ -178,7 +195,7 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
 
 // ── Reactions Bar ─────────────────────────────────────────────────────────────
 const ReactionsBar: React.FC<{ reactions: Record<string, string[]>; onReact?: (emoji: string) => void }> = ({ reactions, onReact }) => {
-  const entries = Object.entries(reactions).filter(([, users]) => users.length > 0);
+  const entries = Object.entries(reactions).filter(([, u]) => u.length > 0);
   if (entries.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1 mt-1">
@@ -196,77 +213,124 @@ const ReactionsBar: React.FC<{ reactions: Record<string, string[]>; onReact?: (e
   );
 };
 
+// ── Hover Toolbar (Messenger / Zalo style) ────────────────────────────────────
+interface HoverToolbarProps {
+  isMine: boolean;
+  messageId: string;
+  messageType: string;
+  messageContent: string;
+  onRecall?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  onForward?: () => void;
+  onReact?: (id: string, emoji: string) => void;
+}
+
+const HoverToolbar: React.FC<HoverToolbarProps> = ({
+  isMine, messageId, messageType, messageContent,
+  onRecall, onDelete, onForward, onReact,
+}) => {
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  const handleCopy = () => {
+    if (messageType === 'TEXT') navigator.clipboard.writeText(messageContent).catch(() => {});
+  };
+
+  return (
+    // opacity-0 → group-hover:opacity-100, transition smooth
+    <div
+      className={`
+        flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150
+        ${isMine ? 'flex-row-reverse mr-2' : 'flex-row ml-2'}
+      `}
+    >
+      {/* Quick emoji buttons */}
+      {QUICK_EMOJIS.map((emoji) => (
+        <button
+          key={emoji}
+          onClick={() => onReact?.(messageId, emoji)}
+          className="text-base p-1 rounded-full hover:bg-gray-200/80 transition-colors leading-none"
+          title={emoji}
+        >
+          {emoji}
+        </button>
+      ))}
+
+      {/* Emoji picker trigger */}
+      <div className="relative">
+        <button
+          onClick={() => { setShowEmojiPicker((v) => !v); setShowDropdown(false); }}
+          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/80 transition-colors"
+          title="Thêm cảm xúc"
+        >
+          <SmilePlus className="w-4 h-4" />
+        </button>
+        {showEmojiPicker && (
+          <EmojiPicker
+            isMine={isMine}
+            onSelect={(emoji) => onReact?.(messageId, emoji)}
+            onClose={() => setShowEmojiPicker(false)}
+          />
+        )}
+      </div>
+
+      {/* 3-dot menu */}
+      <div className="relative">
+        <button
+          onClick={() => { setShowDropdown((v) => !v); setShowEmojiPicker(false); }}
+          className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/80 transition-colors"
+          title="Thêm"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+        {showDropdown && (
+          <Dropdown
+            isMine={isMine}
+            canRecall={!!(isMine && onRecall)}
+            canCopy={messageType === 'TEXT'}
+            onRecall={() => onRecall?.(messageId)}
+            onDelete={() => onDelete?.(messageId)}
+            onForward={() => onForward?.()}
+            onCopy={handleCopy}
+            onClose={() => setShowDropdown(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ── Main MessageBubble ────────────────────────────────────────────────────────
-const MessageBubble: React.FC<Props> = ({ message, isMine, onRecall, onDelete, onForward, onReact }) => {
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    // Keep menu within viewport
-    const x = Math.min(e.clientX, window.innerWidth - 200);
-    const y = Math.min(e.clientY, window.innerHeight - 280);
-    setMenu({ x, y });
-  }, []);
-
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    longPressTimer.current = setTimeout(() => {
-      const touch = e.touches[0];
-      const x = Math.min(touch.clientX, window.innerWidth - 200);
-      const y = Math.min(touch.clientY, window.innerHeight - 280);
-      setMenu({ x, y });
-    }, 500);
-  }, []);
-
-  const handleTouchEnd = useCallback(() => {
-    if (longPressTimer.current) clearTimeout(longPressTimer.current);
-  }, []);
-
-  const handleCopy = useCallback(() => {
-    if (message.type === 'TEXT') navigator.clipboard.writeText(message.content).catch(() => {});
-  }, [message]);
+const MessageBubble: React.FC<Props> = ({
+  message, isMine, searchQuery,
+  onRecall, onDelete, onForward, onReact,
+}) => {
 
   // ── Recalled state ──
   if (message.recalled) {
     return (
-      <div className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3`}>
-        <div className={`flex flex-col gap-1 ${isMine ? 'items-end' : 'items-start'}`}>
-          <div className={`px-4 py-2 rounded-2xl text-sm italic border border-dashed ${isMine ? 'border-gray-500 text-gray-400' : 'border-gray-300 text-gray-400'}`}>
-            Tin nhắn đã được thu hồi
-          </div>
-          <span className="text-[11px] text-gray-400 px-1">{formatTime(message.createdAt)}</span>
+      <div className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-2`}>
+        <div className="px-4 py-2 rounded-2xl text-xs italic text-gray-400 border border-dashed border-gray-300">
+          Tin nhắn đã được thu hồi
         </div>
       </div>
     );
   }
 
-  // ── Bubble content ──
   const renderContent = () => {
     switch (message.type) {
       case 'IMAGE':
         return (
           <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
-            <img
-              src={message.content}
-              alt="Ảnh"
-              className="max-w-[260px] max-h-[280px] object-cover block"
-              loading="lazy"
-            />
+            <img src={message.content} alt="Ảnh" className="max-w-[260px] max-h-[280px] object-cover block" loading="lazy" />
           </div>
         );
-
       case 'VIDEO':
         return (
           <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
-            <video
-              src={message.content}
-              controls
-              className="max-w-[280px] max-h-[200px] block bg-black"
-              preload="metadata"
-            />
+            <video src={message.content} controls className="max-w-[280px] max-h-[200px] block bg-black" preload="metadata" />
           </div>
         );
-
       case 'PDF':
         return (
           <a
@@ -288,11 +352,9 @@ const MessageBubble: React.FC<Props> = ({ message, isMine, onRecall, onDelete, o
             </div>
           </a>
         );
-
       case 'INVOICE':
         return <InvoiceCard content={message.content} isMine={isMine} />;
-
-      default: // TEXT
+      default:
         return (
           <div
             className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap break-words max-w-[280px] ${
@@ -301,49 +363,52 @@ const MessageBubble: React.FC<Props> = ({ message, isMine, onRecall, onDelete, o
                 : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
             }`}
           >
-            {message.content}
+            {highlightText(message.content, searchQuery ?? '')}
           </div>
         );
     }
   };
 
   return (
-    <>
-      <div
-        className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-3 group`}
-        onContextMenu={handleContextMenu}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchEnd}
-      >
-        <div className={`max-w-[75%] flex flex-col gap-1 ${isMine ? 'items-end' : 'items-start'}`}>
-          {renderContent()}
-
-          {/* Reactions */}
-          <ReactionsBar
-            reactions={message.reactions ?? {}}
-            onReact={(emoji) => onReact?.(message.id, emoji)}
-          />
-
-          <span className="text-[11px] text-gray-400 px-1">{formatTime(message.createdAt)}</span>
-        </div>
-      </div>
-
-      {/* Context Menu */}
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          isMine={isMine}
-          onRecall={isMine ? () => onRecall?.(message.id) : undefined}
-          onDelete={() => onDelete?.(message.id)}
+    <div className={`flex items-end ${isMine ? 'justify-end' : 'justify-start'} mb-2 group`}>
+      {/* Toolbar left (for received messages) */}
+      {!isMine && (
+        <HoverToolbar
+          isMine={false}
+          messageId={message.id}
+          messageType={message.type}
+          messageContent={message.content}
+          onRecall={onRecall}
+          onDelete={onDelete}
           onForward={() => onForward?.(message)}
-          onCopy={message.type === 'TEXT' ? handleCopy : undefined}
-          onReact={(emoji) => onReact?.(message.id, emoji)}
-          onClose={() => setMenu(null)}
+          onReact={onReact}
         />
       )}
-    </>
+
+      {/* Bubble + reactions + time */}
+      <div className={`max-w-[70%] flex flex-col gap-1 ${isMine ? 'items-end' : 'items-start'}`}>
+        {renderContent()}
+        <ReactionsBar
+          reactions={message.reactions ?? {}}
+          onReact={(emoji) => onReact?.(message.id, emoji)}
+        />
+        <span className="text-[11px] text-gray-400 px-1">{formatTime(message.createdAt)}</span>
+      </div>
+
+      {/* Toolbar right (for own messages) */}
+      {isMine && (
+        <HoverToolbar
+          isMine={true}
+          messageId={message.id}
+          messageType={message.type}
+          messageContent={message.content}
+          onRecall={onRecall}
+          onDelete={onDelete}
+          onForward={() => onForward?.(message)}
+          onReact={onReact}
+        />
+      )}
+    </div>
   );
 };
 
