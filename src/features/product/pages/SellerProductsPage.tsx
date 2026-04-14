@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, useUploadProductImages } from '@/features/product/hooks/useProducts';
 import { useCategories } from '@/features/product/hooks/useCategories';
+import { useAuthStore } from '@/stores/authStore';
 import { formatPrice } from '@/utils/format';
 import { Plus, Pencil, Trash2, Upload, X, Package, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,6 +15,7 @@ const emptyVariant = (): VariantDraft => ({ color: '', size: '', additionalPrice
 const PAGE_SIZE = 10;
 
 export default function SellerProductsPage() {
+  const user = useAuthStore((s) => s.user);
   const [page, setPage] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [draftKeyword, setDraftKeyword] = useState('');
@@ -23,6 +25,7 @@ export default function SellerProductsPage() {
   const { data, isLoading } = useProducts({
     page,
     size: PAGE_SIZE,
+    sellerId: user?.id,
     keyword: keyword || undefined,
     categoryId: categoryId || undefined,
   });

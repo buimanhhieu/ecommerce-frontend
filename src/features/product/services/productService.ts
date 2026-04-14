@@ -11,7 +11,7 @@ import type {
 const BASE = '/api/products';
 
 export const productService = {
-  getAll: (params?: { page?: number; size?: number; keyword?: string; categoryId?: string; sort?: string }) =>
+  getAll: (params?: { page?: number; size?: number; keyword?: string; categoryId?: string; sort?: string; sellerId?: string }) =>
     api.get<ProductsResponse>(BASE, { params }).then((r) => r.data),
 
   getById: (id: string) =>
