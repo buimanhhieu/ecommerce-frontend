@@ -12,6 +12,35 @@ export interface Order {
   shippingAddress?: ShippingAddress;
 }
 
+export interface SellerOrdersResponse {
+  content: Order[];
+  totalElements: number;
+  totalPages: number;
+  pageable: { pageNumber: number; pageSize: number };
+  last: boolean;
+}
+
+export interface SellerStats {
+  totalOrders: number;
+  totalRevenue: number;
+  activeProducts: number;
+  newOrdersToday: number;
+}
+
+export interface RevenueDataPoint {
+  label: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface TopProduct {
+  productId: string;
+  productName: string;
+  productImage: string | null;
+  totalSold: number;
+  totalRevenue: number;
+}
+
 export type { CreateOrderPayload };
 
 export const orderService = {
@@ -21,9 +50,29 @@ export const orderService = {
   getMyOrders: () =>
     api.get<Order[]>('/api/orders/my').then((r) => r.data),
 
+  getOrders: () =>
+    api.get<Order[]>('/api/orders/my').then((r) => r.data),
+
   getOrderById: (id: string) =>
     api.get<Order>(`/api/orders/${id}`).then((r) => r.data),
 
   deleteOrder: (id: string) =>
     api.delete<Order>(`/api/orders/${id}`).then((r) => r.data),
+
+  // ─── Seller ─────────────────────────────────────────────────────
+
+  getSellerOrders: (params?: { page?: number; size?: number; status?: string }) =>
+    api.get<SellerOrdersResponse>('/api/orders/seller', { params }).then((r) => r.data),
+
+  getSellerStats: () =>
+    api.get<SellerStats>('/api/orders/seller/stats').then((r) => r.data),
+
+  getSellerRevenueChart: (range: 'day' | 'month') =>
+    api.get<RevenueDataPoint[]>('/api/orders/seller/revenue', { params: { range } }).then((r) => r.data),
+
+  getTopProducts: (limit = 5) =>
+    api.get<TopProduct[]>('/api/orders/seller/top-products', { params: { limit } }).then((r) => r.data),
+
+  updateOrderStatus: (id: string, status: Order['status']) =>
+    api.put<Order>(`/api/orders/${id}/status`, { status }).then((r) => r.data),
 };
