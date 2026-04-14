@@ -78,6 +78,7 @@ export interface CreateProductPayload {
   price: number;
   stock: number;
   categoryId: string;
+  variants?: Omit<ProductVariant, 'id'>[];
 }
 
 export interface UpdateProductPayload {
@@ -86,6 +87,7 @@ export interface UpdateProductPayload {
   price?: number;
   stock?: number;
   categoryId?: string;
+  variants?: ProductVariant[];
 }
 
 // ─── Product Review ─────────────────────────────────────────────

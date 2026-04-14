@@ -5,7 +5,11 @@ import { formatPrice } from '@/utils/format';
 import { Plus, Pencil, Trash2, Upload, X, Package, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/common/EmptyState';
-import type { Product, CreateProductPayload, UpdateProductPayload } from '@/types/api.types';
+import type { Product, CreateProductPayload, UpdateProductPayload, ProductVariant } from '@/types/api.types';
+
+type VariantDraft = Omit<ProductVariant, 'id'> & { id?: string };
+
+const emptyVariant = (): VariantDraft => ({ color: '', size: '', additionalPrice: 0, stock: 0 });
 
 const PAGE_SIZE = 10;
 
@@ -37,11 +41,13 @@ export default function SellerProductsPage() {
     stock: 0,
     categoryId: '',
   });
+  const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
 
   const openCreate = () => {
     setEditingProduct(null);
     setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '' });
+    setVariants([]);
     setImageFiles([]);
     setShowModal(true);
   };
@@ -55,14 +61,21 @@ export default function SellerProductsPage() {
       stock: product.stock,
       categoryId: product.categoryId ?? '',
     });
+    setVariants(product.variants?.map((v) => ({ ...v })) ?? []);
     setImageFiles([]);
     setShowModal(true);
   };
 
+  const addVariant = () => setVariants((vs) => [...vs, emptyVariant()]);
+  const removeVariant = (i: number) => setVariants((vs) => vs.filter((_, idx) => idx !== i));
+  const updateVariant = (i: number, field: keyof VariantDraft, value: string | number) =>
+    setVariants((vs) => vs.map((v, idx) => (idx === i ? { ...v, [field]: value } : v)));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanVariants = variants.filter((v) => v.color || v.size);
     if (editingProduct) {
-      const payload: UpdateProductPayload = { ...form };
+      const payload: UpdateProductPayload = { ...form, variants: cleanVariants };
       updateProduct(
         { id: editingProduct.id, payload },
         {
@@ -77,7 +90,7 @@ export default function SellerProductsPage() {
         }
       );
     } else {
-      createProduct(form, {
+      createProduct({ ...form, variants: cleanVariants }, {
         onSuccess: (newProduct) => {
           toast.success('Tạo sản phẩm thành công!');
           if (imageFiles.length > 0 && newProduct?.id) {
@@ -370,6 +383,80 @@ export default function SellerProductsPage() {
                   ))}
                 </select>
               </div>
+              {/* Variants */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="text-sm font-medium">Biến thể sản phẩm</label>
+                  <button
+                    type="button"
+                    onClick={addVariant}
+                    className="flex items-center gap-1 text-xs text-orange-500 hover:text-orange-600 font-medium transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Thêm biến thể
+                  </button>
+                </div>
+                {variants.length === 0 ? (
+                  <p className="text-xs text-muted-foreground rounded-lg border border-dashed border-input py-3 text-center">
+                    Chưa có biến thể — sản phẩm sẽ bán theo giá gốc
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {variants.map((v, i) => (
+                      <div key={i} className="flex gap-2 items-start rounded-lg border border-input p-3">
+                        <div className="grid grid-cols-2 gap-2 flex-1">
+                          <div>
+                            <label className="mb-0.5 block text-xs text-muted-foreground">Màu</label>
+                            <input
+                              value={v.color ?? ''}
+                              onChange={(e) => updateVariant(i, 'color', e.target.value)}
+                              placeholder="VD: Đỏ, Xanh..."
+                              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-xs text-muted-foreground">Size</label>
+                            <input
+                              value={v.size ?? ''}
+                              onChange={(e) => updateVariant(i, 'size', e.target.value)}
+                              placeholder="VD: S, M, L, XL..."
+                              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-xs text-muted-foreground">Giá thêm (VNĐ)</label>
+                            <input
+                              type="number"
+                              value={v.additionalPrice}
+                              onChange={(e) => updateVariant(i, 'additionalPrice', Number(e.target.value))}
+                              min={0}
+                              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-0.5 block text-xs text-muted-foreground">Kho</label>
+                            <input
+                              type="number"
+                              value={v.stock}
+                              onChange={(e) => updateVariant(i, 'stock', Number(e.target.value))}
+                              min={0}
+                              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeVariant(i)}
+                          className="mt-0.5 text-muted-foreground hover:text-red-500 transition-colors"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="mb-1 block text-sm font-medium">Ảnh sản phẩm</label>
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-input px-3 py-3 text-sm text-muted-foreground hover:border-primary/50 transition-colors">
