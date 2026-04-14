@@ -6,7 +6,9 @@ import {
   TrendingUp,
   Star,
   ArrowRight,
+  MessageCircle,
 } from 'lucide-react';
+import { useChatStore } from '@/stores/chatStore';
 import {
   AreaChart,
   Area,
@@ -198,6 +200,7 @@ function TopProductsTable() {
 
 export default function SellerDashboardPage() {
   const { data: stats, isLoading } = useSellerStats();
+  const totalUnreadChat = useChatStore((s) => s.totalUnreadChat);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -282,6 +285,27 @@ export default function SellerDashboardPage() {
               <div>
                 <p className="font-semibold text-secondary text-sm">Quản lý đơn hàng</p>
                 <p className="text-xs text-secondary/40">Xử lý và theo dõi đơn hàng</p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-secondary/30 group-hover:text-primary transition-colors" />
+          </Link>
+
+          <Link
+            to="/chat"
+            className="flex items-center justify-between p-5 bg-white rounded-2xl border border-gray-100 shadow-sm hover:border-primary/40 hover:shadow-md transition-all group sm:col-span-2"
+          >
+            <div className="flex items-center gap-3">
+              <div className="relative w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center group-hover:bg-green-100 transition-colors">
+                <MessageCircle className="w-5 h-5 text-green-500" />
+                {totalUnreadChat > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                    {totalUnreadChat > 99 ? '99+' : totalUnreadChat}
+                  </span>
+                )}
+              </div>
+              <div>
+                <p className="font-semibold text-secondary text-sm">Chat với người mua</p>
+                <p className="text-xs text-secondary/40">Nhắn tin, gửi ảnh, video, hoá đơn</p>
               </div>
             </div>
             <ArrowRight className="w-4 h-4 text-secondary/30 group-hover:text-primary transition-colors" />
