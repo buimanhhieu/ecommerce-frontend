@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
-import { useSellerOrders } from '@/features/order/hooks/useSellerOrders';
+import { toast } from 'sonner';
+import { useSellerOrders, useUpdateOrderStatus } from '@/features/order/hooks/useSellerOrders';
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
@@ -206,7 +207,34 @@ export default function SellerOrdersPage() {
   );
 }
 
+// Trạng thái kế tiếp hợp lệ cho từng trạng thái hiện tại
+const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['SHIPPING', 'CANCELLED'],
+  SHIPPING: ['DELIVERED'],
+};
+
 function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => void }) {
+  const [nextStatus, setNextStatus] = useState<Order['status'] | ''>('');
+  const { mutate: updateStatus, isPending } = useUpdateOrderStatus();
+
+  const allowedNextStatuses = NEXT_STATUSES[order.status] ?? [];
+
+  const handleUpdateStatus = () => {
+    if (!nextStatus) return;
+    updateStatus(
+      { id: order.id, status: nextStatus },
+      {
+        onSuccess: () => {
+          toast.success(`Đã cập nhật trạng thái: ${STATUS_LABELS[nextStatus]}`);
+          setNextStatus('');
+          onClose();
+        },
+        onError: () => toast.error('Lỗi cập nhật trạng thái đơn hàng.'),
+      }
+    );
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex">
       <div className="flex-1 bg-black/40" onClick={onClose} />
@@ -284,6 +312,32 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
             <p className="font-semibold text-foreground">Tổng cộng</p>
             <p className="text-lg font-bold text-orange-500">{formatPrice(order.totalPrice)}</p>
           </div>
+
+          {/* Update status */}
+          {allowedNextStatuses.length > 0 && (
+            <div className="border-t border-border pt-4 space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cập nhật trạng thái</p>
+              <div className="flex gap-2">
+                <select
+                  value={nextStatus}
+                  onChange={(e) => setNextStatus(e.target.value as Order['status'])}
+                  className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                >
+                  <option value="">Chọn trạng thái mới</option>
+                  {allowedNextStatuses.map((s) => (
+                    <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleUpdateStatus}
+                  disabled={!nextStatus || isPending}
+                  className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isPending ? 'Đang lưu...' : 'Xác nhận'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
