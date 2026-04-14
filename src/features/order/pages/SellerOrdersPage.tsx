@@ -1,1 +1,291 @@
-export default function SellerOrdersPage() { return <h1>Seller Orders Page</h1>; }
+import { useState } from 'react';
+import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { useSellerOrders } from '@/features/order/hooks/useSellerOrders';
+import { formatPrice, formatDate } from '@/utils/format';
+import EmptyState from '@/components/common/EmptyState';
+import type { Order } from '@/features/order/services/orderService';
+
+const PAGE_SIZE = 10;
+
+const STATUS_LABELS: Record<Order['status'], string> = {
+  PENDING: 'Chờ xác nhận',
+  CONFIRMED: 'Đã xác nhận',
+  SHIPPING: 'Đang giao',
+  DELIVERED: 'Hoàn thành',
+  CANCELLED: 'Đã huỷ',
+};
+
+const STATUS_COLORS: Record<Order['status'], string> = {
+  PENDING: 'bg-yellow-100 text-yellow-700',
+  CONFIRMED: 'bg-blue-100 text-blue-700',
+  SHIPPING: 'bg-purple-100 text-purple-700',
+  DELIVERED: 'bg-green-100 text-green-700',
+  CANCELLED: 'bg-red-100 text-red-700',
+};
+
+const ALL_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED'] as const;
+
+export default function SellerOrdersPage() {
+  const [page, setPage] = useState(0);
+  const [status, setStatus] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [draftKeyword, setDraftKeyword] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const { data, isLoading } = useSellerOrders({
+    page,
+    size: PAGE_SIZE,
+    status: status || undefined,
+  });
+
+  const orders = keyword
+    ? (data?.content ?? []).filter(
+        (o) =>
+          o.id.toLowerCase().includes(keyword.toLowerCase()) ||
+          o.shippingAddress?.fullName?.toLowerCase().includes(keyword.toLowerCase())
+      )
+    : (data?.content ?? []);
+
+  const totalPages = data?.totalPages ?? 0;
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setKeyword(draftKeyword);
+    setPage(0);
+  };
+
+  const handleStatusFilter = (val: string) => {
+    setStatus(val);
+    setPage(0);
+  };
+
+  return (
+    <div className="container mx-auto px-4 py-6">
+      {/* Header */}
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Quản lý đơn hàng</h1>
+          {data && (
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {data.totalElements} đơn hàng
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="mb-4 flex flex-wrap gap-3">
+        <form onSubmit={handleSearch} className="flex gap-2 flex-1 min-w-[200px]">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              value={draftKeyword}
+              onChange={(e) => setDraftKeyword(e.target.value)}
+              placeholder="Tìm theo mã đơn hoặc tên người mua..."
+              className="w-full rounded-lg border border-input bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-lg border border-input px-3 py-2 text-sm hover:bg-muted transition-colors"
+          >
+            Tìm
+          </button>
+        </form>
+
+        <select
+          value={status}
+          onChange={(e) => handleStatusFilter(e.target.value)}
+          className="rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+        >
+          <option value="">Tất cả trạng thái</option>
+          {ALL_STATUSES.map((s) => (
+            <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <div className="animate-pulse space-y-3">
+          {Array.from({ length: PAGE_SIZE }).map((_, i) => (
+            <div key={i} className="h-14 rounded-lg bg-muted" />
+          ))}
+        </div>
+      ) : !orders.length ? (
+        <EmptyState
+          icon={<ShoppingBag className="h-12 w-12" />}
+          title="Chưa có đơn hàng"
+          description={status || keyword ? 'Không tìm thấy đơn hàng phù hợp.' : 'Đơn hàng từ người mua sẽ xuất hiện ở đây.'}
+        />
+      ) : (
+        <>
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Mã đơn</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Người mua</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Sản phẩm</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Tổng tiền</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Ngày đặt</th>
+                  <th className="px-4 py-3 text-left font-medium text-muted-foreground">Trạng thái</th>
+                  <th className="px-4 py-3 text-right font-medium text-muted-foreground">Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {orders.map((order) => (
+                  <tr key={order.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
+                      #{order.id.slice(0, 8).toUpperCase()}
+                    </td>
+                    <td className="px-4 py-3 font-medium">
+                      {order.shippingAddress?.fullName ?? '—'}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {order.items?.length
+                        ? `${order.items.length} sản phẩm`
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-orange-500">
+                      {formatPrice(order.totalPrice)}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                      {formatDate(order.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLORS[order.status]}`}>
+                        {STATUS_LABELS[order.status]}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => setSelectedOrder(order)}
+                        className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+                        title="Xem chi tiết"
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="mt-4 flex items-center justify-between text-sm">
+              <p className="text-muted-foreground">Trang {page + 1} / {totalPages}</p>
+              <div className="flex gap-1">
+                <button
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  disabled={page === 0}
+                  className="flex items-center gap-1 rounded-lg border border-input px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" /> Trước
+                </button>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  disabled={page >= totalPages - 1}
+                  className="flex items-center gap-1 rounded-lg border border-input px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  Sau <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Order Detail Drawer */}
+      {selectedOrder && (
+        <OrderDetailDrawer order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+      )}
+    </div>
+  );
+}
+
+function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="flex-1 bg-black/40" onClick={onClose} />
+      <div className="w-full max-w-md bg-background shadow-2xl flex flex-col overflow-y-auto">
+        {/* Drawer header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+          <div>
+            <p className="font-bold text-foreground">Chi tiết đơn hàng</p>
+            <p className="text-xs text-muted-foreground font-mono mt-0.5">
+              #{order.id.slice(0, 8).toUpperCase()}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 px-6 py-4 space-y-5">
+          {/* Status */}
+          <div className="flex items-center gap-2">
+            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${STATUS_COLORS[order.status]}`}>
+              {STATUS_LABELS[order.status]}
+            </span>
+            <span className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</span>
+          </div>
+
+          {/* Buyer info */}
+          {order.shippingAddress && (
+            <div className="rounded-xl border border-border p-4 space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Người nhận</p>
+              <p className="text-sm font-medium">{order.shippingAddress.fullName}</p>
+              <p className="text-sm text-muted-foreground">{order.shippingAddress.phoneNumber}</p>
+              <p className="text-sm text-muted-foreground">
+                {[
+                  order.shippingAddress.street,
+                  order.shippingAddress.ward,
+                  order.shippingAddress.district,
+                  order.shippingAddress.province,
+                ].filter(Boolean).join(', ')}
+              </p>
+            </div>
+          )}
+
+          {/* Items */}
+          {order.items && order.items.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Sản phẩm</p>
+              <div className="space-y-3">
+                {order.items.map((item) => (
+                  <div key={item.id} className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-lg bg-gray-100 overflow-hidden shrink-0">
+                      {item.productImage ? (
+                        <img src={item.productImage} alt={item.productName} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="h-full w-full flex items-center justify-center">
+                          <ShoppingBag className="h-5 w-5 text-gray-300" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{item.productName}</p>
+                      <p className="text-xs text-muted-foreground">x{item.quantity} · {formatPrice(item.price)}</p>
+                    </div>
+                    <p className="text-sm font-semibold shrink-0">
+                      {formatPrice(item.price * item.quantity)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Total */}
+          <div className="border-t border-border pt-4 flex justify-between items-center">
+            <p className="font-semibold text-foreground">Tổng cộng</p>
+            <p className="text-lg font-bold text-orange-500">{formatPrice(order.totalPrice)}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
