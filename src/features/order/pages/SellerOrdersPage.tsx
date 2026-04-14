@@ -33,21 +33,19 @@ export default function SellerOrdersPage() {
   const [draftKeyword, setDraftKeyword] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
-  const { data, isLoading } = useSellerOrders({
-    page,
-    size: PAGE_SIZE,
-    status: status || undefined,
+  const { data: allOrders, isLoading } = useSellerOrders();
+
+  // Client-side filter
+  const filtered = (allOrders ?? []).filter((o) => {
+    const matchStatus = !status || o.status === status;
+    const matchKeyword = !keyword ||
+      o.id.toLowerCase().includes(keyword.toLowerCase()) ||
+      o.shippingAddress?.fullName?.toLowerCase().includes(keyword.toLowerCase());
+    return matchStatus && matchKeyword;
   });
 
-  const orders = keyword
-    ? (data?.content ?? []).filter(
-        (o) =>
-          o.id.toLowerCase().includes(keyword.toLowerCase()) ||
-          o.shippingAddress?.fullName?.toLowerCase().includes(keyword.toLowerCase())
-      )
-    : (data?.content ?? []);
-
-  const totalPages = data?.totalPages ?? 0;
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const orders = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,9 +64,9 @@ export default function SellerOrdersPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Quản lý đơn hàng</h1>
-          {data && (
+          {allOrders && (
             <p className="text-sm text-muted-foreground mt-0.5">
-              {data.totalElements} đơn hàng
+              {filtered.length} đơn hàng{status || keyword ? ` (lọc từ ${allOrders.length})` : ''}
             </p>
           )}
         </div>

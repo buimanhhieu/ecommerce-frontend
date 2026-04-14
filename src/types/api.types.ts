@@ -160,6 +160,7 @@ export interface CreateOrderPayload {
     quantity: number;
     price: number;
     variantId: string | null;
+    sellerId?: string | null;
   }[];
   shippingAddress: ShippingAddress;
 }

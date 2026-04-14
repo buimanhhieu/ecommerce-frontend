@@ -69,6 +69,7 @@ export default function CheckoutPage() {
           quantity: local.quantity,
           price: local.price,
           variantId: null,
+          sellerId: local.sellerId ?? null,
         };
       } else {
         // CartItemResponse from server
@@ -80,6 +81,7 @@ export default function CheckoutPage() {
           quantity: server.quantity,
           price: server.price,
           variantId: null,
+          sellerId: null,
         };
       }
     });

@@ -2,10 +2,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { orderService } from '@/features/order/services/orderService';
 import type { Order } from '@/features/order/services/orderService';
 
-export const useSellerOrders = (params?: { page?: number; size?: number; status?: string }) =>
+export const useSellerOrders = () =>
   useQuery({
-    queryKey: ['seller-orders', params],
-    queryFn: () => orderService.getSellerOrders(params),
+    queryKey: ['seller-orders'],
+    queryFn: () => orderService.getSellerOrders(),
     staleTime: 30_000,
   });
 

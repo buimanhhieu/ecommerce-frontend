@@ -61,8 +61,8 @@ export const orderService = {
 
   // ─── Seller ─────────────────────────────────────────────────────
 
-  getSellerOrders: (params?: { page?: number; size?: number; status?: string }) =>
-    api.get<SellerOrdersResponse>('/api/orders/seller', { params }).then((r) => r.data),
+  getSellerOrders: () =>
+    api.get<Order[]>('/api/orders/seller').then((r) => r.data),
 
   getSellerStats: () =>
     api.get<SellerStats>('/api/orders/seller/stats').then((r) => r.data),

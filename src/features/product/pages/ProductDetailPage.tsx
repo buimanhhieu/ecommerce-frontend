@@ -70,6 +70,7 @@ export default function ProductDetailPage() {
         price: product.price,
         image: product.images?.[0] || '',
         quantity,
+        sellerId: product.sellerId,
       });
       toast.success('Đã thêm vào giỏ hàng!');
     }
