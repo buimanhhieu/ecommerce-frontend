@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -6,7 +7,16 @@ import {
   Star,
   ArrowRight,
 } from 'lucide-react';
-import { useSellerStats } from '@/features/order/hooks/useSellerDashboard';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { useSellerStats, useSellerRevenue } from '@/features/order/hooks/useSellerDashboard';
 import { formatPrice } from '@/utils/format';
 
 interface StatCardProps {
@@ -32,6 +42,94 @@ function StatCard({ title, value, icon: Icon, iconBg, iconColor, loading }: Stat
           <p className="text-2xl font-bold text-secondary truncate">{value}</p>
         )}
       </div>
+    </div>
+  );
+}
+
+function RevenueChart() {
+  const [range, setRange] = useState<'day' | 'month'>('day');
+  const { data, isLoading } = useSellerRevenue(range);
+
+  return (
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="font-bold text-secondary">Biểu đồ doanh thu</h2>
+          <p className="text-xs text-secondary/40 mt-0.5">Theo dõi doanh thu theo thời gian</p>
+        </div>
+        <div className="flex gap-1 p-1 bg-gray-100 rounded-lg">
+          {(['day', 'month'] as const).map((r) => (
+            <button
+              key={r}
+              onClick={() => setRange(r)}
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
+                range === r
+                  ? 'bg-white text-secondary shadow-sm'
+                  : 'text-secondary/50 hover:text-secondary'
+              }`}
+            >
+              {r === 'day' ? 'Ngày' : 'Tháng'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="animate-pulse h-52 bg-gray-100 rounded-xl" />
+      ) : !data?.length ? (
+        <div className="h-52 flex items-center justify-center text-secondary/30 text-sm">
+          Chưa có dữ liệu doanh thu
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height={220}>
+          <AreaChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#FA7E1E" stopOpacity={0.18} />
+                <stop offset="95%" stopColor="#FA7E1E" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tickFormatter={(v: number) =>
+                v >= 1_000_000
+                  ? `${(v / 1_000_000).toFixed(1)}M`
+                  : v >= 1_000
+                  ? `${(v / 1_000).toFixed(0)}K`
+                  : String(v)
+              }
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+              width={52}
+            />
+            <Tooltip
+              formatter={(value: number) => [formatPrice(value), 'Doanh thu']}
+              labelStyle={{ fontSize: 12, color: '#334155' }}
+              contentStyle={{
+                borderRadius: 10,
+                border: '1px solid #e2e8f0',
+                fontSize: 12,
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="revenue"
+              stroke="#FA7E1E"
+              strokeWidth={2}
+              fill="url(#revenueGrad)"
+              dot={false}
+              activeDot={{ r: 4, fill: '#FA7E1E' }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      )}
     </div>
   );
 }
@@ -84,6 +182,9 @@ export default function SellerDashboardPage() {
             loading={isLoading}
           />
         </div>
+
+        {/* Revenue Chart */}
+        <RevenueChart />
 
         {/* Quick links */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
