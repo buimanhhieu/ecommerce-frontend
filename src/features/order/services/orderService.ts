@@ -74,5 +74,5 @@ export const orderService = {
     api.get<TopProduct[]>('/api/orders/seller/top-products', { params: { limit } }).then((r) => r.data),
 
   updateOrderStatus: (id: string, status: Order['status']) =>
-    api.put<Order>(`/api/orders/${id}/status`, { status }).then((r) => r.data),
+    api.patch<Order>(`/api/orders/${id}/status`, null, { params: { status } }).then((r) => r.data),
 };
