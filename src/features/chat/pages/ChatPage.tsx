@@ -1,10 +1,11 @@
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
+import { useVideoCall } from '../hooks/useVideoCall';
 import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
 import ConversationItem from '../components/ConversationItem';
@@ -12,6 +13,7 @@ import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
 import InvoiceModal from '../components/InvoiceModal';
+import VideoCallModal from '../components/VideoCallModal';
 import type { Conversation, Message } from '../types';
 
 const autoCreatedConversationKeys = new Set<string>();
@@ -80,7 +82,49 @@ export default function ChatPage() {
   const createConversation = useCreateConversation();
   const sendMessage = useSendMessage();
   const markAsRead = useMarkAsRead();
-  const { emitTyping } = useChatSocket(activeConversationId);
+
+  // ── Video call ──
+  const {
+    call,
+    localVideoRef,
+    remoteVideoRef,
+    initiateCall,
+    answerCall,
+    handleCallAnswered,
+    handleSignal,
+    hangUp,
+    rejectCall,
+    cleanupCall,
+    toggleMute,
+    toggleCamera,
+  } = useVideoCall();
+
+  const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
+
+  const { emitTyping } = useChatSocket(activeConversationId, {
+    onIncomingCall: (data) => {
+      pendingOfferRef.current = data.offer;
+      useChatStore.getState().receiveCall(
+        data.conversationId,
+        data.callId,
+        data.callType,
+        data.callerId,
+        data.callerName,
+      );
+    },
+    onCallAnswered: (data) => {
+      handleCallAnswered(data.answer);
+    },
+    onCallRejected: () => {
+      cleanupCall();
+    },
+    onCallEnded: () => {
+      cleanupCall();
+    },
+    onSignal: (data) => {
+      handleSignal(data.signal as { type: string; candidate?: RTCIceCandidateInit });
+    },
+  });
 
   useEffect(() => {
     if (!isAuthenticated) navigate('/login');
@@ -348,6 +392,24 @@ export default function ChatPage() {
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {/* Audio call */}
+                <button
+                  onClick={() => activeConversationId && initiateCall(activeConversationId, 'audio')}
+                  disabled={call.callStatus !== 'idle'}
+                  className="p-2 rounded-full text-gray-500 hover:bg-gray-100 disabled:opacity-40 transition-colors"
+                  title="Gọi thoại"
+                >
+                  <Phone className="w-4 h-4" />
+                </button>
+                {/* Video call */}
+                <button
+                  onClick={() => activeConversationId && initiateCall(activeConversationId, 'video')}
+                  disabled={call.callStatus !== 'idle'}
+                  className="p-2 rounded-full text-gray-500 hover:bg-gray-100 disabled:opacity-40 transition-colors"
+                  title="Gọi video"
+                >
+                  <Video className="w-4 h-4" />
+                </button>
                 <button
                   onClick={() => setShowMsgSearch((v) => !v)}
                   className={`p-2 rounded-full transition-colors ${showMsgSearch ? 'text-orange-500 bg-orange-50' : 'text-gray-500 hover:bg-gray-100'}`}
@@ -492,6 +554,86 @@ export default function ChatPage() {
           onClose={() => setShowInvoiceModal(false)}
         />
       )}
+
+      {/* Video / Audio Call Modal */}
+      {(call.callStatus === 'calling' || call.callStatus === 'in_call') && (
+        <VideoCallModal
+          localVideoRef={localVideoRef as React.RefObject<HTMLVideoElement>}
+          remoteVideoRef={remoteVideoRef as React.RefObject<HTMLVideoElement>}
+          participantName={activeParticipantName}
+          callType={call.callType}
+          callStatus={call.callStatus}
+          isInitiator={call.isInitiator}
+          onHangUp={hangUp}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
+        />
+      )}
+
+      {/* Incoming call notification — rendered here for ChatPage context */}
+      {call.callStatus === 'incoming' && (
+        <IncomingCallFromChatPage
+          callerName={call.callerName || 'Người dùng'}
+          callType={call.callType}
+          onAccept={() => pendingOfferRef.current && answerCall(pendingOfferRef.current)}
+          onReject={rejectCall}
+        />
+      )}
+    </div>
+  );
+}
+
+// Inline incoming call UI — only for when user is already on ChatPage
+function IncomingCallFromChatPage({
+  callerName,
+  callType,
+  onAccept,
+  onReject,
+}: {
+  callerName: string;
+  callType: 'video' | 'audio';
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <div className="fixed bottom-6 right-6 z-[200] animate-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-gray-900 rounded-2xl shadow-2xl border border-gray-700 p-5 w-72">
+        <div className="flex items-center gap-4 mb-5">
+          <div className="relative">
+            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center text-xl font-bold text-white shrink-0">
+              {callerName.charAt(0).toUpperCase()}
+            </div>
+            <span className="absolute inset-0 rounded-full bg-orange-400/30 animate-ping" />
+          </div>
+          <div>
+            <p className="text-white font-semibold text-sm">{callerName}</p>
+            <div className="flex items-center gap-1.5 mt-1">
+              {callType === 'video'
+                ? <Video className="w-3.5 h-3.5 text-orange-400" />
+                : <Phone className="w-3.5 h-3.5 text-orange-400" />}
+              <p className="text-gray-400 text-xs">
+                {callType === 'video' ? 'Cuộc gọi video đến' : 'Cuộc gọi thoại đến'}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={onReject}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-colors"
+          >
+            <Phone className="w-4 h-4 rotate-[135deg]" />
+            Từ chối
+          </button>
+          <button
+            onClick={onAccept}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-green-500 hover:bg-green-600 text-white text-sm font-semibold transition-colors"
+          >
+            {callType === 'video' ? <Video className="w-4 h-4" /> : <Phone className="w-4 h-4" />}
+            Nhận
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

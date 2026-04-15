@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone } from 'lucide-react';
+import { toast } from 'sonner';
+import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone, AlertCircle } from 'lucide-react';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
@@ -33,6 +34,7 @@ export default function CheckoutPage() {
   const clearServerCart = useClearCart();
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [orderError, setOrderError] = useState<string | null>(null);
   const [address, setAddress] = useState<AddressForm>({
     fullName: user?.fullName || '',
     phoneNumber: user?.phone || '',
@@ -55,6 +57,7 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setOrderError(null);
     if (!user) { navigate('/login'); return; }
     if (cartItems.length === 0) return;
 
@@ -104,7 +107,15 @@ export default function CheckoutPage() {
         onSuccess: (order) => {
           clearLocalCart();
           if (isAuthenticated) clearServerCart.mutate();
+          toast.success('Đặt hàng thành công!');
           navigate(`/orders/${order.id}`);
+        },
+        onError: (err: unknown) => {
+          const msg =
+            (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+            ?? 'Đặt hàng thất bại. Vui lòng thử lại.';
+          setOrderError(msg);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         },
       }
     );
@@ -139,6 +150,12 @@ export default function CheckoutPage() {
         </div>
 
         <form onSubmit={handleSubmit}>
+          {orderError && (
+            <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+              <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+              <p className="text-sm text-red-700">{orderError}</p>
+            </div>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Left */}
             <div className="lg:col-span-2 space-y-6">

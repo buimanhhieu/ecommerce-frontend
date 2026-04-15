@@ -1,9 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
+  Video, Phone, PhoneMissed,
 } from 'lucide-react';
-import type { Message, InvoiceContent } from '../types';
+import type { Message, InvoiceContent, CallMessageContent } from '../types';
 
 interface Props {
   message: Message;
@@ -50,15 +52,18 @@ function highlightText(text: string, query: string): React.ReactNode {
 }
 
 // ── Emoji Picker Popup ────────────────────────────────────────────────────────
+const PICKER_W = 224; // w-56 = 14rem = 224px
+const PICKER_H = 120; // approximate height for 4 rows of emojis
+
 interface EmojiPickerProps {
   onSelect: (emoji: string) => void;
   onClose: () => void;
-  /** true = toolbar is on the LEFT of bubble → popup opens to the right */
-  openRight: boolean;
+  anchorRect: DOMRect;
 }
 
-const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, openRight }) => {
+const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, anchorRect }) => {
   const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const h = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
@@ -67,12 +72,31 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, openRight 
     return () => document.removeEventListener('mousedown', h);
   }, [onClose]);
 
-  return (
+  // Calculate left so picker stays within viewport
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // Prefer aligning left edge with button left; shift left if overflows right
+  let left = anchorRect.left;
+  if (left + PICKER_W > vw - 8) left = vw - PICKER_W - 8;
+  if (left < 8) left = 8;
+
+  // Prefer above button; flip below if not enough space
+  let top: number;
+  if (anchorRect.top - PICKER_H - 8 >= 8) {
+    top = anchorRect.top - PICKER_H - 8;
+  } else {
+    top = anchorRect.bottom + 8;
+  }
+  // Clamp vertically
+  if (top + PICKER_H > vh - 8) top = vh - PICKER_H - 8;
+  if (top < 8) top = 8;
+
+  return createPortal(
     <div
       ref={ref}
-      className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 p-2 w-56 ${
-        openRight ? 'left-0' : 'right-0'
-      }`}
+      style={{ position: 'fixed', top, left, zIndex: 9999, width: PICKER_W }}
+      className="bg-white rounded-2xl shadow-2xl border border-gray-100 p-2"
     >
       <div className="grid grid-cols-8 gap-0.5">
         {ALL_EMOJIS.map((e) => (
@@ -85,17 +109,20 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelect, onClose, openRight 
           </button>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
 // ── 3-dot Dropdown ────────────────────────────────────────────────────────────
+const DROPDOWN_W = 168;
+const DROPDOWN_H = 160; // approximate max height
+
 interface DropdownProps {
   isMine: boolean;
   canRecall: boolean;
   canCopy: boolean;
-  /** true = toolbar is on the LEFT of bubble → dropdown opens to the right */
-  openRight: boolean;
+  anchorRect: DOMRect;
   onRecall: () => void;
   onDelete: () => void;
   onForward: () => void;
@@ -104,7 +131,7 @@ interface DropdownProps {
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
-  isMine, canRecall, canCopy, openRight,
+  isMine, canRecall, canCopy, anchorRect,
   onRecall, onDelete, onForward, onCopy, onClose,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -116,12 +143,27 @@ const Dropdown: React.FC<DropdownProps> = ({
     return () => document.removeEventListener('mousedown', h);
   }, [onClose]);
 
-  return (
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  let left = anchorRect.left;
+  if (left + DROPDOWN_W > vw - 8) left = vw - DROPDOWN_W - 8;
+  if (left < 8) left = 8;
+
+  let top: number;
+  if (anchorRect.top - DROPDOWN_H - 8 >= 8) {
+    top = anchorRect.top - DROPDOWN_H - 8;
+  } else {
+    top = anchorRect.bottom + 8;
+  }
+  if (top + DROPDOWN_H > vh - 8) top = vh - DROPDOWN_H - 8;
+  if (top < 8) top = 8;
+
+  return createPortal(
     <div
       ref={ref}
-      className={`absolute z-50 bottom-10 bg-white rounded-2xl shadow-2xl border border-gray-100 py-1 min-w-[168px] ${
-        openRight ? 'left-0' : 'right-0'
-      }`}
+      style={{ position: 'fixed', top, left, zIndex: 9999, minWidth: DROPDOWN_W }}
+      className="bg-white rounded-2xl shadow-2xl border border-gray-100 py-1"
     >
       {canCopy && (
         <button
@@ -151,7 +193,8 @@ const Dropdown: React.FC<DropdownProps> = ({
       >
         <Trash2 className="w-4 h-4 shrink-0" /> Xoá tin nhắn
       </button>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -195,6 +238,54 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
   );
 };
 
+// ── Call History Card ────────────────────────────────────────────────────────
+function formatCallDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+}
+
+const CallCard: React.FC<{ content: string; isMine: boolean }> = ({ content, isMine }) => {
+  let data: CallMessageContent | null = null;
+  try { data = JSON.parse(content); } catch { return null; }
+  if (!data) return null;
+
+  const isVideo = data.callType === 'video';
+  const isMissed = data.status === 'missed';
+
+  const Icon = isMissed ? PhoneMissed : isVideo ? Video : Phone;
+  const label = isMissed
+    ? (isVideo ? 'Cuộc gọi video nhỡ' : 'Cuộc gọi thoại nhỡ')
+    : (isVideo ? 'Cuộc gọi video' : 'Cuộc gọi thoại');
+
+  return (
+    <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[200px] ${
+      isMine
+        ? 'bg-gray-800 border-gray-700 text-white'
+        : 'bg-white border-gray-100 text-gray-800'
+    }`}>
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+        isMissed
+          ? 'bg-red-100 text-red-500'
+          : isVideo
+            ? 'bg-orange-100 text-orange-500'
+            : 'bg-green-100 text-green-600'
+      }`}>
+        <Icon className="w-4 h-4" />
+      </div>
+      <div>
+        <p className={`text-sm font-medium ${isMissed ? 'text-red-400' : isMine ? 'text-white' : 'text-gray-800'}`}>
+          {label}
+        </p>
+        <p className={`text-xs mt-0.5 ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
+          {isMissed ? 'Không có người trả lời' : formatCallDuration(data.duration)}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 // ── Reactions Bar ─────────────────────────────────────────────────────────────
 const ReactionsBar: React.FC<{ reactions: Record<string, string[]>; onReact?: (emoji: string) => void }> = ({ reactions, onReact }) => {
   const entries = Object.entries(reactions).filter(([, u]) => u.length > 0);
@@ -233,16 +324,25 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
 }) => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [emojiAnchor, setEmojiAnchor] = useState<DOMRect | null>(null);
+  const [dropdownAnchor, setDropdownAnchor] = useState<DOMRect | null>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const dropdownButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Toolbar is on the LEFT of bubble for isMine=true,
-  // on the RIGHT of bubble for isMine=false.
-  // Popups open toward the bubble (inward).
-  // isMine=true → toolbar on left → popups open rightward (left-0)
-  // isMine=false → toolbar on right → popups open leftward (right-0)
-  const openRight = isMine; // true means popup aligns to left edge (opens right)
-
-  const handleCopy = () => {
+  const handleCopy = useCallback(() => {
     if (messageType === 'TEXT') navigator.clipboard.writeText(messageContent).catch(() => {});
+  }, [messageType, messageContent]);
+
+  const handleEmojiButtonClick = () => {
+    if (emojiButtonRef.current) setEmojiAnchor(emojiButtonRef.current.getBoundingClientRect());
+    setShowEmojiPicker((v) => !v);
+    setShowDropdown(false);
+  };
+
+  const handleDropdownButtonClick = () => {
+    if (dropdownButtonRef.current) setDropdownAnchor(dropdownButtonRef.current.getBoundingClientRect());
+    setShowDropdown((v) => !v);
+    setShowEmojiPicker(false);
   };
 
   return (
@@ -250,15 +350,16 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
       {/* Smile+ icon → opens emoji picker */}
       <div className="relative">
         <button
-          onClick={() => { setShowEmojiPicker((v) => !v); setShowDropdown(false); }}
+          ref={emojiButtonRef}
+          onClick={handleEmojiButtonClick}
           className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/70 transition-colors"
           title="Thả cảm xúc"
         >
           <SmilePlus className="w-4 h-4" />
         </button>
-        {showEmojiPicker && (
+        {showEmojiPicker && emojiAnchor && (
           <EmojiPicker
-            openRight={openRight}
+            anchorRect={emojiAnchor}
             onSelect={(emoji) => onReact?.(messageId, emoji)}
             onClose={() => setShowEmojiPicker(false)}
           />
@@ -268,18 +369,19 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
       {/* 3-dot menu */}
       <div className="relative">
         <button
-          onClick={() => { setShowDropdown((v) => !v); setShowEmojiPicker(false); }}
+          ref={dropdownButtonRef}
+          onClick={handleDropdownButtonClick}
           className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-200/70 transition-colors"
           title="Tuỳ chọn"
         >
           <MoreHorizontal className="w-4 h-4" />
         </button>
-        {showDropdown && (
+        {showDropdown && dropdownAnchor && (
           <Dropdown
             isMine={isMine}
             canRecall={!!(isMine && onRecall)}
             canCopy={messageType === 'TEXT'}
-            openRight={openRight}
+            anchorRect={dropdownAnchor}
             onRecall={() => onRecall?.(messageId)}
             onDelete={() => onDelete?.(messageId)}
             onForward={() => onForward?.()}
@@ -346,6 +448,8 @@ const MessageBubble: React.FC<Props> = ({
         );
       case 'INVOICE':
         return <InvoiceCard content={message.content} isMine={isMine} />;
+      case 'CALL':
+        return <CallCard content={message.content} isMine={isMine} />;
       default:
         return (
           <div

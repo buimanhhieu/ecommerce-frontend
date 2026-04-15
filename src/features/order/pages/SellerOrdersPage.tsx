@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSellerOrders, useUpdateOrderStatus } from '@/features/order/hooks/useSellerOrders';
 import { formatPrice, formatDate } from '@/utils/format';
@@ -33,7 +33,9 @@ export default function SellerOrdersPage() {
   const [draftKeyword, setDraftKeyword] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
-  const { data: allOrders, isLoading } = useSellerOrders();
+  const { data: allOrders, isLoading, isFetching, refetch } = useSellerOrders();
+
+  const pendingOrders = (allOrders ?? []).filter((o) => o.status === 'PENDING');
 
   // Client-side filter
   const filtered = (allOrders ?? []).filter((o) => {
@@ -70,7 +72,35 @@ export default function SellerOrdersPage() {
             </p>
           )}
         </div>
+        <button
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="flex items-center gap-1.5 rounded-lg border border-input px-3 py-1.5 text-sm hover:bg-muted transition-colors disabled:opacity-50"
+          title="Làm mới"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+          Làm mới
+        </button>
       </div>
+
+      {/* Pending orders banner */}
+      {pendingOrders.length > 0 && (
+        <button
+          onClick={() => { setStatus('PENDING'); setPage(0); }}
+          className="mb-5 w-full flex items-center gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-left hover:bg-yellow-100 transition-colors"
+        >
+          <Bell className="h-5 w-5 text-yellow-600 shrink-0 animate-bounce" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-yellow-800">
+              Có {pendingOrders.length} đơn hàng mới chờ xác nhận
+            </p>
+            <p className="text-xs text-yellow-600 mt-0.5">Nhấn để xem và xác nhận đơn</p>
+          </div>
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-yellow-500 text-xs font-bold text-white shrink-0">
+            {pendingOrders.length}
+          </span>
+        </button>
+      )}
 
       {/* Filters */}
       <div className="mb-4 flex flex-wrap gap-3">
@@ -134,7 +164,7 @@ export default function SellerOrdersPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-muted/30 transition-colors">
+                  <tr key={order.id} className={`hover:bg-muted/30 transition-colors ${order.status === 'PENDING' ? 'bg-yellow-50/60' : ''}`}>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                       #{order.id.slice(0, 8).toUpperCase()}
                     </td>
@@ -313,15 +343,39 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
 
           {/* Update status */}
           {allowedNextStatuses.length > 0 && (
-            <div className="border-t border-border pt-4 space-y-2">
+            <div className="border-t border-border pt-4 space-y-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Cập nhật trạng thái</p>
+
+              {/* Quick-confirm button for PENDING orders */}
+              {order.status === 'PENDING' && (
+                <button
+                  onClick={() => {
+                    updateStatus(
+                      { id: order.id, status: 'CONFIRMED' },
+                      {
+                        onSuccess: () => {
+                          toast.success('Đã xác nhận đơn hàng');
+                          onClose();
+                        },
+                        onError: () => toast.error('Lỗi xác nhận đơn hàng.'),
+                      }
+                    );
+                  }}
+                  disabled={isPending}
+                  className="w-full rounded-lg bg-green-500 py-2.5 text-sm font-semibold text-white hover:bg-green-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  {isPending ? 'Đang xử lý...' : 'Xác nhận đơn hàng'}
+                </button>
+              )}
+
+              {/* Dropdown for other transitions */}
               <div className="flex gap-2">
                 <select
                   value={nextStatus}
                   onChange={(e) => setNextStatus(e.target.value as Order['status'])}
                   className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                 >
-                  <option value="">Chọn trạng thái mới</option>
+                  <option value="">{order.status === 'PENDING' ? 'Hoặc chọn trạng thái khác' : 'Chọn trạng thái mới'}</option>
                   {allowedNextStatuses.map((s) => (
                     <option key={s} value={s}>{STATUS_LABELS[s]}</option>
                   ))}
@@ -331,7 +385,7 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
                   disabled={!nextStatus || isPending}
                   className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
-                  {isPending ? 'Đang lưu...' : 'Xác nhận'}
+                  {isPending ? '...' : 'Áp dụng'}
                 </button>
               </div>
             </div>

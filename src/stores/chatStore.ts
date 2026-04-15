@@ -1,11 +1,27 @@
 import { create } from 'zustand';
 import type { Message } from '@/features/chat/types';
 
+export type CallStatus = 'idle' | 'calling' | 'incoming' | 'in_call';
+
+export interface CallState {
+  callId: string | null;
+  conversationId: string | null;
+  callType: 'video' | 'audio';
+  callStatus: CallStatus;
+  callerId: string | null;
+  callerName: string | null;
+  isInitiator: boolean;
+  answeredAt: number | null; // Date.now() when call became in_call
+}
+
 interface ChatState {
   activeConversationId: string | null;
   messages: Record<string, Message[]>; // key: conversationId
   typingUsers: Record<string, boolean>; // key: userId
   totalUnreadChat: number;
+
+  // Video/Audio call state
+  call: CallState;
 
   setActiveConversation: (id: string | null) => void;
   addMessage: (conversationId: string, message: Message) => void;
@@ -17,20 +33,37 @@ interface ChatState {
   clearTyping: () => void;
   setTotalUnreadChat: (count: number) => void;
   incrementUnreadChat: () => void;
+
+  // Call actions
+  startCall: (conversationId: string, callId: string, callType: 'video' | 'audio') => void;
+  receiveCall: (conversationId: string, callId: string, callType: 'video' | 'audio', callerId: string, callerName: string) => void;
+  acceptCall: () => void;
+  endCall: () => void;
 }
+
+const defaultCall: CallState = {
+  callId: null,
+  conversationId: null,
+  callType: 'video',
+  callStatus: 'idle',
+  callerId: null,
+  callerName: null,
+  isInitiator: false,
+  answeredAt: null,
+};
 
 export const useChatStore = create<ChatState>()((set) => ({
   activeConversationId: null,
   messages: {},
   typingUsers: {},
   totalUnreadChat: 0,
+  call: defaultCall,
 
   setActiveConversation: (id) => set({ activeConversationId: id }),
 
   addMessage: (conversationId, message) =>
     set((state) => {
       const existing = state.messages[conversationId] ?? [];
-      // Deduplicate: skip if same message ID already in list
       if (message.id && existing.some((m) => m.id === message.id)) return state;
       return {
         messages: {
@@ -84,4 +117,44 @@ export const useChatStore = create<ChatState>()((set) => ({
 
   incrementUnreadChat: () =>
     set((state) => ({ totalUnreadChat: state.totalUnreadChat + 1 })),
+
+  startCall: (conversationId, callId, callType) =>
+    set({
+      call: {
+        callId,
+        conversationId,
+        callType,
+        callStatus: 'calling',
+        callerId: null,
+        callerName: null,
+        isInitiator: true,
+        answeredAt: null,
+      },
+    }),
+
+  receiveCall: (conversationId, callId, callType, callerId, callerName) =>
+    set((state) => {
+      // Don't override an active/same call
+      if (state.call.callStatus === 'in_call') return state;
+      if (state.call.callId === callId) return state; // deduplicate duplicate events
+      return {
+        call: {
+          callId,
+          conversationId,
+          callType,
+          callStatus: 'incoming',
+          callerId,
+          callerName,
+          isInitiator: false,
+          answeredAt: null,
+        },
+      };
+    }),
+
+  acceptCall: () =>
+    set((state) => ({
+      call: { ...state.call, callStatus: 'in_call', answeredAt: Date.now() },
+    })),
+
+  endCall: () => set({ call: defaultCall }),
 }));

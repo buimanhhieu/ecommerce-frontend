@@ -12,7 +12,14 @@ export interface Conversation {
   sellerId?: string;    // seller ID
 }
 
-export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE';
+export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' | 'CALL';
+
+export interface CallMessageContent {
+  callId: string;
+  callType: 'video' | 'audio';
+  status: 'ended' | 'missed';
+  duration: number; // seconds
+}
 
 export interface InvoiceContent {
   orderId: string;

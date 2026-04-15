@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { orderService } from '@/features/order/services/orderService';
+import { productService } from '@/features/product/services/productService';
+import { useAuthStore } from '@/stores/authStore';
 
 const STALE = 60_000;
 
@@ -23,3 +25,18 @@ export const useTopProducts = (limit = 5) =>
     queryFn: () => orderService.getTopProducts(limit),
     staleTime: STALE,
   });
+
+export const useLowStockProducts = (threshold = 5) => {
+  const sellerId = useAuthStore((s) => s.user?.id);
+  return useQuery({
+    queryKey: ['seller-low-stock', sellerId, threshold],
+    queryFn: async () => {
+      if (!sellerId) return [];
+      const res = await productService.getAll({ sellerId, size: 100 });
+      const products = res?.content ?? [];
+      return products.filter((p) => p.stock <= threshold && p.status === 'ACTIVE');
+    },
+    enabled: !!sellerId,
+    staleTime: STALE,
+  });
+};

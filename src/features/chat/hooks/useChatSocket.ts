@@ -5,7 +5,22 @@ import { useChatStore } from '@/stores/chatStore';
 import type { Message, MessageType } from '../types';
 import type { ChatNewNotification } from '@/types/api.types';
 
-export function useChatSocket(conversationId: string | null) {
+interface CallHandlers {
+  onIncomingCall?: (data: {
+    conversationId: string;
+    callId: string;
+    callType: 'video' | 'audio';
+    callerId: string;
+    callerName: string;
+    offer: RTCSessionDescriptionInit;
+  }) => void;
+  onCallAnswered?: (data: { callId: string; answer: RTCSessionDescriptionInit }) => void;
+  onCallRejected?: (data: { callId: string }) => void;
+  onCallEnded?: (data: { callId: string }) => void;
+  onSignal?: (data: { callId: string; signal: { type: string; candidate?: RTCIceCandidateInit } }) => void;
+}
+
+export function useChatSocket(conversationId: string | null, callHandlers?: CallHandlers) {
   const addMessage = useChatStore((s) => s.addMessage);
   const recallMessage = useChatStore((s) => s.recallMessage);
   const updateReactions = useChatStore((s) => s.updateReactions);
@@ -14,15 +29,16 @@ export function useChatSocket(conversationId: string | null) {
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const qc = useQueryClient();
   const socketRef = useRef(getSocket());
-  // Track which room we've already joined to prevent double-join (React StrictMode)
   const joinedRoomRef = useRef<string | null>(null);
+  // Keep latest handlers without re-subscribing on each render
+  const handlersRef = useRef<CallHandlers | undefined>(callHandlers);
+  useEffect(() => { handlersRef.current = callHandlers; }, [callHandlers]);
 
   // Listen for new_notification globally (badge in header) — mount once
   useEffect(() => {
     const socket = socketRef.current;
 
     const handleNewNotification = (data: ChatNewNotification) => {
-      // Only increment badge if the incoming message is NOT from the active conversation
       if (data.conversationId !== activeConversationId) {
         incrementUnreadChat();
       }
@@ -36,18 +52,50 @@ export function useChatSocket(conversationId: string | null) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
 
+  // ── Call signaling — listen on personal room (always active) ─────────────
+  useEffect(() => {
+    const socket = socketRef.current;
+
+    const handleIncomingCall = (data: Parameters<NonNullable<CallHandlers['onIncomingCall']>>[0]) => {
+      handlersRef.current?.onIncomingCall?.(data);
+    };
+    const handleCallAnswered = (data: Parameters<NonNullable<CallHandlers['onCallAnswered']>>[0]) => {
+      handlersRef.current?.onCallAnswered?.(data);
+    };
+    const handleCallRejected = (data: Parameters<NonNullable<CallHandlers['onCallRejected']>>[0]) => {
+      handlersRef.current?.onCallRejected?.(data);
+    };
+    const handleCallEnded = (data: Parameters<NonNullable<CallHandlers['onCallEnded']>>[0]) => {
+      handlersRef.current?.onCallEnded?.(data);
+    };
+    const handleSignal = (data: Parameters<NonNullable<CallHandlers['onSignal']>>[0]) => {
+      handlersRef.current?.onSignal?.(data);
+    };
+
+    socket.on('incoming_call', handleIncomingCall);
+    socket.on('call_answered', handleCallAnswered);
+    socket.on('call_rejected', handleCallRejected);
+    socket.on('call_ended', handleCallEnded);
+    socket.on('webrtc_signal', handleSignal);
+
+    return () => {
+      socket.off('incoming_call', handleIncomingCall);
+      socket.off('call_answered', handleCallAnswered);
+      socket.off('call_rejected', handleCallRejected);
+      socket.off('call_ended', handleCallEnded);
+      socket.off('webrtc_signal', handleSignal);
+    };
+  }, []);
+
   useEffect(() => {
     const socket = socketRef.current;
     if (!conversationId) return;
 
-    // Join conversation room only once per conversationId (prevent StrictMode double-join)
     if (joinedRoomRef.current !== conversationId) {
       socket.emit('join_conversation', { conversationId });
       joinedRoomRef.current = conversationId;
     }
 
-    // WebSocket payload: { message: { messageId, senderId, ... } }
-    // Normalize messageId → id to match Message interface
     const handleNewMessage = (data: { message: Record<string, unknown> }) => {
       const raw = data?.message ?? (data as unknown as Record<string, unknown>);
       const message: Message = {
@@ -74,7 +122,6 @@ export function useChatSocket(conversationId: string | null) {
 
     const handleTyping = ({ senderId, senderRole }: { senderId: string; senderRole: string }) => {
       setTyping(senderId, true);
-      // Auto-clear typing after 3s
       setTimeout(() => setTyping(senderId, false), 3000);
       void senderRole;
     };

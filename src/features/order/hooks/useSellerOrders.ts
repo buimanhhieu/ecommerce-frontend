@@ -6,7 +6,8 @@ export const useSellerOrders = () =>
   useQuery({
     queryKey: ['seller-orders'],
     queryFn: () => orderService.getSellerOrders(),
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000, // poll every 30s for new orders
   });
 
 export const useUpdateOrderStatus = () => {
