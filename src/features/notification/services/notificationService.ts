@@ -12,4 +12,7 @@ export const notificationService = {
 
   markAsRead: (notificationId: string) =>
     api.put(`/api/notifications/${notificationId}/read`).then((r) => r.data),
+
+  markAllAsRead: () =>
+    api.put(`/api/notifications/read-all`).then((r) => r.data),
 };

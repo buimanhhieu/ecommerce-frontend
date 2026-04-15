@@ -10,7 +10,8 @@ export const useNotifications = (userId: string | undefined) => {
     queryKey: ['notifications', userId],
     queryFn: () => notificationService.getMyNotifications(userId!),
     enabled: !!userId,
-    staleTime: 30_000,
+    staleTime: 0, // always re-fetch so read status is accurate after reload
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
@@ -25,8 +26,33 @@ export const useMarkNotificationRead = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: notificationService.markAsRead,
-    onSuccess: (_, id) => {
+    onMutate: (id) => {
+      // Optimistic update in store
       markAsRead(id);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: () => {
+      // Revert optimistic update by refetching
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+export const useMarkAllNotificationsRead = () => {
+  const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: notificationService.markAllAsRead,
+    onMutate: () => {
+      // Optimistic update
+      markAllAsRead();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: () => {
       qc.invalidateQueries({ queryKey: ['notifications'] });
     },
   });

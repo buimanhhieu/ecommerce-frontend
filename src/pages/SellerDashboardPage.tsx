@@ -40,6 +40,7 @@ import {
 } from '@/features/order/hooks/useSellerOrders';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import { useNotificationStore } from '@/stores/notificationStore';
+import { useMarkNotificationRead, useMarkAllNotificationsRead } from '@/features/notification/hooks/useNotifications';
 import { useAuthStore } from '@/stores/authStore';
 import { formatPrice } from '@/utils/format';
 import type { Order } from '@/features/order/services/orderService';
@@ -399,8 +400,8 @@ function RecentOrdersWidget() {
 function NotificationsWidget() {
   const notifications = useNotificationStore((s) => s.notifications);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
-  const markAsRead = useNotificationStore((s) => s.markAsRead);
-  const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
+  const markReadMutation = useMarkNotificationRead();
+  const markAllReadMutation = useMarkAllNotificationsRead();
 
   const recent = useMemo(() => notifications.slice(0, 5), [notifications]);
 
@@ -418,8 +419,9 @@ function NotificationsWidget() {
         </div>
         {unreadCount > 0 && (
           <button
-            onClick={markAllAsRead}
-            className="text-xs text-primary hover:underline font-medium"
+            onClick={() => markAllReadMutation.mutate()}
+            disabled={markAllReadMutation.isPending}
+            className="text-xs text-primary hover:underline font-medium disabled:opacity-50"
           >
             Đọc tất cả
           </button>
@@ -435,7 +437,7 @@ function NotificationsWidget() {
             return (
               <button
                 key={notif.id}
-                onClick={() => markAsRead(notif.id)}
+                onClick={() => !notif.isRead && markReadMutation.mutate(notif.id)}
                 className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-colors ${
                   !notif.isRead ? 'bg-blue-50/60 hover:bg-blue-50' : 'hover:bg-gray-50'
                 }`}

@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import { Bell, Package, CreditCard, Truck, Star, Megaphone, X } from 'lucide-react';
 import { useNotificationStore } from '@/stores/notificationStore';
-import { useMarkNotificationRead } from '../hooks/useNotifications';
+import { useMarkNotificationRead, useMarkAllNotificationsRead } from '../hooks/useNotifications';
 import { Notification } from '@/types/api.types';
 
 function getNotifIcon(type: Notification['type']) {
@@ -28,8 +28,9 @@ function timeAgo(dateStr: string) {
 export default function NotificationDropdown() {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { notifications, unreadCount, markAllAsRead } = useNotificationStore();
+  const { notifications, unreadCount } = useNotificationStore();
   const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
 
   // Close on outside click
   useEffect(() => {
@@ -73,8 +74,9 @@ export default function NotificationDropdown() {
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
                 <button
-                  onClick={markAllAsRead}
-                  className="text-xs text-primary hover:underline"
+                  onClick={() => markAllRead.mutate()}
+                  disabled={markAllRead.isPending}
+                  className="text-xs text-primary hover:underline disabled:opacity-50"
                 >
                   Đánh dấu tất cả đã đọc
                 </button>
