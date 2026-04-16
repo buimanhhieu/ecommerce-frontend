@@ -63,6 +63,7 @@ export default function ChatPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isSendingMessageRef = useRef(false);
+  const prevMsgsLoadingRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
@@ -175,12 +176,39 @@ export default function ChatPage() {
     });
   }, [searchParams, activeConversationId, conversations, createConversation, setActiveConversation]);
 
+  const scrollToBottom = useCallback((smooth = false) => {
+    // double rAF: frame 1 = layout, frame 2 = paint — đảm bảo scrollHeight đã cập nhật
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const container = messagesContainerRef.current;
+        if (!container) return;
+        container.scrollTop = container.scrollHeight;
+        if (smooth) {
+          container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+      });
+    });
+  }, []);
+
+  // Scroll tức thì khi đổi conversation
   useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (container) {
-      container.scrollTop = container.scrollHeight;
+    if (!activeConversationId) return;
+    scrollToBottom(false);
+  }, [activeConversationId, scrollToBottom]);
+
+  // Scroll khi messages vừa load xong (msgsLoading: true → false)
+  useEffect(() => {
+    if (prevMsgsLoadingRef.current && !msgsLoading) {
+      scrollToBottom(false);
     }
-  }, [messages, activeConversationId]);
+    prevMsgsLoadingRef.current = msgsLoading;
+  }, [msgsLoading, scrollToBottom]);
+
+  // Scroll mượt khi có tin nhắn mới
+  useEffect(() => {
+    if (!messages.length) return;
+    scrollToBottom(true);
+  }, [messages, scrollToBottom]);
 
   useEffect(() => {
     if (activeConversationId) markAsRead.mutate(activeConversationId);
@@ -516,7 +544,7 @@ export default function ChatPage() {
             <ChatInput
               onSend={handleSend}
               onUploadFile={handleUploadFile}
-              onTyping={emitTyping}
+              onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
               onOpenInvoice={() => setShowInvoiceModal(true)}
               disabled={sendMessage.isPending}
             />

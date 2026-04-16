@@ -84,8 +84,28 @@ export function useSendMessage() {
 
 export function useMarkAsRead() {
   const qc = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const setTotalUnreadChat = useChatStore((s) => s.setTotalUnreadChat);
   return useMutation({
     mutationFn: (conversationId: string) => chatService.markAsRead(conversationId),
+    onMutate: (conversationId) => {
+      const isSeller = user?.role?.toUpperCase() === 'SELLER';
+      // Optimistically zero out unread count for this conversation
+      qc.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (old) => {
+        if (!old) return old;
+        const updated = old.map((conv) => {
+          if (conv.id !== conversationId) return conv;
+          return isSeller ? { ...conv, unreadSeller: 0 } : { ...conv, unreadUser: 0 };
+        });
+        // Recalculate total unread
+        const total = updated.reduce((sum, conv) => {
+          const unread = isSeller ? (conv.unreadSeller ?? 0) : (conv.unreadUser ?? 0);
+          return sum + unread;
+        }, 0);
+        setTotalUnreadChat(total);
+        return updated;
+      });
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
   });
 }
