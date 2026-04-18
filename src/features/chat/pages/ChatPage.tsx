@@ -213,16 +213,31 @@ export default function ChatPage() {
     prevMsgsLoadingRef.current = msgsLoading;
   }, [msgsLoading, scrollToBottom]);
 
-  // Scroll mượt khi có tin nhắn mới
+  // Scroll mượt khi có tin nhắn mới hoặc typing indicator xuất hiện
   useEffect(() => {
     if (!messages.length) return;
     scrollToBottom(true);
   }, [messages, scrollToBottom]);
 
+  // Mark as read on conversation open
   useEffect(() => {
     if (activeConversationId) markAsRead.mutate(activeConversationId);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
+
+  // Mark as read instantly when a new message arrives from someone else while viewing the conversation
+  const lastSocketMessageRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeConversationId || !user) return;
+    const storemsgs = messages[activeConversationId] ?? [];
+    if (storemsgs.length === 0) return;
+    const lastMsg = storemsgs[storemsgs.length - 1];
+    if (lastMsg.senderId !== user.id && lastMsg.id !== lastSocketMessageRef.current) {
+      lastSocketMessageRef.current = lastMsg.id;
+      markAsRead.mutate(activeConversationId);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, activeConversationId, user?.id]);
 
   const handleSelectConversation = useCallback((id: string) => setActiveConversation(id), [setActiveConversation]);
 
@@ -338,6 +353,11 @@ export default function ChatPage() {
 
   const someoneTyping = Object.entries(typingUsers).some(([uid, typing]) => typing && uid !== user?.id);
 
+  // Scroll to bottom when typing indicator appears
+  useEffect(() => {
+    if (someoneTyping) scrollToBottom(true);
+  }, [someoneTyping, scrollToBottom]);
+
   const filteredConversations = conversations?.filter((conv) => {
     if (!searchQuery.trim()) return true;
     const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
@@ -437,7 +457,7 @@ export default function ChatPage() {
                   {someoneTyping ? (
                     <span className="text-orange-500 animate-pulse">đang nhập...</span>
                   ) : (
-                    'Hoạt động'
+                    <span>Hoạt động</span>
                   )}
                 </p>
               </div>
@@ -574,6 +594,19 @@ export default function ChatPage() {
                     ))}
                   </div>
                 ))
+              )}
+              {/* Typing indicator bubble */}
+              {someoneTyping && (
+                <div className="flex items-end gap-2 mb-2">
+                  <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0">
+                    {activeParticipantName.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="px-4 py-3 bg-white border border-gray-100 rounded-2xl rounded-bl-none shadow-sm flex items-center gap-1">
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
+                  </div>
+                </div>
               )}
               <div ref={messagesEndRef} />
             </div>
