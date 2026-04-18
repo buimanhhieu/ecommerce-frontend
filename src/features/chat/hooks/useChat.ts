@@ -24,8 +24,12 @@ export function useConversations() {
   useEffect(() => {
     if (query.data && user) {
       const list = Array.isArray(query.data) ? query.data : [];
+      const isSeller = user.role?.toUpperCase() === 'SELLER';
       const total = list.reduce((sum, conv: Conversation) => {
-        const unread = user.role?.toUpperCase() === 'SELLER' ? (conv.unreadSeller ?? 0) : (conv.unreadUser ?? 0);
+        // DIRECT conversations always use unreadUser (each participant has their own record)
+        const unread = (conv.conversationType === 'DIRECT' || !isSeller)
+          ? (conv.unreadUser ?? 0)
+          : (conv.unreadSeller ?? 0);
         return sum + unread;
       }, 0);
       setTotalUnreadChat(total);
@@ -90,16 +94,17 @@ export function useMarkAsRead() {
     mutationFn: (conversationId: string) => chatService.markAsRead(conversationId),
     onMutate: (conversationId) => {
       const isSeller = user?.role?.toUpperCase() === 'SELLER';
-      // Optimistically zero out unread count for this conversation
       qc.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (old) => {
         if (!old) return old;
         const updated = old.map((conv) => {
           if (conv.id !== conversationId) return conv;
-          return isSeller ? { ...conv, unreadSeller: 0 } : { ...conv, unreadUser: 0 };
+          // DIRECT conversations always track unreadUser per participant record
+          const isDirect = conv.conversationType === 'DIRECT';
+          return (isDirect || !isSeller) ? { ...conv, unreadUser: 0 } : { ...conv, unreadSeller: 0 };
         });
-        // Recalculate total unread
         const total = updated.reduce((sum, conv) => {
-          const unread = isSeller ? (conv.unreadSeller ?? 0) : (conv.unreadUser ?? 0);
+          const isDirect = conv.conversationType === 'DIRECT';
+          const unread = (isDirect || !isSeller) ? (conv.unreadUser ?? 0) : (conv.unreadSeller ?? 0);
           return sum + unread;
         }, 0);
         setTotalUnreadChat(total);

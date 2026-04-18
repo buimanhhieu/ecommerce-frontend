@@ -65,6 +65,8 @@ function normalizeConversation(raw: Record<string, unknown>): Conversation {
     updatedAt: raw.updatedAt as string | undefined,
     unreadUser: raw.unreadUser as number | undefined,
     unreadSeller: raw.unreadSeller as number | undefined,
+    conversationType: raw.conversationType as 'PRODUCT' | 'DIRECT' | undefined,
+    friendshipStatus: raw.friendshipStatus as 'NONE' | 'PENDING' | 'ACCEPTED' | undefined,
   };
 }
 

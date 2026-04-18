@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
-  Video, Phone, PhoneMissed,
+  Video, Phone, PhoneMissed, UserPlus, UserCheck,
 } from 'lucide-react';
 import type { Message, InvoiceContent, CallMessageContent } from '../types';
 
@@ -15,6 +15,7 @@ interface Props {
   onDelete?: (messageId: string) => void;
   onForward?: (message: Message) => void;
   onReact?: (messageId: string, emoji: string) => void;
+  onAcceptFriendRequest?: (conversationId: string) => void;
 }
 
 const ALL_EMOJIS = [
@@ -394,10 +395,54 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
   );
 };
 
+// ── Friend Request Card ────────────────────────────────────────────────────────
+const FriendRequestCard: React.FC<{
+  isMine: boolean;
+  conversationId?: string;
+  onAccept?: (conversationId: string) => void;
+}> = ({ isMine, conversationId, onAccept }) => (
+  <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[220px] max-w-[260px] ${
+    isMine ? 'bg-gray-800 border-gray-700' : 'bg-white border-orange-100'
+  }`}>
+    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isMine ? 'bg-orange-500/20' : 'bg-orange-100'}`}>
+      <UserPlus className={`w-4 h-4 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
+    </div>
+    <div className="flex-1 min-w-0">
+      <p className={`text-sm font-semibold ${isMine ? 'text-white' : 'text-gray-800'}`}>Lời mời kết bạn</p>
+      {isMine ? (
+        <p className={`text-xs mt-0.5 ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>Đã gửi lời mời</p>
+      ) : (
+        <button
+          onClick={() => conversationId && onAccept?.(conversationId)}
+          className="mt-1.5 flex items-center gap-1 px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg transition-colors"
+        >
+          <UserCheck className="w-3 h-3" />
+          Chấp nhận
+        </button>
+      )}
+    </div>
+  </div>
+);
+
+// ── Friend Accept Card ─────────────────────────────────────────────────────────
+const FriendAcceptCard: React.FC<{ isMine: boolean }> = ({ isMine }) => (
+  <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[200px] max-w-[260px] ${
+    isMine ? 'bg-gray-800 border-gray-700' : 'bg-white border-green-100'
+  }`}>
+    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isMine ? 'bg-green-500/20' : 'bg-green-100'}`}>
+      <UserCheck className={`w-4 h-4 ${isMine ? 'text-green-400' : 'text-green-500'}`} />
+    </div>
+    <div>
+      <p className={`text-sm font-semibold ${isMine ? 'text-white' : 'text-gray-800'}`}>Đã chấp nhận kết bạn</p>
+      <p className={`text-xs mt-0.5 ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>Các bạn đã kết bạn với nhau</p>
+    </div>
+  </div>
+);
+
 // ── Main MessageBubble ────────────────────────────────────────────────────────
 const MessageBubble: React.FC<Props> = ({
   message, isMine, searchQuery,
-  onRecall, onDelete, onForward, onReact,
+  onRecall, onDelete, onForward, onReact, onAcceptFriendRequest,
 }) => {
 
   // ── Recalled state ──
@@ -450,6 +495,16 @@ const MessageBubble: React.FC<Props> = ({
         return <InvoiceCard content={message.content} isMine={isMine} />;
       case 'CALL':
         return <CallCard content={message.content} isMine={isMine} />;
+      case 'FRIEND_REQUEST':
+        return (
+          <FriendRequestCard
+            isMine={isMine}
+            conversationId={message.conversationId}
+            onAccept={onAcceptFriendRequest}
+          />
+        );
+      case 'FRIEND_ACCEPT':
+        return <FriendAcceptCard isMine={isMine} />;
       default:
         return (
           <div

@@ -36,10 +36,12 @@ const ConversationItem: React.FC<Props> = ({
 }) => {
   const user = useAuthStore((s) => s.user);
   const isSeller = user?.role?.toUpperCase() === 'SELLER';
-  const fallbackName = isSeller ? 'Người mua' : 'Người bán';
+  const isDirect = conversation.conversationType === 'DIRECT';
+  const fallbackName = isDirect ? 'Bạn bè' : (isSeller ? 'Người mua' : 'Người bán');
   const displayName = otherParticipantName || fallbackName;
   const initial = displayName.charAt(0).toUpperCase();
-  const unread = isSeller ? (conversation.unreadSeller ?? 0) : (conversation.unreadUser ?? 0);
+  // DIRECT conversations always use unreadUser (each participant has their own record)
+  const unread = (isDirect || !isSeller) ? (conversation.unreadUser ?? 0) : (conversation.unreadSeller ?? 0);
   const timestamp = conversation.lastMessageAt || conversation.updatedAt;
 
   return (

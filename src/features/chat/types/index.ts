@@ -10,9 +10,12 @@ export interface Conversation {
   // Raw backend fields for display
   userId?: string;      // buyer ID
   sellerId?: string;    // seller ID
+  // Friend / direct conversation fields
+  conversationType?: 'PRODUCT' | 'DIRECT';
+  friendshipStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
-export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' | 'CALL';
+export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' | 'CALL' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPT';
 
 export interface CallMessageContent {
   callId: string;

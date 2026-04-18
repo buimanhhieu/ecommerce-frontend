@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead } from '../hooks/useChat';
@@ -14,6 +14,8 @@ import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
 import InvoiceModal from '../components/InvoiceModal';
 import VideoCallModal from '../components/VideoCallModal';
+import FindFriendModal from '../components/FindFriendModal';
+import { useAcceptFriendRequest } from '../hooks/useFriend';
 import type { Conversation, Message } from '../types';
 
 const autoCreatedConversationKeys = new Set<string>();
@@ -70,6 +72,9 @@ export default function ChatPage() {
   // Modal states
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [showFindFriendModal, setShowFindFriendModal] = useState(false);
+
+  const acceptFriendRequest = useAcceptFriendRequest();
 
   // Message search within active conversation
   const [showMsgSearch, setShowMsgSearch] = useState(false);
@@ -134,9 +139,12 @@ export default function ChatPage() {
   // Fetch participant profiles
   useEffect(() => {
     if (!conversations || !user) return;
-    const isSeller = user.role?.toUpperCase() === 'SELLER';
     const idsToFetch = conversations
-      .map((conv: Conversation) => (isSeller ? conv.userId : conv.sellerId))
+      .map((conv: Conversation) => {
+        // DIRECT: userId=self, sellerId=other → always use sellerId
+        if (conv.conversationType === 'DIRECT') return conv.sellerId;
+        return isSeller ? conv.userId : conv.sellerId;
+      })
       .filter((id): id is string => !!id && !profileCache[id]);
     const uniqueIds = [...new Set(idsToFetch)];
     if (uniqueIds.length === 0) return;
@@ -315,7 +323,12 @@ export default function ChatPage() {
   useEffect(() => { setShowMsgSearch(false); setMsgSearchQuery(''); }, [activeConversationId]);
   const isSeller = user?.role?.toUpperCase() === 'SELLER';
 
-  const getOtherParticipantId = (conv?: Conversation) => conv && user ? (isSeller ? conv.userId : conv.sellerId) : undefined;
+  const getOtherParticipantId = (conv?: Conversation) => {
+    if (!conv || !user) return undefined;
+    // For DIRECT convs: userId=self, sellerId=other (always use sellerId)
+    if (conv.conversationType === 'DIRECT') return conv.sellerId;
+    return isSeller ? conv.userId : conv.sellerId;
+  };
   const activeOtherParticipantId = getOtherParticipantId(activeConversation);
   const activeOtherProfile = activeOtherParticipantId ? profileCache[activeOtherParticipantId] : undefined;
   const activeParticipantName = activeOtherProfile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
@@ -324,7 +337,7 @@ export default function ChatPage() {
 
   const filteredConversations = conversations?.filter((conv) => {
     if (!searchQuery.trim()) return true;
-    const otherId = isSeller ? conv.userId : conv.sellerId;
+    const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
     const profile = otherId ? profileCache[otherId] : undefined;
     const name = profile?.fullName || '';
     return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -336,8 +349,15 @@ export default function ChatPage() {
 
       {/* ── Left: Sidebar ── */}
       <div className={`w-full md:w-80 shrink-0 bg-white flex flex-col border-r border-gray-200 ${activeConversationId ? 'hidden md:flex' : 'flex'}`}>
-        <div className="px-5 py-5 border-b border-gray-100">
+        <div className="px-5 py-5 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">Messages</h2>
+          <button
+            onClick={() => setShowFindFriendModal(true)}
+            className="p-2 rounded-xl text-gray-500 hover:text-orange-500 hover:bg-orange-50 transition-colors"
+            title="Tìm bạn bè"
+          >
+            <UserPlus className="w-5 h-5" />
+          </button>
         </div>
 
         <div className="px-4 py-3 border-b border-gray-100">
@@ -366,7 +386,7 @@ export default function ChatPage() {
             </div>
           ) : (
             filteredConversations.map((conv) => {
-              const otherId = isSeller ? conv.userId : conv.sellerId;
+              const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
               const otherProfile = otherId ? profileCache[otherId] : undefined;
               return (
                 <ConversationItem
@@ -531,6 +551,7 @@ export default function ChatPage() {
                           onDelete={handleDelete}
                           onForward={setForwardMsg}
                           onReact={handleReact}
+                          onAcceptFriendRequest={(convId) => acceptFriendRequest.mutate(convId)}
                         />
                       </div>
                     ))}
@@ -581,6 +602,11 @@ export default function ChatPage() {
           onSend={handleSendInvoice}
           onClose={() => setShowInvoiceModal(false)}
         />
+      )}
+
+      {/* Find Friend Modal */}
+      {showFindFriendModal && (
+        <FindFriendModal onClose={() => setShowFindFriendModal(false)} />
       )}
 
       {/* Video / Audio Call Modal */}
