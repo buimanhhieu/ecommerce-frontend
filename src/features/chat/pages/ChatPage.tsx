@@ -66,6 +66,9 @@ export default function ChatPage() {
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isSendingMessageRef = useRef(false);
   const prevMsgsLoadingRef = useRef(false);
+
+  // Derive store message count early so the scroll useEffect can depend on it (avoids mid-component hook)
+  const storeMessageCount = messages[activeConversationId ?? '']?.length ?? 0;
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
@@ -213,11 +216,12 @@ export default function ChatPage() {
     prevMsgsLoadingRef.current = msgsLoading;
   }, [msgsLoading, scrollToBottom]);
 
-  // Scroll mượt khi có tin nhắn mới hoặc typing indicator xuất hiện
+  // Scroll mượt khi có tin nhắn mới (socket hoặc gửi đi)
   useEffect(() => {
-    if (!messages.length) return;
+    if (!storeMessageCount) return;
     scrollToBottom(true);
-  }, [messages, scrollToBottom]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeMessageCount, activeConversationId]);
 
   // Mark as read on conversation open
   useEffect(() => {
@@ -305,8 +309,8 @@ export default function ChatPage() {
     handleSend(content, 'INVOICE');
   }, [handleSend]);
 
-  const storeMessages = activeConversationId ? (messages[activeConversationId] ?? []) : [];
-  const activeMessages = storeMessages.length > 0 ? storeMessages : (fetchedMessages ?? []);
+  const storeMessages: Message[] = activeConversationId ? (messages[activeConversationId] ?? []) : [];
+  const activeMessages: Message[] = storeMessages.length > 0 ? storeMessages : (fetchedMessages ?? []);
   const messageGroups = groupMessagesByDate(activeMessages);
   const activeConversation = conversations?.find((c) => c.id === activeConversationId);
 
