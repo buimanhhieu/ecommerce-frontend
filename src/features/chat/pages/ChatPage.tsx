@@ -372,7 +372,7 @@ export default function ChatPage() {
   });
 
   return (
-    <div className="flex h-[calc(100vh-64px)] bg-gray-100">
+    <div className="flex h-full bg-gray-100">
 
       {/* ── Left: Sidebar ── */}
       <div className={`w-full md:w-80 shrink-0 bg-white flex flex-col border-r border-gray-200 ${activeConversationId ? 'hidden md:flex' : 'flex'}`}>

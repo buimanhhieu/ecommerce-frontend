@@ -108,16 +108,18 @@ function GlobalCallHandler() {
 
 export default function MainLayout() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const location = useLocation();
+  const isChatPage = location.pathname === '/chat';
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-secondary">
+    <div className={`flex flex-col bg-[#FAFAFA] text-secondary ${isChatPage ? 'h-screen overflow-hidden' : 'min-h-screen'}`}>
       <SocketMounts />
       {isAuthenticated && <GlobalCallHandler />}
       <Header />
-      <main className="flex-1 w-full max-w-[1400px] mx-auto overflow-hidden">
+      <main className={isChatPage ? 'flex-1 overflow-hidden' : 'flex-1 w-full max-w-[1400px] mx-auto overflow-hidden'}>
         <Outlet />
       </main>
-      <Footer />
+      {!isChatPage && <Footer />}
       <Toaster position="top-right" richColors />
     </div>
   );
