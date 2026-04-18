@@ -86,6 +86,17 @@ export function useSendMessage() {
   });
 }
 
+export function useDeleteConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) => chatService.deleteConversation(conversationId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+    },
+    onError: () => toast.error('Không thể xoá cuộc trò chuyện.'),
+  });
+}
+
 export function useMarkAsRead() {
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);

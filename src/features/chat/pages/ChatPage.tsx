@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
-import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead } from '../hooks/useChat';
+import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
 import { chatService } from '../services/chatService';
@@ -88,6 +88,7 @@ export default function ChatPage() {
   const createConversation = useCreateConversation();
   const sendMessage = useSendMessage();
   const markAsRead = useMarkAsRead();
+  const deleteConversation = useDeleteConversation();
 
   // ── Video call ──
   const {
@@ -225,7 +226,7 @@ export default function ChatPage() {
 
   const handleSelectConversation = useCallback((id: string) => setActiveConversation(id), [setActiveConversation]);
 
-  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' = 'TEXT') => {
+  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' = 'TEXT') => {
     if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
     isSendingMessageRef.current = true;
     sendMessage.mutate(
@@ -243,6 +244,8 @@ export default function ChatPage() {
     // Determine message type based on MIME type
     if (file.type.startsWith('video/')) {
       handleSend(url, 'VIDEO');
+    } else if (file.type.startsWith('audio/')) {
+      handleSend(url, 'AUDIO');
     } else if (file.type === 'application/pdf') {
       handleSend(url, 'PDF');
     } else {
@@ -468,6 +471,19 @@ export default function ChatPage() {
                 <button className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors">
                   <Info className="w-4 h-4" />
                 </button>
+                <button
+                  onClick={() => {
+                    if (activeConversationId && window.confirm('Xoá cuộc trò chuyện này?')) {
+                      deleteConversation.mutate(activeConversationId, {
+                        onSuccess: () => setActiveConversation(null),
+                      });
+                    }
+                  }}
+                  className="p-2 rounded-full text-gray-500 hover:text-red-500 hover:bg-red-50 transition-colors"
+                  title="Xoá cuộc trò chuyện"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
@@ -547,6 +563,7 @@ export default function ChatPage() {
                           message={msg}
                           isMine={msg.senderId === user?.id}
                           searchQuery={showMsgSearch ? msgSearchQuery : ''}
+                          friendshipStatus={activeConversation?.friendshipStatus}
                           onRecall={handleRecall}
                           onDelete={handleDelete}
                           onForward={setForwardMsg}

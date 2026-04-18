@@ -15,7 +15,7 @@ export interface Conversation {
   friendshipStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
-export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'INVOICE' | 'CALL' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPT';
+export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'CALL' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPT';
 
 export interface CallMessageContent {
   callId: string;

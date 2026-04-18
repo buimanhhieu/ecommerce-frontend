@@ -11,6 +11,7 @@ interface Props {
   message: Message;
   isMine: boolean;
   searchQuery?: string;
+  friendshipStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
   onRecall?: (messageId: string) => void;
   onDelete?: (messageId: string) => void;
   onForward?: (message: Message) => void;
@@ -399,30 +400,39 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
 const FriendRequestCard: React.FC<{
   isMine: boolean;
   conversationId?: string;
+  friendshipStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
   onAccept?: (conversationId: string) => void;
-}> = ({ isMine, conversationId, onAccept }) => (
-  <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[220px] max-w-[260px] ${
-    isMine ? 'bg-gray-800 border-gray-700' : 'bg-white border-orange-100'
-  }`}>
-    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isMine ? 'bg-orange-500/20' : 'bg-orange-100'}`}>
-      <UserPlus className={`w-4 h-4 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
+}> = ({ isMine, conversationId, friendshipStatus, onAccept }) => {
+  const accepted = friendshipStatus === 'ACCEPTED';
+  return (
+    <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[220px] max-w-[260px] ${
+      isMine ? 'bg-gray-800 border-gray-700' : 'bg-white border-orange-100'
+    }`}>
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${isMine ? 'bg-orange-500/20' : 'bg-orange-100'}`}>
+        <UserPlus className={`w-4 h-4 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-semibold ${isMine ? 'text-white' : 'text-gray-800'}`}>Lời mời kết bạn</p>
+        {isMine ? (
+          <p className={`text-xs mt-0.5 text-gray-400`}>Đã gửi lời mời</p>
+        ) : accepted ? (
+          <div className="mt-1.5 flex items-center gap-1 px-2.5 py-1 bg-gray-100 text-gray-400 text-xs font-semibold rounded-lg w-fit cursor-default">
+            <UserCheck className="w-3 h-3" />
+            Đã chấp nhận
+          </div>
+        ) : (
+          <button
+            onClick={() => conversationId && onAccept?.(conversationId)}
+            className="mt-1.5 flex items-center gap-1 px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg transition-colors"
+          >
+            <UserCheck className="w-3 h-3" />
+            Chấp nhận
+          </button>
+        )}
+      </div>
     </div>
-    <div className="flex-1 min-w-0">
-      <p className={`text-sm font-semibold ${isMine ? 'text-white' : 'text-gray-800'}`}>Lời mời kết bạn</p>
-      {isMine ? (
-        <p className={`text-xs mt-0.5 ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>Đã gửi lời mời</p>
-      ) : (
-        <button
-          onClick={() => conversationId && onAccept?.(conversationId)}
-          className="mt-1.5 flex items-center gap-1 px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold rounded-lg transition-colors"
-        >
-          <UserCheck className="w-3 h-3" />
-          Chấp nhận
-        </button>
-      )}
-    </div>
-  </div>
-);
+  );
+};
 
 // ── Friend Accept Card ─────────────────────────────────────────────────────────
 const FriendAcceptCard: React.FC<{ isMine: boolean }> = ({ isMine }) => (
@@ -441,7 +451,7 @@ const FriendAcceptCard: React.FC<{ isMine: boolean }> = ({ isMine }) => (
 
 // ── Main MessageBubble ────────────────────────────────────────────────────────
 const MessageBubble: React.FC<Props> = ({
-  message, isMine, searchQuery,
+  message, isMine, searchQuery, friendshipStatus,
   onRecall, onDelete, onForward, onReact, onAcceptFriendRequest,
 }) => {
 
@@ -468,6 +478,12 @@ const MessageBubble: React.FC<Props> = ({
         return (
           <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
             <video src={message.content} controls className="max-w-[280px] max-h-[200px] block bg-black" preload="metadata" />
+          </div>
+        );
+      case 'AUDIO':
+        return (
+          <div className={`px-3 py-2.5 rounded-2xl shadow-sm ${isMine ? 'bg-gray-800 rounded-br-none' : 'bg-white border border-gray-100 rounded-bl-none'}`}>
+            <audio controls src={message.content} className="max-w-[260px] h-9" preload="metadata" />
           </div>
         );
       case 'PDF':
@@ -500,6 +516,7 @@ const MessageBubble: React.FC<Props> = ({
           <FriendRequestCard
             isMine={isMine}
             conversationId={message.conversationId}
+            friendshipStatus={friendshipStatus}
             onAccept={onAcceptFriendRequest}
           />
         );
