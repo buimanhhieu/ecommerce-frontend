@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { friendService, type FoundUser } from '../services/friendService';
 import { useChatStore } from '@/stores/chatStore';
@@ -42,6 +42,13 @@ export function useSendFriendRequest() {
       toast.success('Đã gửi lời mời kết bạn');
     },
     onError: () => toast.error('Không thể gửi lời mời kết bạn'),
+  });
+}
+
+export function useGetFriends() {
+  return useQuery({
+    queryKey: ['chat', 'friends'],
+    queryFn: () => friendService.getFriends() as Promise<Array<{ id: string; fullName?: string; avatarUrl?: string; userId?: string; sellerId?: string }>>,
   });
 }
 
