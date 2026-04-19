@@ -1,0 +1,121 @@
+import { create } from 'zustand';
+import type { Group, GroupMessage, GroupMember } from '@/features/chat/types/group';
+
+interface GroupState {
+  groups: Record<string, Group>;                                          // groupId → Group
+  groupMessages: Record<string, GroupMessage[]>;                          // groupId → messages
+  groupMembers: Record<string, GroupMember[]>;                            // groupId → members
+  activeGroupId: string | null;
+  /** groupId → userId → true (isTyping) */
+  groupTypingUsers: Record<string, Record<string, boolean>>;
+
+  // ─── Actions ──────────────────────────────────────────────────────────────
+  setActiveGroup: (groupId: string | null) => void;
+
+  upsertGroup: (group: Group) => void;
+  removeGroup: (groupId: string) => void;
+  setGroups: (groups: Group[]) => void;
+
+  setGroupMessages: (groupId: string, messages: GroupMessage[]) => void;
+  addGroupMessage: (groupId: string, message: GroupMessage) => void;
+  recallGroupMessage: (groupId: string, messageId: string) => void;
+  deleteGroupMessage: (groupId: string, messageId: string) => void;
+  updateGroupReactions: (groupId: string, messageId: string, reactions: Record<string, string[]>) => void;
+
+  setGroupMembers: (groupId: string, members: GroupMember[]) => void;
+
+  setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
+}
+
+export const useGroupStore = create<GroupState>((set) => ({
+  groups: {},
+  groupMessages: {},
+  groupMembers: {},
+  activeGroupId: null,
+  groupTypingUsers: {},
+
+  setActiveGroup: (groupId) => set({ activeGroupId: groupId }),
+
+  upsertGroup: (group) =>
+    set((state) => ({
+      groups: { ...state.groups, [group.groupId]: { ...(state.groups[group.groupId] ?? {}), ...group } },
+    })),
+
+  removeGroup: (groupId) =>
+    set((state) => {
+      const groups = { ...state.groups };
+      delete groups[groupId];
+      const groupMessages = { ...state.groupMessages };
+      delete groupMessages[groupId];
+      const groupMembers = { ...state.groupMembers };
+      delete groupMembers[groupId];
+      return { groups, groupMessages, groupMembers };
+    }),
+
+  setGroups: (groups) =>
+    set(() => ({
+      groups: Object.fromEntries(groups.map((g) => [g.groupId, g])),
+    })),
+
+  setGroupMessages: (groupId, messages) =>
+    set((state) => ({
+      groupMessages: { ...state.groupMessages, [groupId]: messages },
+    })),
+
+  addGroupMessage: (groupId, message) =>
+    set((state) => {
+      const existing = state.groupMessages[groupId] ?? [];
+      // Deduplicate by messageId
+      if (existing.some((m) => m.messageId === message.messageId)) return state;
+      return {
+        groupMessages: {
+          ...state.groupMessages,
+          [groupId]: [...existing, message],
+        },
+      };
+    }),
+
+  recallGroupMessage: (groupId, messageId) =>
+    set((state) => ({
+      groupMessages: {
+        ...state.groupMessages,
+        [groupId]: (state.groupMessages[groupId] ?? []).map((m) =>
+          m.messageId === messageId ? { ...m, recalled: true, content: '' } : m
+        ),
+      },
+    })),
+
+  deleteGroupMessage: (groupId, messageId) =>
+    set((state) => ({
+      groupMessages: {
+        ...state.groupMessages,
+        [groupId]: (state.groupMessages[groupId] ?? []).filter((m) => m.messageId !== messageId),
+      },
+    })),
+
+  updateGroupReactions: (groupId, messageId, reactions) =>
+    set((state) => ({
+      groupMessages: {
+        ...state.groupMessages,
+        [groupId]: (state.groupMessages[groupId] ?? []).map((m) =>
+          m.messageId === messageId ? { ...m, reactions } : m
+        ),
+      },
+    })),
+
+  setGroupMembers: (groupId, members) =>
+    set((state) => ({
+      groupMembers: { ...state.groupMembers, [groupId]: members },
+    })),
+
+  setGroupTyping: (groupId, userId, isTyping) =>
+    set((state) => ({
+      groupTypingUsers: {
+        ...state.groupTypingUsers,
+        [groupId]: {
+          ...(state.groupTypingUsers[groupId] ?? {}),
+          [userId]: isTyping,
+        },
+      },
+    })),
+}));
