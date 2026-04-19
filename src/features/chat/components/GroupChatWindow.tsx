@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
 import { chatService } from '../services/chatService';
@@ -108,7 +107,9 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
 
   // Upload file helper
   const handleUploadFile = async (file: File) => {
-    const url = await chatService.uploadFile(file, groupId);
+    const res = await chatService.uploadFile(file, groupId);
+    const url = res?.url;
+    if (!url) return;
     const type = file.type.startsWith('image/') ? 'IMAGE'
       : file.type.startsWith('video/') ? 'VIDEO'
       : file.type.startsWith('audio/') ? 'AUDIO'

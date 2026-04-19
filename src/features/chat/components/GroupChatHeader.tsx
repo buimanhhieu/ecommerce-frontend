@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { Users, Pin, Settings, Bell, BellOff } from 'lucide-react';
 import type { Group, GroupMember } from '../types/group';
 

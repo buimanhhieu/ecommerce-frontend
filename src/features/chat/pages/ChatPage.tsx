@@ -1,21 +1,26 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2 } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
+import { useGroupStore } from '@/stores/groupStore';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
 import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
 import ConversationItem from '../components/ConversationItem';
+import GroupConversationItem from '../components/GroupConversationItem';
+import GroupChatWindow from '../components/GroupChatWindow';
 import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
 import InvoiceModal from '../components/InvoiceModal';
 import VideoCallModal from '../components/VideoCallModal';
 import FindFriendModal from '../components/FindFriendModal';
+import CreateGroupModal from '../components/CreateGroupModal';
 import { useAcceptFriendRequest } from '../hooks/useFriend';
+import { useMyGroups } from '../hooks/useGroup';
 import type { Conversation, Message } from '../types';
 
 const autoCreatedConversationKeys = new Set<string>();
@@ -78,6 +83,16 @@ export default function ChatPage() {
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
 
   const acceptFriendRequest = useAcceptFriendRequest();
+
+  // ── Group state ──
+  const { activeGroupId, setActiveGroup } = useGroupStore();
+  const { data: groups = [] } = useMyGroups();
+  const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
+
+  const handleSelectGroup = useCallback((groupId: string) => {
+    setActiveGroup(groupId);
+    setActiveConversation(null);
+  }, [setActiveGroup, setActiveConversation]);
 
   // Message search within active conversation
   const [showMsgSearch, setShowMsgSearch] = useState(false);
@@ -243,7 +258,10 @@ export default function ChatPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, activeConversationId, user?.id]);
 
-  const handleSelectConversation = useCallback((id: string) => setActiveConversation(id), [setActiveConversation]);
+  const handleSelectConversation = useCallback((id: string) => {
+    setActiveConversation(id);
+    setActiveGroup(null);
+  }, [setActiveConversation, setActiveGroup]);
 
   const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' = 'TEXT') => {
     if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
@@ -378,13 +396,22 @@ export default function ChatPage() {
       <div className={`w-full md:w-80 shrink-0 bg-white flex flex-col border-r border-gray-200 ${activeConversationId ? 'hidden md:flex' : 'flex'}`}>
         <div className="px-5 py-5 border-b border-gray-100 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">Messages</h2>
-          <button
-            onClick={() => setShowFindFriendModal(true)}
-            className="p-2 rounded-xl text-gray-500 hover:text-orange-500 hover:bg-orange-50 transition-colors"
-            title="Tìm bạn bè"
-          >
-            <UserPlus className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setShowCreateGroupModal(true)}
+              className="p-2 rounded-xl text-gray-500 hover:text-orange-500 hover:bg-orange-50 transition-colors"
+              title="Tạo nhóm"
+            >
+              <Users className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => setShowFindFriendModal(true)}
+              className="p-2 rounded-xl text-gray-500 hover:text-orange-500 hover:bg-orange-50 transition-colors"
+              title="Tìm bạn bè"
+            >
+              <UserPlus className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="px-4 py-3 border-b border-gray-100">
@@ -412,27 +439,63 @@ export default function ChatPage() {
               <p className="text-xs text-gray-400 mt-1">Chat với người bán từ trang sản phẩm</p>
             </div>
           ) : (
-            filteredConversations.map((conv) => {
-              const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
-              const otherProfile = otherId ? profileCache[otherId] : undefined;
-              return (
-                <ConversationItem
-                  key={conv.id}
-                  conversation={conv}
-                  isActive={conv.id === activeConversationId}
-                  currentUserId={user?.id ?? ''}
-                  onClick={() => handleSelectConversation(conv.id)}
-                  otherParticipantName={otherProfile?.fullName}
-                  otherParticipantAvatar={otherProfile?.avatarUrl}
-                />
-              );
-            })
+            <>
+              {filteredConversations.map((conv) => {
+                const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
+                const otherProfile = otherId ? profileCache[otherId] : undefined;
+                return (
+                  <ConversationItem
+                    key={conv.id}
+                    conversation={conv}
+                    isActive={conv.id === activeConversationId}
+                    currentUserId={user?.id ?? ''}
+                    onClick={() => handleSelectConversation(conv.id)}
+                    otherParticipantName={otherProfile?.fullName}
+                    otherParticipantAvatar={otherProfile?.avatarUrl}
+                  />
+                );
+              })}
+              {/* Group conversations */}
+              {groups.length > 0 && (
+                <>
+                  <div className="px-4 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider border-t border-gray-100 mt-1">
+                    Nhóm
+                  </div>
+                  {groups.map((group) => (
+                    <GroupConversationItem
+                      key={group.groupId}
+                      group={group}
+                      isActive={group.groupId === activeGroupId}
+                      onClick={() => handleSelectGroup(group.groupId)}
+                    />
+                  ))}
+                </>
+              )}
+            </>
           )}
         </div>
       </div>
 
       {/* ── Right: Chat window ── */}
-      <div className={`flex-1 flex flex-col min-w-0 ${!activeConversationId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 ${!activeConversationId && !activeGroupId ? 'hidden md:flex' : 'flex'}`}>
+        {/* Group chat window */}
+        {activeGroupId && !activeConversationId && (() => {
+          const activeGroup = groups.find((g) => g.groupId === activeGroupId);
+          if (!activeGroup) return null;
+          return (
+            <GroupChatWindow
+              group={activeGroup}
+              onStartDM={(userId) => {
+                setActiveGroup(null);
+                // Find or open DM with this user
+                const dm = conversations?.find((c) => c.conversationType === 'DIRECT' && (c.sellerId === userId || c.userId === userId));
+                if (dm) setActiveConversation(dm.id);
+              }}
+            />
+          );
+        })()}
+
+        {/* 1-1 chat window */}
         {activeConversationId ? (
           <>
             {/* Chat Header */}
@@ -625,15 +688,17 @@ export default function ChatPage() {
             />
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center px-8 bg-gray-50">
-            <div className="w-20 h-20 rounded-2xl bg-orange-50 flex items-center justify-center mb-4">
-              <MessageCircle className="w-10 h-10 text-orange-400" />
+          !activeGroupId && (
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-8 bg-gray-50">
+              <div className="w-20 h-20 rounded-2xl bg-orange-50 flex items-center justify-center mb-4">
+                <MessageCircle className="w-10 h-10 text-orange-400" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">Chọn cuộc trò chuyện</h3>
+              <p className="text-sm text-gray-400 max-w-xs">
+                Chọn một cuộc trò chuyện ở bên trái hoặc chat với người bán từ trang sản phẩm
+              </p>
             </div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">Chọn cuộc trò chuyện</h3>
-            <p className="text-sm text-gray-400 max-w-xs">
-              Chọn một cuộc trò chuyện ở bên trái hoặc chat với người bán từ trang sản phẩm
-            </p>
-          </div>
+          )
         )}
       </div>
 
@@ -661,6 +726,11 @@ export default function ChatPage() {
       {/* Find Friend Modal */}
       {showFindFriendModal && (
         <FindFriendModal onClose={() => setShowFindFriendModal(false)} />
+      )}
+
+      {/* Create Group Modal */}
+      {showCreateGroupModal && (
+        <CreateGroupModal onClose={() => setShowCreateGroupModal(false)} />
       )}
 
       {/* Video / Audio Call Modal */}

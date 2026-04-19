@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, BellOff, Bell, Loader2 } from 'lucide-react';
 import { useMuteGroup, useUnmuteGroup } from '../hooks/useGroup';
 import type { GroupMember } from '../types/group';

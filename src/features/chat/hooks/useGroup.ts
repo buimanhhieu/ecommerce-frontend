@@ -306,8 +306,6 @@ export function useCreateReminder(groupId: string) {
 
 export function useMarkReminderDone(groupId: string) {
   const qc = useQueryClient();
-  const store = useGroupStore();
-
   return useMutation({
     mutationFn: (reminderId: string) => reminderService.markDone(groupId, reminderId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['group', groupId, 'reminders'] }),

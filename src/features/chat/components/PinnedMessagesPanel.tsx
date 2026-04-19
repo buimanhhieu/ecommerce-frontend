@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { X, Pin, Trash2 } from 'lucide-react';
 import { usePinnedMessages, useUnpinMessage } from '../hooks/useGroup';
 import type { GroupRole } from '../types/group';

@@ -13,7 +13,6 @@ export default function CreateGroupModal({ onClose }: Props) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const createGroup = useCreateGroup();
@@ -29,7 +28,6 @@ export default function CreateGroupModal({ onClose }: Props) {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
 

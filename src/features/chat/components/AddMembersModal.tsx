@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { X, Search, Check, Loader2, UserPlus } from 'lucide-react';
 import { useAddMembers, useGroupMembers } from '../hooks/useGroup';
 import { useGetFriends } from '../hooks/useFriend';

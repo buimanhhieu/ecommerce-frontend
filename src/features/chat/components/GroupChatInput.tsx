@@ -140,7 +140,7 @@ export default function GroupChatInput({
     }
   };
 
-  const handleFileInput = async (files: FileList | null, expectedType?: string) => {
+  const handleFileInput = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
     setUploading(true);
