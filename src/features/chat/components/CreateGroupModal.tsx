@@ -3,11 +3,18 @@ import { X, Users, Search, Check, Loader2 } from 'lucide-react';
 import { useCreateGroup } from '../hooks/useGroup';
 import { useGetFriends } from '../hooks/useFriend';
 
-interface Props {
-  onClose: () => void;
+interface ParticipantProfile {
+  id: string;
+  fullName?: string;
+  avatarUrl?: string;
 }
 
-export default function CreateGroupModal({ onClose }: Props) {
+interface Props {
+  onClose: () => void;
+  profileCache?: Record<string, ParticipantProfile>;
+}
+
+export default function CreateGroupModal({ onClose, profileCache = {} }: Props) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [search, setSearch] = useState('');
@@ -18,12 +25,21 @@ export default function CreateGroupModal({ onClose }: Props) {
   const createGroup = useCreateGroup();
   const { data: friends = [], isLoading: loadingFriends } = useGetFriends();
 
-  const filtered = friends.filter((f) =>
-    (f.fullName || f.id).toLowerCase().includes(search.toLowerCase())
+  // Each friend entry is a conversation object; sellerId = friend's userId
+  const friendItems = friends
+    .filter((f) => !!f.sellerId)
+    .map((f) => {
+      const uid = f.sellerId!;
+      const profile = profileCache[uid];
+      return { uid, name: profile?.fullName || uid, avatarUrl: profile?.avatarUrl };
+    });
+
+  const filtered = friendItems.filter((f) =>
+    f.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const toggle = (id: string) =>
-    setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  const toggle = (uid: string) =>
+    setSelected((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]);
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -35,12 +51,8 @@ export default function CreateGroupModal({ onClose }: Props) {
     e.preventDefault();
     if (!name.trim()) return;
 
-    let avatarUrl = '';
-    // Avatar upload handled post-creation via updateGroup — pass empty for now
-    // (uploadGroupAvatar requires groupId which we get after creation)
-
     createGroup.mutate(
-      { name: name.trim(), description: description.trim(), avatarUrl, initialMemberIds: selected },
+      { name: name.trim(), description: description.trim(), avatarUrl: '', initialMemberIds: selected },
       { onSuccess: onClose }
     );
   };
@@ -98,13 +110,13 @@ export default function CreateGroupModal({ onClose }: Props) {
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {selected.map((uid) => {
-                const f = friends.find((x) => x.id === uid);
+                const f = friendItems.find((x) => x.uid === uid);
                 return (
                   <span
                     key={uid}
                     className="flex items-center gap-1 bg-orange-100 text-orange-700 text-xs px-2.5 py-1 rounded-full"
                   >
-                    {f?.fullName || uid}
+                    {f?.name || uid}
                     <button type="button" onClick={() => toggle(uid)}>
                       <X className="w-3 h-3" />
                     </button>
@@ -134,24 +146,24 @@ export default function CreateGroupModal({ onClose }: Props) {
               <p className="text-center text-xs text-gray-400 py-4">Không tìm thấy bạn bè</p>
             ) : (
               filtered.map((f) => {
-                const isSelected = selected.includes(f.id);
+                const isSelected = selected.includes(f.uid);
                 return (
                   <button
-                    key={f.id}
+                    key={f.uid}
                     type="button"
-                    onClick={() => toggle(f.id)}
+                    onClick={() => toggle(f.uid)}
                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition ${
                       isSelected ? 'bg-orange-50' : 'hover:bg-gray-50'
                     }`}
                   >
                     <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 overflow-hidden shrink-0">
                       {f.avatarUrl ? (
-                        <img src={f.avatarUrl} alt={f.fullName} className="w-full h-full object-cover" />
+                        <img src={f.avatarUrl} alt={f.name} className="w-full h-full object-cover" />
                       ) : (
-                        (f.fullName || f.id).charAt(0).toUpperCase()
+                        f.name.charAt(0).toUpperCase()
                       )}
                     </div>
-                    <span className="flex-1 text-sm text-left text-gray-700">{f.fullName || f.id}</span>
+                    <span className="flex-1 text-sm text-left text-gray-700">{f.name}</span>
                     {isSelected && <Check className="w-4 h-4 text-orange-500" />}
                   </button>
                 );

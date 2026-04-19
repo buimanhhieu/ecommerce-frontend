@@ -730,7 +730,7 @@ export default function ChatPage() {
 
       {/* Create Group Modal */}
       {showCreateGroupModal && (
-        <CreateGroupModal onClose={() => setShowCreateGroupModal(false)} />
+        <CreateGroupModal onClose={() => setShowCreateGroupModal(false)} profileCache={profileCache} />
       )}
 
       {/* Video / Audio Call Modal */}

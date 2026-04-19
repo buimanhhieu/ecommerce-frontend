@@ -48,7 +48,7 @@ export function useSendFriendRequest() {
 export function useGetFriends() {
   return useQuery({
     queryKey: ['chat', 'friends'],
-    queryFn: () => friendService.getFriends() as Promise<Array<{ id: string; fullName?: string; avatarUrl?: string; userId?: string; sellerId?: string }>>,
+    queryFn: () => friendService.getFriends() as Promise<Array<{ userId?: string; sellerId?: string; conversationId?: string; conversationType?: string; friendshipStatus?: string }>>,
   });
 }
 
