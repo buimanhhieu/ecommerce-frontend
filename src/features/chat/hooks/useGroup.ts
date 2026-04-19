@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { groupService } from '../services/groupService';
@@ -10,10 +11,21 @@ import type { CreateGroupPayload, SendGroupMessagePayload } from '../types/group
 // ─── Group list & CRUD ───────────────────────────────────────────────────────
 
 export function useMyGroups() {
-  return useQuery({
+  const setTotalGroupUnread = useGroupStore((s) => s.setTotalGroupUnread);
+
+  const query = useQuery({
     queryKey: ['group', 'list'],
     queryFn: () => groupService.getMyGroups(),
   });
+
+  useEffect(() => {
+    if (query.data) {
+      const total = query.data.reduce((sum, g) => sum + (g.memberMeta?.unreadCount ?? 0), 0);
+      setTotalGroupUnread(total);
+    }
+  }, [query.data, setTotalGroupUnread]);
+
+  return query;
 }
 
 export function useGroupInfo(groupId: string | null) {

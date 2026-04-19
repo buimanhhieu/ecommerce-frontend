@@ -8,9 +8,11 @@ interface GroupState {
   activeGroupId: string | null;
   /** groupId → userId → true (isTyping) */
   groupTypingUsers: Record<string, Record<string, boolean>>;
+  totalGroupUnread: number;
 
   // ─── Actions ──────────────────────────────────────────────────────────────
   setActiveGroup: (groupId: string | null) => void;
+  setTotalGroupUnread: (count: number) => void;
 
   upsertGroup: (group: Group) => void;
   removeGroup: (groupId: string) => void;
@@ -33,8 +35,10 @@ export const useGroupStore = create<GroupState>((set) => ({
   groupMembers: {},
   activeGroupId: null,
   groupTypingUsers: {},
+  totalGroupUnread: 0,
 
   setActiveGroup: (groupId) => set({ activeGroupId: groupId }),
+  setTotalGroupUnread: (count) => set({ totalGroupUnread: count }),
 
   upsertGroup: (group) =>
     set((state) => ({

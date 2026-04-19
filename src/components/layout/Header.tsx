@@ -7,6 +7,7 @@ import { useCartStore } from '@/stores/cartStore';
 import { useCart } from '@/features/cart/hooks/useCart';
 import { useLogout } from '@/features/auth/hooks/useAuth';
 import { useChatStore } from '@/stores/chatStore';
+import { useGroupStore } from '@/stores/groupStore';
 import { useNotifications } from '@/features/notification/hooks/useNotifications';
 import NotificationDropdown from '@/features/notification/components/NotificationDropdown';
 
@@ -18,6 +19,8 @@ export default function Header() {
   const navigate = useNavigate();
 
   const totalUnreadChat = useChatStore((s) => s.totalUnreadChat);
+  const totalGroupUnread = useGroupStore((s) => s.totalGroupUnread);
+  const totalUnread = totalUnreadChat + totalGroupUnread;
 
   // Fetch notifications (only when authenticated)
   useNotifications(isAuthenticated ? user?.id : undefined);
@@ -163,9 +166,9 @@ export default function Header() {
               {(isUserRole || user?.role === 'SELLER') && (
                 <Link to="/chat" className="relative p-2 text-secondary/80 hover:text-primary transition-colors">
                   <MessageCircle className="h-5 w-5 stroke-[1.5]" />
-                  {totalUnreadChat > 0 && (
+                  {totalUnread > 0 && (
                     <span className="absolute right-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                      {totalUnreadChat > 99 ? '99+' : totalUnreadChat}
+                      {totalUnread > 99 ? '99+' : totalUnread}
                     </span>
                   )}
                 </Link>
