@@ -20,6 +20,7 @@ export interface Group {
   rules?: string;
   createdAt: string;
   updatedAt: string;
+  lastMessageAt?: string;
   /** Attached by listGroupsByUser — caller's own member metadata */
   memberMeta?: GroupMemberMeta;
 }

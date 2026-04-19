@@ -22,6 +22,7 @@ import CreateGroupModal from '../components/CreateGroupModal';
 import { useAcceptFriendRequest } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
 import type { Conversation, Message } from '../types';
+import type { Group } from '../types/group';
 
 const autoCreatedConversationKeys = new Set<string>();
 const pendingAutoCreatedConversationKeys = new Set<string>();
@@ -380,13 +381,35 @@ export default function ChatPage() {
     if (someoneTyping) scrollToBottom(true);
   }, [someoneTyping, scrollToBottom]);
 
-  const filteredConversations = conversations?.filter((conv) => {
+  // Gộp 1-1 conversations và groups, sort theo tin nhắn gần nhất
+  const sidebarItems = [
+    ...(conversations ?? []).map((conv: Conversation) => ({
+      kind: 'conv' as const,
+      ts: conv.lastMessageAt ? new Date(conv.lastMessageAt).getTime() : 0,
+      conv,
+      group: null as Group | null,
+    })),
+    ...groups.map((group: Group) => ({
+      kind: 'group' as const,
+      ts: group.lastMessageAt ? new Date(group.lastMessageAt).getTime() : new Date(group.updatedAt).getTime(),
+      conv: null as Conversation | null,
+      group,
+    })),
+  ].sort((a, b) => b.ts - a.ts);
+
+  const filteredItems = sidebarItems.filter((item) => {
     if (!searchQuery.trim()) return true;
-    const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
-    const profile = otherId ? profileCache[otherId] : undefined;
-    const name = profile?.fullName || '';
-    return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (conv.lastMessage || '').toLowerCase().includes(searchQuery.toLowerCase());
+    if (item.kind === 'conv' && item.conv) {
+      const conv = item.conv;
+      const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
+      const profile = otherId ? profileCache[otherId] : undefined;
+      const name = profile?.fullName || '';
+      return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (conv.lastMessage || '').toLowerCase().includes(searchQuery.toLowerCase());
+    } else if (item.group) {
+      return item.group.name.toLowerCase().includes(searchQuery.toLowerCase());
+    }
+    return false;
   });
 
   return (
@@ -432,15 +455,16 @@ export default function ChatPage() {
             <div className="flex items-center justify-center py-16">
               <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />
             </div>
-          ) : !filteredConversations || filteredConversations.length === 0 ? (
+          ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center px-6">
               <MessageCircle className="w-12 h-12 text-gray-200 mb-3" />
               <p className="text-gray-500 font-medium text-sm">Chưa có tin nhắn nào</p>
               <p className="text-xs text-gray-400 mt-1">Chat với người bán từ trang sản phẩm</p>
             </div>
           ) : (
-            <>
-              {filteredConversations.map((conv) => {
+            filteredItems.map((item) => {
+              if (item.kind === 'conv' && item.conv) {
+                const conv = item.conv;
                 const otherId = conv.conversationType === 'DIRECT' ? conv.sellerId : (isSeller ? conv.userId : conv.sellerId);
                 const otherProfile = otherId ? profileCache[otherId] : undefined;
                 return (
@@ -454,24 +478,19 @@ export default function ChatPage() {
                     otherParticipantAvatar={otherProfile?.avatarUrl}
                   />
                 );
-              })}
-              {/* Group conversations */}
-              {groups.length > 0 && (
-                <>
-                  <div className="px-4 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider border-t border-gray-100 mt-1">
-                    Nhóm
-                  </div>
-                  {groups.map((group) => (
-                    <GroupConversationItem
-                      key={group.groupId}
-                      group={group}
-                      isActive={group.groupId === activeGroupId}
-                      onClick={() => handleSelectGroup(group.groupId)}
-                    />
-                  ))}
-                </>
-              )}
-            </>
+              }
+              if (item.group) {
+                return (
+                  <GroupConversationItem
+                    key={item.group.groupId}
+                    group={item.group}
+                    isActive={item.group.groupId === activeGroupId}
+                    onClick={() => handleSelectGroup(item.group!.groupId)}
+                  />
+                );
+              }
+              return null;
+            })
           )}
         </div>
       </div>
