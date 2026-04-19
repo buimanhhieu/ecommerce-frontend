@@ -1,0 +1,256 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Loader2 } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
+import { useGroupStore } from '@/stores/groupStore';
+import { chatService } from '../services/chatService';
+import {
+  useGroupMessages, useSendGroupMessage, useRecallGroupMessage, useDeleteGroupMessage,
+  useAddGroupReaction, usePinMessage, useUnpinMessage, useMarkGroupAsRead,
+  useGroupMembers, usePinnedMessages,
+} from '../hooks/useGroup';
+import { useGroupSocket } from '../hooks/useGroupSocket';
+import GroupChatHeader from './GroupChatHeader';
+import GroupMessageBubble from './GroupMessageBubble';
+import GroupChatInput from './GroupChatInput';
+import GroupMembersPanel from './GroupMembersPanel';
+import GroupSettingsPanel from './GroupSettingsPanel';
+import PinnedMessagesPanel from './PinnedMessagesPanel';
+import MuteGroupModal from './MuteGroupModal';
+import AddMembersModal from './AddMembersModal';
+import CreatePollModal from './CreatePollModal';
+import CreateReminderModal from './CreateReminderModal';
+import type { Group, GroupMessage, GroupMember, ReplyTo } from '../types/group';
+
+interface Props {
+  group: Group;
+  onStartDM?: (userId: string) => void;
+}
+
+function groupMessagesByDate(messages: GroupMessage[]) {
+  const groups: { date: string; messages: GroupMessage[] }[] = [];
+  let current = '';
+  for (const msg of messages) {
+    const d = new Date(msg.createdAt).toDateString();
+    if (d !== current) { current = d; groups.push({ date: msg.createdAt, messages: [msg] }); }
+    else groups[groups.length - 1].messages.push(msg);
+  }
+  return groups;
+}
+
+function formatDateSep(ts: string) {
+  const date = new Date(ts);
+  const diffDays = Math.floor((Date.now() - date.getTime()) / 86400000);
+  if (diffDays === 0) return 'Hôm nay';
+  if (diffDays === 1) return 'Hôm qua';
+  return date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+}
+
+export default function GroupChatWindow({ group, onStartDM }: Props) {
+  const user = useAuthStore((s) => s.user);
+  const groupId = group.groupId;
+
+  // Panels
+  const [showMembers, setShowMembers] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showPins, setShowPins] = useState(false);
+  const [showMute, setShowMute] = useState(false);
+  const [showAddMembers, setShowAddMembers] = useState(false);
+  const [showPoll, setShowPoll] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
+
+  // Socket
+  const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
+
+  // Data
+  const { data: fetchedMessages = [] } = useGroupMessages(groupId);
+  const { data: members = [] } = useGroupMembers(groupId);
+  const { data: pins = [] } = usePinnedMessages(groupId);
+  const storeMessages = useGroupStore((s) => s.groupMessages[groupId] ?? []);
+  const typingUsers = useGroupStore((s) => s.groupTypingUsers[groupId] ?? {});
+
+  const activeMessages = storeMessages.length > 0 ? storeMessages : fetchedMessages;
+  const myMember = members.find((m) => m.userId === user?.id) as GroupMember | undefined;
+
+  // Mutations
+  const sendMessage = useSendGroupMessage(groupId);
+  const recallMessage = useRecallGroupMessage(groupId);
+  const deleteMessage = useDeleteGroupMessage(groupId);
+  const addReaction = useAddGroupReaction(groupId);
+  const pinMessage = usePinMessage(groupId);
+  const unpinMessage = useUnpinMessage(groupId);
+  const markAsRead = useMarkGroupAsRead(groupId);
+
+  // Scroll
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollToBottom = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => { scrollToBottom(); }, [storeMessages.length, scrollTriggerRef.current]);
+
+  // Mark as read on mount + when new foreign message arrives
+  const lastReadRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || activeMessages.length === 0) return;
+    const last = activeMessages[activeMessages.length - 1];
+    if (last.senderId !== user.id && last.messageId !== lastReadRef.current) {
+      lastReadRef.current = last.messageId;
+      markAsRead.mutate();
+    }
+  }, [activeMessages, user?.id]);
+
+  // Typing indicator
+  const typingNames = Object.keys(typingUsers)
+    .filter((uid) => typingUsers[uid] && uid !== user?.id)
+    .map((uid) => members.find((m) => m.userId === uid)?.nickname || uid);
+  const someoneTyping = typingNames.length > 0;
+
+  // Upload file helper
+  const handleUploadFile = async (file: File) => {
+    const url = await chatService.uploadFile(file, groupId);
+    const type = file.type.startsWith('image/') ? 'IMAGE'
+      : file.type.startsWith('video/') ? 'VIDEO'
+      : file.type.startsWith('audio/') ? 'AUDIO'
+      : 'PDF';
+    sendMessage.mutate({ type: type as never, content: url });
+  };
+
+  const handleSend = (content: string, type = 'TEXT', replyTo: ReplyTo | null = null, mentions: string[] = []) => {
+    sendMessage.mutate({ type: type as never, content, replyTo, mentions });
+    setReplyingTo(null);
+  };
+
+  const memberMap = Object.fromEntries(members.map((m) => [m.userId, m]));
+
+  return (
+    <div className="flex h-full overflow-hidden">
+      {/* Main chat area */}
+      <div className="flex flex-col flex-1 min-w-0 h-full">
+        <GroupChatHeader
+          group={group}
+          myMember={myMember}
+          pinnedCount={pins.length}
+          onShowMembers={() => { setShowMembers((v) => !v); setShowSettings(false); setShowPins(false); }}
+          onShowPins={() => { setShowPins((v) => !v); setShowMembers(false); setShowSettings(false); }}
+          onShowSettings={() => { setShowSettings((v) => !v); setShowMembers(false); setShowPins(false); }}
+          onShowMute={() => setShowMute(true)}
+        />
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto px-4 py-3">
+          {groupMessagesByDate(activeMessages).map((group) => (
+            <div key={group.date}>
+              <div className="flex items-center gap-2 my-3">
+                <div className="flex-1 h-px bg-gray-100" />
+                <span className="text-[11px] text-gray-400">{formatDateSep(group.date)}</span>
+                <div className="flex-1 h-px bg-gray-100" />
+              </div>
+              {group.messages.map((msg) => (
+                <GroupMessageBubble
+                  key={msg.messageId}
+                  message={msg}
+                  isOwn={msg.senderId === user?.id}
+                  senderName={memberMap[msg.senderId]?.nickname || msg.senderId}
+                  members={members}
+                  currentUserId={user?.id ?? ''}
+                  myRole={myMember?.role}
+                  onReaction={(id, emoji) => addReaction.mutate({ messageId: id, emoji })}
+                  onRecall={(id) => recallMessage.mutate(id)}
+                  onDelete={(id) => deleteMessage.mutate(id)}
+                  onPin={(id) => pinMessage.mutate(id)}
+                  onUnpin={(id) => unpinMessage.mutate(id)}
+                  onReply={(m) => setReplyingTo(m)}
+                />
+              ))}
+            </div>
+          ))}
+
+          {/* Typing indicator */}
+          {someoneTyping && (
+            <div className="flex items-end gap-2 mb-2">
+              <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0">
+                {typingNames[0].charAt(0).toUpperCase()}
+              </div>
+              <div className="px-4 py-3 bg-white border border-gray-100 rounded-2xl rounded-bl-none shadow-sm flex items-center gap-1">
+                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" />
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Input */}
+        <GroupChatInput
+          onSend={handleSend}
+          onUploadFile={handleUploadFile}
+          onTyping={() => emitGroupTyping(groupId)}
+          onOpenPoll={() => setShowPoll(true)}
+          onOpenReminder={() => setShowReminder(true)}
+          members={members}
+          currentUserId={user?.id ?? ''}
+          replyingTo={replyingTo}
+          onCancelReply={() => setReplyingTo(null)}
+          disabled={sendMessage.isPending}
+        />
+      </div>
+
+      {/* Slide-in panels */}
+      {showMembers && (
+        <GroupMembersPanel
+          groupId={groupId}
+          currentUserId={user?.id ?? ''}
+          myRole={myMember?.role}
+          onClose={() => setShowMembers(false)}
+          onAddMembers={() => { setShowAddMembers(true); setShowMembers(false); }}
+          onStartDM={onStartDM}
+        />
+      )}
+      {showSettings && (
+        <GroupSettingsPanel
+          group={group}
+          myMember={myMember}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showPins && (
+        <PinnedMessagesPanel
+          groupId={groupId}
+          myRole={myMember?.role}
+          onClose={() => setShowPins(false)}
+        />
+      )}
+
+      {/* Modals */}
+      {showMute && (
+        <MuteGroupModal
+          groupId={groupId}
+          myMember={myMember}
+          onClose={() => setShowMute(false)}
+        />
+      )}
+      {showAddMembers && (
+        <AddMembersModal
+          groupId={groupId}
+          onClose={() => setShowAddMembers(false)}
+        />
+      )}
+      {showPoll && (
+        <CreatePollModal
+          groupId={groupId}
+          onClose={() => setShowPoll(false)}
+        />
+      )}
+      {showReminder && (
+        <CreateReminderModal
+          groupId={groupId}
+          members={members}
+          onClose={() => setShowReminder(false)}
+        />
+      )}
+    </div>
+  );
+}
