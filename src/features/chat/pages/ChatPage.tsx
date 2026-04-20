@@ -116,8 +116,8 @@ export default function ChatPage() {
   // ── Video call ──
   const {
     call,
-    localVideoRef,
-    remoteVideoRef,
+    localStream,
+    remoteStream,
     initiateCall,
     answerCall,
     handleCallAnswered,
@@ -773,8 +773,8 @@ export default function ChatPage() {
       {/* Video / Audio Call Modal */}
       {(call.callStatus === 'calling' || call.callStatus === 'in_call') && (
         <VideoCallModal
-          localVideoRef={localVideoRef as React.RefObject<HTMLVideoElement>}
-          remoteVideoRef={remoteVideoRef as React.RefObject<HTMLVideoElement>}
+          localStream={localStream}
+          remoteStream={remoteStream}
           participantName={activeParticipantName}
           callType={call.callType}
           callStatus={call.callStatus}

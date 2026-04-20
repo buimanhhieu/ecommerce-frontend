@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { getSocket } from '@/lib/socket';
 import { useChatStore } from '@/stores/chatStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -7,6 +7,15 @@ const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    {
+      urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+      ],
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
 };
 
@@ -21,6 +30,9 @@ export function useVideoCall() {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const hasRemoteDescRef = useRef(false);
+
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
   const socket = getSocket();
 
@@ -39,6 +51,8 @@ export function useVideoCall() {
   const cleanupCall = useCallback(() => {
     stopLocalStream();
     closePeerConnection();
+    setLocalStream(null);
+    setRemoteStream(null);
     endCall();
   }, [stopLocalStream, closePeerConnection, endCall]);
 
@@ -61,6 +75,7 @@ export function useVideoCall() {
 
     pc.ontrack = (e) => {
       remoteStreamRef.current = e.streams[0];
+      setRemoteStream(e.streams[0]);
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = e.streams[0];
       }
@@ -97,6 +112,7 @@ export function useVideoCall() {
       audio: true,
     });
     localStreamRef.current = stream;
+    setLocalStream(stream);
     if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
     startCall(conversationId, callId, callType);
@@ -131,6 +147,7 @@ export function useVideoCall() {
       audio: true,
     });
     localStreamRef.current = stream;
+    setLocalStream(stream);
     if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
     const pc = createPeerConnection(stream);
@@ -220,6 +237,8 @@ export function useVideoCall() {
     localVideoRef,
     remoteVideoRef,
     localStreamRef,
+    localStream,
+    remoteStream,
     initiateCall,
     answerCall,
     handleCallAnswered,

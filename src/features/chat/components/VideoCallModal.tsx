@@ -4,8 +4,8 @@ import {
 } from 'lucide-react';
 
 interface Props {
-  localVideoRef: React.RefObject<HTMLVideoElement>;
-  remoteVideoRef: React.RefObject<HTMLVideoElement>;
+  localStream: MediaStream | null;
+  remoteStream: MediaStream | null;
   participantName: string;
   callType: 'video' | 'audio';
   callStatus: 'calling' | 'in_call';
@@ -16,8 +16,8 @@ interface Props {
 }
 
 const VideoCallModal: React.FC<Props> = ({
-  localVideoRef,
-  remoteVideoRef,
+  localStream,
+  remoteStream,
   participantName,
   callType,
   callStatus,
@@ -26,6 +26,21 @@ const VideoCallModal: React.FC<Props> = ({
   onToggleMute,
   onToggleCamera,
 }) => {
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+
+  // Assign streams after the video elements mount
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
+
+  useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
   const [muted, setMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);

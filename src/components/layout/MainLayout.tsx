@@ -34,8 +34,8 @@ function GlobalCallHandler() {
   const isOnChatPage = location.pathname === '/chat';
 
   const {
-    localVideoRef,
-    remoteVideoRef,
+    localStream,
+    remoteStream,
     answerCall,
     rejectCall,
     hangUp,
@@ -91,8 +91,8 @@ function GlobalCallHandler() {
 
       {(call.callStatus === 'calling' || call.callStatus === 'in_call') && (
         <VideoCallModal
-          localVideoRef={localVideoRef as React.RefObject<HTMLVideoElement>}
-          remoteVideoRef={remoteVideoRef as React.RefObject<HTMLVideoElement>}
+          localStream={localStream}
+          remoteStream={remoteStream}
           participantName={call.callerName || 'Người dùng'}
           callType={call.callType}
           callStatus={call.callStatus}
