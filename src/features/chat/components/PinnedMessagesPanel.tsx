@@ -7,6 +7,7 @@ interface Props {
   groupId: string;
   myRole?: GroupRole;
   onClose: () => void;
+  onScrollToMessage?: (messageId: string) => void;
 }
 
 function formatDate(ts: string) {
@@ -16,7 +17,7 @@ function formatDate(ts: string) {
   });
 }
 
-export default function PinnedMessagesPanel({ groupId, myRole, onClose }: Props) {
+export default function PinnedMessagesPanel({ groupId, myRole, onClose, onScrollToMessage }: Props) {
   const { data: pins = [], isLoading } = usePinnedMessages(groupId);
   const unpin = useUnpinMessage(groupId);
   const canUnpin = myRole === 'OWNER' || myRole === 'DEPUTY';
@@ -47,19 +48,25 @@ export default function PinnedMessagesPanel({ groupId, myRole, onClose }: Props)
           pins.map((pin) => (
             <div
               key={pin.messageId}
-              className="flex items-start gap-2.5 px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-0"
+              className="flex items-start gap-2.5 px-4 py-3 border-b border-gray-50 last:border-0 hover:bg-gray-50 group"
             >
-              <Pin className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-800 line-clamp-2 break-words">
-                  {pin.type === 'IMAGE' ? '📷 Hình ảnh'
-                    : pin.type === 'VIDEO' ? '🎬 Video'
-                    : pin.type === 'AUDIO' ? '🎵 Âm thanh'
-                    : pin.type === 'PDF' ? '📄 File PDF'
-                    : pin.content || '(Tin nhắn đã thu hồi)'}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-0.5">{formatDate(pin.pinnedAt)}</p>
-              </div>
+              <button
+                className="flex items-start gap-2.5 flex-1 min-w-0 text-left"
+                onClick={() => onScrollToMessage?.(pin.messageId)}
+                title="Nhảy tới tin nhắn"
+              >
+                <Pin className="w-3.5 h-3.5 text-orange-400 mt-0.5 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-gray-800 line-clamp-2 break-words group-hover:text-orange-600 transition-colors">
+                    {pin.type === 'IMAGE' ? '📷 Hình ảnh'
+                      : pin.type === 'VIDEO' ? '🎬 Video'
+                      : pin.type === 'AUDIO' ? '🎵 Âm thanh'
+                      : pin.type === 'PDF' ? '📄 File PDF'
+                      : pin.content || '(Tin nhắn đã thu hồi)'}
+                  </p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">{formatDate(pin.pinnedAt)}</p>
+                </div>
+              </button>
               {canUnpin && (
                 <button
                   onClick={() => unpin.mutate(pin.messageId)}

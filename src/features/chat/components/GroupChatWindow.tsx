@@ -61,6 +61,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
   const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
@@ -86,6 +87,15 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  const scrollToMessage = useCallback((messageId: string) => {
+    const el = document.getElementById(`msg-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightedMessageId(messageId);
+      setTimeout(() => setHighlightedMessageId(null), 2000);
+    }
   }, []);
 
   useEffect(() => { scrollToBottom(); }, [activeMessages.length, scrollTriggerRef.current]);
@@ -171,22 +181,27 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                 <div className="flex-1 h-px bg-gray-100" />
               </div>
               {group.messages.map((msg) => (
-                <GroupMessageBubble
+                <div
                   key={msg.messageId}
-                  message={msg}
-                  isOwn={msg.senderId === user?.id}
-                  senderName={getSenderName(msg.senderId)}
-                  senderAvatar={getSenderAvatar(msg.senderId)}
-                  members={members}
-                  currentUserId={user?.id ?? ''}
-                  myRole={myMember?.role}
-                  onReaction={(id, emoji) => addReaction.mutate({ messageId: id, emoji })}
-                  onRecall={(id) => recallMessage.mutate(id)}
-                  onDelete={(id) => deleteMessage.mutate(id)}
-                  onPin={(id) => pinMessage.mutate(id)}
-                  onUnpin={(id) => unpinMessage.mutate(id)}
-                  onReply={(m) => setReplyingTo(m)}
-                />
+                  id={`msg-${msg.messageId}`}
+                  className={`rounded-lg transition-colors duration-700 ${highlightedMessageId === msg.messageId ? 'bg-yellow-100' : ''}`}
+                >
+                  <GroupMessageBubble
+                    message={msg}
+                    isOwn={msg.senderId === user?.id}
+                    senderName={getSenderName(msg.senderId)}
+                    senderAvatar={getSenderAvatar(msg.senderId)}
+                    members={members}
+                    currentUserId={user?.id ?? ''}
+                    myRole={myMember?.role}
+                    onReaction={(id, emoji) => addReaction.mutate({ messageId: id, emoji })}
+                    onRecall={(id) => recallMessage.mutate(id)}
+                    onDelete={(id) => deleteMessage.mutate(id)}
+                    onPin={(id) => pinMessage.mutate(id)}
+                    onUnpin={(id) => unpinMessage.mutate(id)}
+                    onReply={(m) => setReplyingTo(m)}
+                  />
+                </div>
               ))}
             </div>
           ))}
@@ -248,6 +263,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           groupId={groupId}
           myRole={myMember?.role}
           onClose={() => setShowPins(false)}
+          onScrollToMessage={scrollToMessage}
         />
       )}
 
