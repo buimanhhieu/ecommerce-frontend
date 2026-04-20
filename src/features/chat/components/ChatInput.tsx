@@ -106,10 +106,25 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
     setShowEmoji(false);
   };
 
-  const pickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileArray = Array.from(e.target.files ?? []);
     e.target.value = '';
+    if (fileArray.length === 0) return;
+
+    // Multiple images selected → skip editor, upload all directly
+    if (fileArray.length > 1) {
+      setUploading(true);
+      try {
+        for (const file of fileArray) {
+          await onUploadFile(file);
+        }
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+
+    const file = fileArray[0];
     if (file.type.startsWith('image/')) {
       if (editorSrc) URL.revokeObjectURL(editorSrc);
       const src = URL.createObjectURL(file);
@@ -327,7 +342,7 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
             className="p-2 rounded-full text-gray-400 hover:text-orange-500 hover:bg-orange-50 transition-colors disabled:opacity-40" aria-label="Gửi ảnh">
             <ImageIcon className="w-5 h-5" />
           </button>
-          <input ref={imageInputRef} type="file" accept={IMAGE_TYPES} className="hidden" onChange={pickFile} />
+          <input ref={imageInputRef} type="file" accept={IMAGE_TYPES} multiple className="hidden" onChange={pickFile} />
 
           {/* Video */}
           <button type="button" onClick={() => videoInputRef.current?.click()} disabled={disabled || isRecording}

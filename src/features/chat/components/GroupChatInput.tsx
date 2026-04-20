@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Mic, Square, BarChart2, Bell } from 'lucide-react';
 import type { GroupMessage, GroupMember, ReplyTo } from '../types/group';
+import ImageEditorModal from './ImageEditorModal';
 
 const EMOJI_LIST = [
   '😀','😂','🥰','😍','🤩','😎','🥳','🤔','😅','😭',
@@ -41,6 +42,9 @@ export default function GroupChatInput({
   const [showEmoji, setShowEmoji] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  // Image editor state (single image only)
+  const [editorSrc, setEditorSrc] = useState<string | null>(null);
 
   // @mention state
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -147,16 +151,43 @@ export default function GroupChatInput({
     }
   };
 
-  const handleFileInput = async (files: FileList | null) => {
+  const handleFileInput = async (files: FileList | null, isImage = false) => {
     if (!files || files.length === 0) return;
-    const file = files[0];
-    setUploading(true);
     setShowPlus(false);
+
+    // Single image → open editor
+    if (isImage && files.length === 1) {
+      const file = files[0];
+      if (editorSrc) URL.revokeObjectURL(editorSrc);
+      setEditorSrc(URL.createObjectURL(file));
+      return;
+    }
+
+    // Multiple images or non-image → upload all directly
+    setUploading(true);
     try {
-      await onUploadFile(file);
+      for (const file of Array.from(files)) {
+        await onUploadFile(file);
+      }
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleEditorDone = async (editedFile: File) => {
+    if (editorSrc) URL.revokeObjectURL(editorSrc);
+    setEditorSrc(null);
+    setUploading(true);
+    try {
+      await onUploadFile(editedFile);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleEditorCancel = () => {
+    if (editorSrc) URL.revokeObjectURL(editorSrc);
+    setEditorSrc(null);
   };
 
   // ─── Voice recording ─────────────────────────────────────────────────────
@@ -188,6 +219,14 @@ export default function GroupChatInput({
   };
 
   return (
+    <>
+    {editorSrc && (
+      <ImageEditorModal
+        imageSrc={editorSrc}
+        onDone={handleEditorDone}
+        onCancel={handleEditorCancel}
+      />
+    )}
     <div className="border-t border-gray-100 bg-white px-3 py-2 shrink-0">
       {/* Reply preview */}
       {replyingTo && (
@@ -255,9 +294,9 @@ export default function GroupChatInput({
         </div>
 
         {/* Hidden file inputs */}
-        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleFileInput(e.target.files)} />
-        <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => handleFileInput(e.target.files)} />
-        <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={(e) => handleFileInput(e.target.files)} />
+        <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { handleFileInput(e.target.files, true); e.target.value = ''; }} />
+        <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => { handleFileInput(e.target.files); e.target.value = ''; }} />
+        <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={(e) => { handleFileInput(e.target.files); e.target.value = ''; }} />
 
         {/* Textarea */}
         <div className="relative flex-1">
@@ -315,5 +354,6 @@ export default function GroupChatInput({
         )}
       </div>
     </div>
+    </>
   );
 }
