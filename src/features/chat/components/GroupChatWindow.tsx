@@ -61,14 +61,12 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
 
-  // Data
-  const { data: fetchedMessages = [] } = useGroupMessages(groupId);
+  // Data — useGroupMessages syncs server data into store; store is single source of truth
+  useGroupMessages(groupId);
   const { data: members = [] } = useGroupMembers(groupId);
   const { data: pins = [] } = usePinnedMessages(groupId);
-  const storeMessages = useGroupStore((s) => s.groupMessages[groupId] ?? []);
+  const activeMessages = useGroupStore((s) => s.groupMessages[groupId] ?? []);
   const typingUsers = useGroupStore((s) => s.groupTypingUsers[groupId] ?? {});
-
-  const activeMessages = storeMessages.length > 0 ? storeMessages : fetchedMessages;
   const myMember = members.find((m) => m.userId === user?.id) as GroupMember | undefined;
 
   // Mutations

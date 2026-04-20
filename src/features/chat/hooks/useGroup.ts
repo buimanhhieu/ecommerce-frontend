@@ -159,11 +159,18 @@ export function useUpdateNickname(groupId: string) {
 // ─── Messages ────────────────────────────────────────────────────────────────
 
 export function useGroupMessages(groupId: string | null) {
+  const setGroupMessages = useGroupStore((s) => s.setGroupMessages);
+
   return useQuery({
     queryKey: ['group', groupId, 'messages'],
-    queryFn: () => groupMessageService.getGroupMessages(groupId!, { limit: 50 }),
+    queryFn: async () => {
+      const data = await groupMessageService.getGroupMessages(groupId!, { limit: 50 });
+      // Always sync server data into store — store is source of truth for UI
+      if (groupId) setGroupMessages(groupId, data.messages ?? []);
+      return data;
+    },
     enabled: !!groupId,
-    select: (data) => data.messages,
+    // Do NOT use select — component reads from store directly
   });
 }
 

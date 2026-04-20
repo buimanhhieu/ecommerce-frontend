@@ -32,10 +32,8 @@ export function useGroupSocket(activeGroupId: string | null) {
 
     const handleNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
       addGroupMessage(data.groupId, data.message);
-      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'messages'] });
       scrollTriggerRef.current += 1;
-
-      // Invalidate group list so unread badge updates
+      // Invalidate group list so unread badge updates (do NOT invalidate messages — store handles it)
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
     };
 
