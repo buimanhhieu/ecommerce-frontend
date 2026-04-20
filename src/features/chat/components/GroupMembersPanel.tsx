@@ -7,7 +7,7 @@ interface Props {
   groupId: string;
   currentUserId: string;
   myRole?: GroupRole;
-  profileCache?: Record<string, string>; // userId → fullName
+  profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   onClose: () => void;
   onAddMembers: () => void;
   onStartDM?: (userId: string) => void;
@@ -38,7 +38,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
 
   const filtered = members.filter((m) => {
     const q = search.toLowerCase();
-    const name = (m.nickname || profileCache[m.userId] || m.userId).toLowerCase();
+    const name = (m.nickname || profileCache[m.userId]?.name || m.userId).toLowerCase();
     return name.includes(q);
   });
 
@@ -95,7 +95,8 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
                   <MemberRow
                     key={member.userId}
                     member={member}
-                    displayName={member.nickname || profileCache[member.userId] || member.userId}
+                    displayName={member.nickname || profileCache[member.userId]?.name || member.userId}
+                    avatarUrl={profileCache[member.userId]?.avatarUrl}
                     isSelf={member.userId === currentUserId}
                     canManage={canManage && myRole === 'OWNER' || (canManage && member.role === 'MEMBER')}
                     isMenuOpen={menuUserId === member.userId}
@@ -131,6 +132,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
 interface MemberRowProps {
   member: GroupMember;
   displayName: string;
+  avatarUrl?: string;
   isSelf: boolean;
   canManage: boolean;
   isMenuOpen: boolean;
@@ -142,12 +144,14 @@ interface MemberRowProps {
   onViewProfile: () => void;
 }
 
-function MemberRow({ member, displayName, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM, onViewProfile }: MemberRowProps) {
+function MemberRow({ member, displayName, avatarUrl, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM, onViewProfile }: MemberRowProps) {
 
   return (
     <div className="relative flex items-center gap-2.5 px-4 py-2 hover:bg-gray-50 group">
-      <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0">
-        {displayName.charAt(0).toUpperCase()}
+      <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0 overflow-hidden">
+        {avatarUrl
+          ? <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+          : displayName.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs font-medium text-gray-800 truncate">

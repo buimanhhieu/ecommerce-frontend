@@ -59,7 +59,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [showPoll, setShowPoll] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
-  const [profileCache, setProfileCache] = useState<Record<string, string>>({}); // userId → fullName
+  const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
 
   // Socket
@@ -131,8 +131,8 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     if (missing.length === 0) return;
     missing.forEach((id) => {
       userService.getProfileById(id)
-        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: p.fullName || id })))
-        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: id })));
+        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
+        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
     });
   }, [members]);
 
@@ -142,8 +142,10 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const getSenderName = (userId: string) => {
     const member = memberMap[userId];
     if (member?.nickname) return member.nickname;
-    return profileCache[userId] || userId;
+    return profileCache[userId]?.name || userId;
   };
+
+  const getSenderAvatar = (userId: string) => profileCache[userId]?.avatarUrl;
 
   return (
     <div className="flex h-full overflow-hidden relative">
@@ -174,6 +176,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                   message={msg}
                   isOwn={msg.senderId === user?.id}
                   senderName={getSenderName(msg.senderId)}
+                  senderAvatar={getSenderAvatar(msg.senderId)}
                   members={members}
                   currentUserId={user?.id ?? ''}
                   myRole={myMember?.role}
