@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Search, Crown, Shield, UserMinus, MessageSquare, ChevronDown } from 'lucide-react';
+import { X, Search, Crown, Shield, UserMinus, MessageSquare, ChevronDown, User } from 'lucide-react';
 import { useGroupMembers, useRemoveMember, useChangeRole } from '../hooks/useGroup';
 import type { GroupMember, GroupRole } from '../types/group';
 
@@ -10,6 +10,7 @@ interface Props {
   onClose: () => void;
   onAddMembers: () => void;
   onStartDM?: (userId: string) => void;
+  onViewProfile?: (userId: string) => void;
 }
 
 const ROLE_LABEL: Record<GroupRole, string> = {
@@ -24,7 +25,7 @@ const ROLE_ICON: Record<GroupRole, React.ReactNode> = {
   MEMBER: null,
 };
 
-export default function GroupMembersPanel({ groupId, currentUserId, myRole, onClose, onAddMembers, onStartDM }: Props) {
+export default function GroupMembersPanel({ groupId, currentUserId, myRole, onClose, onAddMembers, onStartDM, onViewProfile }: Props) {
   const [search, setSearch] = useState('');
   const [menuUserId, setMenuUserId] = useState<string | null>(null);
 
@@ -99,6 +100,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, onCl
                     onRemove={() => handleRemove(member.userId)}
                     onChangeRole={(r) => handleChangeRole(member.userId, r)}
                     onDM={() => { onStartDM?.(member.userId); setMenuUserId(null); }}
+                    onViewProfile={() => { onViewProfile?.(member.userId); setMenuUserId(null); }}
                     myRole={myRole}
                   />
                 ))}
@@ -133,9 +135,10 @@ interface MemberRowProps {
   onRemove: () => void;
   onChangeRole: (role: GroupRole) => void;
   onDM: () => void;
+  onViewProfile: () => void;
 }
 
-function MemberRow({ member, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM }: MemberRowProps) {
+function MemberRow({ member, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM, onViewProfile }: MemberRowProps) {
   const displayName = member.nickname || member.userId;
 
   return (
@@ -154,21 +157,24 @@ function MemberRow({ member, isSelf, canManage, isMenuOpen, myRole, onToggleMenu
       </div>
 
       {/* Context menu trigger */}
-      {!isSelf && (
-        <button
-          onClick={onToggleMenu}
-          className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-gray-200 text-gray-400 transition"
-        >
-          <ChevronDown className="w-3 h-3" />
-        </button>
-      )}
+      <button
+        onClick={onToggleMenu}
+        className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-gray-200 text-gray-400 transition"
+      >
+        <ChevronDown className="w-3 h-3" />
+      </button>
 
       {/* Context menu */}
-      {isMenuOpen && !isSelf && (
-        <div className="absolute right-3 top-full mt-0.5 bg-white border rounded-xl shadow-lg py-1 z-20 min-w-[150px]">
-          <button onClick={onDM} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2">
-            <MessageSquare className="w-3.5 h-3.5" /> Nhắn tin riêng
+      {isMenuOpen && (
+        <div className="absolute right-3 top-full mt-0.5 bg-white border rounded-xl shadow-lg py-1 z-20 min-w-[160px]">
+          <button onClick={onViewProfile} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2">
+            <User className="w-3.5 h-3.5 text-orange-500" /> Xem trang cá nhân
           </button>
+          {!isSelf && (
+            <button onClick={onDM} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2">
+              <MessageSquare className="w-3.5 h-3.5" /> Nhắn tin riêng
+            </button>
+          )}
           {canManage && member.role !== 'OWNER' && (
             <>
               {member.role === 'MEMBER' && myRole === 'OWNER' && (

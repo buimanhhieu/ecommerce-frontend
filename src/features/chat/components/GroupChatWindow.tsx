@@ -17,6 +17,7 @@ import GroupSettingsPanel from './GroupSettingsPanel';
 import PinnedMessagesPanel from './PinnedMessagesPanel';
 import MuteGroupModal from './MuteGroupModal';
 import AddMembersModal from './AddMembersModal';
+import UserProfilePanel from './UserProfilePanel';
 import CreatePollModal from './CreatePollModal';
 import CreateReminderModal from './CreateReminderModal';
 import type { Group, GroupMessage, GroupMember, ReplyTo } from '../types/group';
@@ -59,6 +60,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [showReminder, setShowReminder] = useState(false);
   const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
   const [profileCache, setProfileCache] = useState<Record<string, string>>({}); // userId → fullName
+  const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
 
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
@@ -144,7 +146,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full overflow-hidden relative">
       {/* Main chat area */}
       <div className="flex flex-col flex-1 min-w-0 h-full">
         <GroupChatHeader
@@ -227,6 +229,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           onClose={() => setShowMembers(false)}
           onAddMembers={() => { setShowAddMembers(true); setShowMembers(false); }}
           onStartDM={onStartDM}
+          onViewProfile={(uid) => { setViewProfileUserId(uid); setShowMembers(false); }}
         />
       )}
       {showSettings && (
@@ -269,6 +272,15 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           groupId={groupId}
           members={members}
           onClose={() => setShowReminder(false)}
+        />
+      )}
+
+      {/* User Profile Panel */}
+      {viewProfileUserId && (
+        <UserProfilePanel
+          userId={viewProfileUserId}
+          onClose={() => setViewProfileUserId(null)}
+          onStartDM={onStartDM}
         />
       )}
     </div>

@@ -16,6 +16,7 @@ import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
 import InvoiceModal from '../components/InvoiceModal';
+import UserProfilePanel from '../components/UserProfilePanel';
 import VideoCallModal from '../components/VideoCallModal';
 import FindFriendModal from '../components/FindFriendModal';
 import CreateGroupModal from '../components/CreateGroupModal';
@@ -83,6 +84,7 @@ export default function ChatPage() {
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
+  const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
 
   const acceptFriendRequest = useAcceptFriendRequest();
 
@@ -497,7 +499,7 @@ export default function ChatPage() {
       </div>
 
       {/* ── Right: Chat window ── */}
-      <div className={`flex-1 flex flex-col min-w-0 ${!activeConversationId && !activeGroupId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 relative ${!activeConversationId && !activeGroupId ? 'hidden md:flex' : 'flex'}`}>
         {/* Group chat window */}
         {activeGroupId && !activeConversationId && (() => {
           const activeGroup = groups.find((g) => g.groupId === activeGroupId);
@@ -527,8 +529,11 @@ export default function ChatPage() {
                 <ArrowLeft className="w-5 h-5" />
               </button>
 
-              <div className="relative shrink-0">
-                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600">
+              <button
+                onClick={() => activeOtherParticipantId && setViewProfileUserId(activeOtherParticipantId)}
+                className="relative shrink-0 group"
+              >
+                <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 group-hover:ring-2 group-hover:ring-orange-300 transition-all">
                   {activeOtherProfile?.avatarUrl ? (
                     <img src={activeOtherProfile.avatarUrl} alt={activeParticipantName} className="w-full h-full object-cover" />
                   ) : (
@@ -536,10 +541,15 @@ export default function ChatPage() {
                   )}
                 </div>
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-white rounded-full" />
-              </div>
+              </button>
 
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate">{activeParticipantName}</p>
+                <button
+                  onClick={() => activeOtherParticipantId && setViewProfileUserId(activeOtherParticipantId)}
+                  className="text-sm font-bold text-gray-900 truncate hover:text-orange-500 transition-colors"
+                >
+                  {activeParticipantName}
+                </button>
                 <p className="text-xs text-gray-500">
                   {someoneTyping ? (
                     <span className="text-orange-500 animate-pulse">đang nhập...</span>
@@ -719,6 +729,13 @@ export default function ChatPage() {
               </p>
             </div>
           )
+        )}
+        {/* User Profile Panel */}
+        {viewProfileUserId && (
+          <UserProfilePanel
+            userId={viewProfileUserId}
+            onClose={() => setViewProfileUserId(null)}
+          />
         )}
       </div>
 
