@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
 import { chatService } from '../services/chatService';
+import { userService } from '@/features/user/services/userService';
 import {
   useGroupMessages, useSendGroupMessage, useRecallGroupMessage, useDeleteGroupMessage,
   useAddGroupReaction, usePinMessage, useUnpinMessage, useMarkGroupAsRead,
@@ -57,6 +58,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [showPoll, setShowPoll] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
+  const [profileCache, setProfileCache] = useState<Record<string, string>>({}); // userId → fullName
 
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
@@ -84,7 +86,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  useEffect(() => { scrollToBottom(); }, [storeMessages.length, scrollTriggerRef.current]);
+  useEffect(() => { scrollToBottom(); }, [activeMessages.length, scrollTriggerRef.current]);
 
   // Mark as read on mount + when new foreign message arrives
   const lastReadRef = useRef<string | null>(null);
@@ -100,7 +102,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   // Typing indicator
   const typingNames = Object.keys(typingUsers)
     .filter((uid) => typingUsers[uid] && uid !== user?.id)
-    .map((uid) => members.find((m) => m.userId === uid)?.nickname || uid);
+    .map((uid) => getSenderName(uid));
   const someoneTyping = typingNames.length > 0;
 
   // Upload file helper
@@ -120,7 +122,26 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     setReplyingTo(null);
   };
 
+  // Fetch display names for all group members
+  useEffect(() => {
+    if (members.length === 0) return;
+    const missing = members.map((m) => m.userId).filter((id) => !profileCache[id]);
+    if (missing.length === 0) return;
+    missing.forEach((id) => {
+      userService.getProfileById(id)
+        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: p.fullName || id })))
+        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: id })));
+    });
+  }, [members]);
+
   const memberMap = Object.fromEntries(members.map((m) => [m.userId, m]));
+
+  /** Display name: nickname (if set) > fullName > userId */
+  const getSenderName = (userId: string) => {
+    const member = memberMap[userId];
+    if (member?.nickname) return member.nickname;
+    return profileCache[userId] || userId;
+  };
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -150,7 +171,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                   key={msg.messageId}
                   message={msg}
                   isOwn={msg.senderId === user?.id}
-                  senderName={memberMap[msg.senderId]?.nickname || msg.senderId}
+                  senderName={getSenderName(msg.senderId)}
                   members={members}
                   currentUserId={user?.id ?? ''}
                   myRole={myMember?.role}

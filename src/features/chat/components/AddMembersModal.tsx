@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, Search, Check, Loader2, UserPlus } from 'lucide-react';
 import { useAddMembers, useGroupMembers } from '../hooks/useGroup';
 import { useGetFriends } from '../hooks/useFriend';
+import { userService } from '@/features/user/services/userService';
 
 interface Props {
   groupId: string;
@@ -11,6 +12,7 @@ interface Props {
 export default function AddMembersModal({ groupId, onClose }: Props) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
 
   const { data: friends = [], isLoading } = useGetFriends();
   const { data: members = [] } = useGroupMembers(groupId);
@@ -18,14 +20,29 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
 
   const existingIds = new Set(members.map((m) => m.userId));
 
-  const filtered = friends
-    .filter((f) => !existingIds.has(f.id))
-    .filter((f) =>
-      (f.fullName || f.id).toLowerCase().includes(search.toLowerCase())
-    );
+  // Build friend items from conversation objects (sellerId = friend's userId)
+  const friendItems = friends
+    .filter((f) => !!f.sellerId && !existingIds.has(f.sellerId!))
+    .map((f) => ({ uid: f.sellerId! }));
 
-  const toggle = (id: string) =>
-    setSelected((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
+  // Fetch profiles for all friends
+  useEffect(() => {
+    const missing = friendItems.map((f) => f.uid).filter((id) => !profileCache[id]);
+    if (missing.length === 0) return;
+    missing.forEach((id) => {
+      userService.getProfileById(id)
+        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
+        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
+    });
+  }, [friends, members]);
+
+  const filtered = friendItems.filter((f) => {
+    const name = profileCache[f.uid]?.name || f.uid;
+    return name.toLowerCase().includes(search.toLowerCase());
+  });
+
+  const toggle = (uid: string) =>
+    setSelected((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]);
 
   const handleSubmit = () => {
     if (selected.length === 0) return;
@@ -51,10 +68,10 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {selected.map((uid) => {
-                const f = friends.find((x) => x.id === uid);
+                const profile = profileCache[uid];
                 return (
                   <span key={uid} className="flex items-center gap-1 bg-orange-100 text-orange-700 text-xs px-2 py-0.5 rounded-full">
-                    {f?.fullName || uid}
+                    {profile?.name || uid}
                     <button type="button" onClick={() => toggle(uid)}><X className="w-3 h-3" /></button>
                   </span>
                 );
@@ -81,19 +98,21 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
               <p className="text-center text-xs text-gray-400 py-6">Tất cả bạn bè đã trong nhóm</p>
             ) : (
               filtered.map((f) => {
-                const isSelected = selected.includes(f.id);
+                const profile = profileCache[f.uid];
+                const name = profile?.name || f.uid;
+                const isSelected = selected.includes(f.uid);
                 return (
                   <button
-                    key={f.id}
-                    onClick={() => toggle(f.id)}
+                    key={f.uid}
+                    onClick={() => toggle(f.uid)}
                     className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition ${isSelected ? 'bg-orange-50' : 'hover:bg-gray-50'}`}
                   >
                     <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 overflow-hidden shrink-0">
-                      {f.avatarUrl
-                        ? <img src={f.avatarUrl} alt={f.fullName} className="w-full h-full object-cover" />
-                        : (f.fullName || f.id).charAt(0).toUpperCase()}
+                      {profile?.avatarUrl
+                        ? <img src={profile.avatarUrl} alt={name} className="w-full h-full object-cover" />
+                        : name.charAt(0).toUpperCase()}
                     </div>
-                    <span className="flex-1 text-sm text-left text-gray-700">{f.fullName || f.id}</span>
+                    <span className="flex-1 text-sm text-left text-gray-700">{name}</span>
                     {isSelected && <Check className="w-4 h-4 text-orange-500" />}
                   </button>
                 );
