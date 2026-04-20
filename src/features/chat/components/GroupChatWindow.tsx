@@ -226,6 +226,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           groupId={groupId}
           currentUserId={user?.id ?? ''}
           myRole={myMember?.role}
+          profileCache={profileCache}
           onClose={() => setShowMembers(false)}
           onAddMembers={() => { setShowAddMembers(true); setShowMembers(false); }}
           onStartDM={onStartDM}

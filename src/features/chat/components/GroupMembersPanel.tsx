@@ -7,6 +7,7 @@ interface Props {
   groupId: string;
   currentUserId: string;
   myRole?: GroupRole;
+  profileCache?: Record<string, string>; // userId → fullName
   onClose: () => void;
   onAddMembers: () => void;
   onStartDM?: (userId: string) => void;
@@ -25,7 +26,7 @@ const ROLE_ICON: Record<GroupRole, React.ReactNode> = {
   MEMBER: null,
 };
 
-export default function GroupMembersPanel({ groupId, currentUserId, myRole, onClose, onAddMembers, onStartDM, onViewProfile }: Props) {
+export default function GroupMembersPanel({ groupId, currentUserId, myRole, profileCache = {}, onClose, onAddMembers, onStartDM, onViewProfile }: Props) {
   const [search, setSearch] = useState('');
   const [menuUserId, setMenuUserId] = useState<string | null>(null);
 
@@ -35,10 +36,11 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, onCl
 
   const canManage = myRole === 'OWNER' || myRole === 'DEPUTY';
 
-  const filtered = members.filter((m) =>
-    m.nickname?.toLowerCase().includes(search.toLowerCase()) ||
-    m.userId.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = members.filter((m) => {
+    const q = search.toLowerCase();
+    const name = (m.nickname || profileCache[m.userId] || m.userId).toLowerCase();
+    return name.includes(q);
+  });
 
   const sections: { title: string; role: GroupRole }[] = [
     { title: 'Trưởng nhóm', role: 'OWNER' },
@@ -93,6 +95,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, onCl
                   <MemberRow
                     key={member.userId}
                     member={member}
+                    displayName={member.nickname || profileCache[member.userId] || member.userId}
                     isSelf={member.userId === currentUserId}
                     canManage={canManage && myRole === 'OWNER' || (canManage && member.role === 'MEMBER')}
                     isMenuOpen={menuUserId === member.userId}
@@ -127,6 +130,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, onCl
 
 interface MemberRowProps {
   member: GroupMember;
+  displayName: string;
   isSelf: boolean;
   canManage: boolean;
   isMenuOpen: boolean;
@@ -138,8 +142,7 @@ interface MemberRowProps {
   onViewProfile: () => void;
 }
 
-function MemberRow({ member, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM, onViewProfile }: MemberRowProps) {
-  const displayName = member.nickname || member.userId;
+function MemberRow({ member, displayName, isSelf, canManage, isMenuOpen, myRole, onToggleMenu, onRemove, onChangeRole, onDM, onViewProfile }: MemberRowProps) {
 
   return (
     <div className="relative flex items-center gap-2.5 px-4 py-2 hover:bg-gray-50 group">
