@@ -101,6 +101,17 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     }
   }, [activeMessages, user?.id]);
 
+  const memberMap = Object.fromEntries(members.map((m) => [m.userId, m]));
+
+  /** Display name: nickname (if set) > fullName > userId */
+  const getSenderName = (userId: string) => {
+    const member = memberMap[userId];
+    if (member?.nickname) return member.nickname;
+    return profileCache[userId]?.name || userId;
+  };
+
+  const getSenderAvatar = (userId: string) => profileCache[userId]?.avatarUrl;
+
   // Typing indicator
   const typingNames = Object.keys(typingUsers)
     .filter((uid) => typingUsers[uid] && uid !== user?.id)
@@ -135,17 +146,6 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
         .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
     });
   }, [members]);
-
-  const memberMap = Object.fromEntries(members.map((m) => [m.userId, m]));
-
-  /** Display name: nickname (if set) > fullName > userId */
-  const getSenderName = (userId: string) => {
-    const member = memberMap[userId];
-    if (member?.nickname) return member.nickname;
-    return profileCache[userId]?.name || userId;
-  };
-
-  const getSenderAvatar = (userId: string) => profileCache[userId]?.avatarUrl;
 
   return (
     <div className="flex h-full overflow-hidden relative">
