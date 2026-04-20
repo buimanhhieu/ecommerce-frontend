@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Mic, Square, BarChart2, Bell } from 'lucide-react';
+import { toast } from 'sonner';
 import type { GroupMessage, GroupMember, ReplyTo } from '../types/group';
 import ImageEditorModal from './ImageEditorModal';
 
@@ -155,18 +156,23 @@ export default function GroupChatInput({
     if (!files || files.length === 0) return;
     setShowPlus(false);
 
+    let fileList = Array.from(files);
+    if (isImage && fileList.length > 10) {
+      toast.warning('Chỉ có thể gửi tối đa 10 ảnh cùng lúc.');
+      fileList = fileList.slice(0, 10);
+    }
+
     // Single image → open editor
-    if (isImage && files.length === 1) {
-      const file = files[0];
+    if (isImage && fileList.length === 1) {
       if (editorSrc) URL.revokeObjectURL(editorSrc);
-      setEditorSrc(URL.createObjectURL(file));
+      setEditorSrc(URL.createObjectURL(fileList[0]));
       return;
     }
 
     // Multiple images or non-image → upload all directly
     setUploading(true);
     try {
-      for (const file of Array.from(files)) {
+      for (const file of fileList) {
         await onUploadFile(file);
       }
     } finally {

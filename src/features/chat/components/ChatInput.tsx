@@ -1,4 +1,5 @@
 import React, { useState, useRef, FormEvent, KeyboardEvent, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
 import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt, Pencil, Mic, Square } from 'lucide-react';
 import ImageEditorModal from './ImageEditorModal';
 
@@ -107,9 +108,15 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   };
 
   const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileArray = Array.from(e.target.files ?? []);
+    let fileArray = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (fileArray.length === 0) return;
+
+    // Limit to 10 images at once
+    if (fileArray.length > 10) {
+      toast.warning('Chỉ có thể gửi tối đa 10 ảnh cùng lúc.');
+      fileArray = fileArray.slice(0, 10);
+    }
 
     // Multiple images selected → skip editor, upload all directly
     if (fileArray.length > 1) {

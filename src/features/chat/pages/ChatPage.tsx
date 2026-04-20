@@ -281,17 +281,16 @@ export default function ChatPage() {
     const url = res?.url;
     if (!url) return;
 
-    // Determine message type based on MIME type
-    if (file.type.startsWith('video/')) {
-      handleSend(url, 'VIDEO');
-    } else if (file.type.startsWith('audio/')) {
-      handleSend(url, 'AUDIO');
-    } else if (file.type === 'application/pdf') {
-      handleSend(url, 'PDF');
-    } else {
-      handleSend(url, 'IMAGE');
-    }
-  }, [activeConversationId, handleSend]);
+    let type: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'PDF' = 'IMAGE';
+    if (file.type.startsWith('video/')) type = 'VIDEO';
+    else if (file.type.startsWith('audio/')) type = 'AUDIO';
+    else if (file.type === 'application/pdf') type = 'PDF';
+
+    // Bypass isSendingMessageRef guard — each file is an independent message
+    await sendMessage.mutateAsync(
+      { conversationId: activeConversationId, payload: { type, content: url } },
+    );
+  }, [activeConversationId, sendMessage]);
 
   const handleRecall = useCallback(async (messageId: string) => {
     if (!activeConversationId) return;
