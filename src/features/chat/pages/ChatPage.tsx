@@ -21,6 +21,7 @@ import FindFriendModal from '../components/FindFriendModal';
 import CreateGroupModal from '../components/CreateGroupModal';
 import { useAcceptFriendRequest } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
+import { useGroupGlobalSocket } from '../hooks/useGroupSocket';
 import type { Conversation, Message } from '../types';
 import type { Group } from '../types/group';
 
@@ -88,6 +89,7 @@ export default function ChatPage() {
   // ── Group state ──
   const { activeGroupId, setActiveGroup } = useGroupStore();
   const { data: groups = [] } = useMyGroups();
+  useGroupGlobalSocket();
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
 
   const handleSelectGroup = useCallback((groupId: string) => {

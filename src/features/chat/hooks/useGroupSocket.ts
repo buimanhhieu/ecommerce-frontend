@@ -5,6 +5,50 @@ import { useGroupStore } from '@/stores/groupStore';
 import { getSocket } from '@/lib/socket';
 import type { GroupMessage } from '../types/group';
 
+/**
+ * Always-on group socket handlers — registered at ChatPage level.
+ * Handles group list updates regardless of which group (if any) is open.
+ */
+export function useGroupGlobalSocket() {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onGroupCreated = () => {
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+    };
+
+    const onMemberAdded = (data: { groupId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'members'] });
+    };
+
+    const onMemberRemoved = (data: { groupId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'members'] });
+    };
+
+    const onGroupDeleted = (data: { groupId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+      useGroupStore.getState().removeGroup(data.groupId);
+    };
+
+    socket.on('group_created', onGroupCreated);
+    socket.on('group_member_added', onMemberAdded);
+    socket.on('group_member_removed', onMemberRemoved);
+    socket.on('group_deleted', onGroupDeleted);
+
+    return () => {
+      socket.off('group_created', onGroupCreated);
+      socket.off('group_member_added', onMemberAdded);
+      socket.off('group_member_removed', onMemberRemoved);
+      socket.off('group_deleted', onGroupDeleted);
+    };
+  }, [qc]);
+}
+
 export function useGroupSocket(activeGroupId: string | null) {
   const qc = useQueryClient();
   const {
