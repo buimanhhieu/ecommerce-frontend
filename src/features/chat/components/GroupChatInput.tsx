@@ -58,6 +58,7 @@ export default function GroupChatInput({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sendingRef = useRef(false); // guard against double-send (IME / double-click)
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiRef = useRef<HTMLDivElement>(null);
 
@@ -121,7 +122,8 @@ export default function GroupChatInput({
 
   const handleSend = () => {
     const trimmed = text.trim();
-    if (!trimmed || uploading || disabled) return;
+    if (!trimmed || uploading || disabled || sendingRef.current) return;
+    sendingRef.current = true;
 
     const replyTo = replyingTo
       ? { messageId: replyingTo.messageId, senderId: replyingTo.senderId, content: replyingTo.content, type: replyingTo.type }
@@ -131,9 +133,14 @@ export default function GroupChatInput({
     setText('');
     setPendingMentions([]);
     onCancelReply();
+
+    // Reset guard after short delay (in case disabled doesn't change quickly enough)
+    setTimeout(() => { sendingRef.current = false; }, 300);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Ignore while IME composition is active (Vietnamese Telex/VNI input)
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
