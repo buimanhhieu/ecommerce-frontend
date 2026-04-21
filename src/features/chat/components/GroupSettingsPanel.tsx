@@ -13,6 +13,7 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description || '');
   const [rules, setRules] = useState(group.rules || '');
+  const [avatarUrl, setAvatarUrl] = useState(group.avatarUrl || '');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const updateInfo = useUpdateGroupInfo(group.groupId);
@@ -29,7 +30,10 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) uploadAvatar.mutate(file);
+    if (!file) return;
+    uploadAvatar.mutate(file, {
+      onSuccess: (newUrl) => setAvatarUrl(newUrl),
+    });
   };
 
   const handleDeleteGroup = () => {
@@ -57,10 +61,10 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
         <div className="flex flex-col items-center gap-2">
           <div className="relative">
             <div className="w-20 h-20 rounded-full overflow-hidden bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center text-white text-3xl font-bold">
-              {group.avatarUrl ? (
-                <img src={group.avatarUrl} alt={group.name} className="w-full h-full object-cover" />
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
               ) : (
-                group.name.charAt(0).toUpperCase()
+                name.charAt(0).toUpperCase()
               )}
             </div>
             {canEdit && (

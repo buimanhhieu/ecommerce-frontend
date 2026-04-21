@@ -305,6 +305,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
         <CreateReminderModal
           groupId={groupId}
           members={members}
+          profileCache={profileCache}
           onClose={() => setShowReminder(false)}
         />
       )}

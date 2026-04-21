@@ -6,10 +6,11 @@ import type { GroupMember } from '../types/group';
 interface Props {
   groupId: string;
   members: GroupMember[];
+  profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   onClose: () => void;
 }
 
-export default function CreateReminderModal({ groupId, members, onClose }: Props) {
+export default function CreateReminderModal({ groupId, members, profileCache = {}, onClose }: Props) {
   const [title, setTitle] = useState('');
   const [datetime, setDatetime] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -68,6 +69,8 @@ export default function CreateReminderModal({ groupId, members, onClose }: Props
             <div className="max-h-40 overflow-y-auto space-y-0.5 border border-gray-100 rounded-xl p-1">
               {members.map((m) => {
                 const isSelected = selectedMembers.includes(m.userId);
+                const displayName = m.nickname || profileCache[m.userId]?.name || m.userId;
+                const avatarUrl = profileCache[m.userId]?.avatarUrl;
                 return (
                   <button
                     key={m.userId}
@@ -75,10 +78,12 @@ export default function CreateReminderModal({ groupId, members, onClose }: Props
                     onClick={() => toggle(m.userId)}
                     className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg transition ${isSelected ? 'bg-orange-50' : 'hover:bg-gray-50'}`}
                   >
-                    <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0">
-                      {(m.nickname || m.userId).charAt(0).toUpperCase()}
+                    <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0">
+                      {avatarUrl
+                        ? <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                        : displayName.charAt(0).toUpperCase()}
                     </div>
-                    <span className="flex-1 text-xs text-left text-gray-700">{m.nickname || m.userId}</span>
+                    <span className="flex-1 text-xs text-left text-gray-700">{displayName}</span>
                     {isSelected && <Check className="w-3.5 h-3.5 text-orange-500" />}
                   </button>
                 );
