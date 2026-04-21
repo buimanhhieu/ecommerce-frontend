@@ -4,6 +4,7 @@ import { groupService } from '../services/groupService';
 import { chatService } from '../services/chatService';
 import { groupMessageService } from '../services/groupMessageService';
 import { useAuthStore } from '@/stores/authStore';
+import { userService } from '@/features/user/services/userService';
 import type { GroupMessage } from '../types/group';
 import type { Conversation } from '../types';
 
@@ -13,33 +14,65 @@ interface Props {
   onClose: () => void;
 }
 
+interface Target {
+  id: string;
+  type: 'group' | 'conv';
+  label: string;
+  avatarUrl?: string;
+}
+
 const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }) => {
   const user = useAuthStore((s) => s.user);
   const isSeller = user?.role === 'SELLER';
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<{ id: string; type: 'group' | 'conv' } | null>(null);
   const [sending, setSending] = useState(false);
-  const [groups, setGroups] = useState<{ groupId: string; name: string; avatarUrl?: string }[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    groupService.getMyGroups().then((gs) => {
-      setGroups(gs.filter((g) => g.groupId !== currentGroupId));
-    }).catch(() => {});
-    chatService.getConversations().then(setConversations).catch(() => {});
-  }, [currentGroupId]);
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [groups, conversations] = await Promise.all([
+          groupService.getMyGroups(),
+          chatService.getConversations(),
+        ]);
 
-  const getConvLabel = (c: Conversation) => {
-    const otherId = isSeller ? c.userId : c.sellerId;
-    return otherId ?? c.id;
-  };
+        // Resolve real names for each conversation's other participant
+        const convTargets = await Promise.all(
+          (conversations as Conversation[]).map(async (c) => {
+            const otherId = isSeller ? c.userId : c.sellerId;
+            let label = otherId ?? c.id;
+            let avatarUrl: string | undefined;
+            if (otherId) {
+              try {
+                const profile = await userService.getProfileById(otherId);
+                label = profile.fullName || otherId;
+                avatarUrl = profile.avatarUrl;
+              } catch {
+                // keep id as label
+              }
+            }
+            return { id: c.id, type: 'conv' as const, label, avatarUrl };
+          })
+        );
 
-  const allTargets = [
-    ...groups.map((g) => ({ id: g.groupId, type: 'group' as const, label: g.name, avatarUrl: g.avatarUrl })),
-    ...conversations.map((c) => ({ id: c.id, type: 'conv' as const, label: getConvLabel(c), avatarUrl: undefined as string | undefined })),
-  ].filter((t) =>
-    !search.trim() || t.label.toLowerCase().includes(search.toLowerCase())
-  );
+        if (!cancelled) {
+          const groupTargets: Target[] = groups
+            .filter((g) => g.groupId !== currentGroupId)
+            .map((g) => ({ id: g.groupId, type: 'group' as const, label: g.name, avatarUrl: g.avatarUrl }));
+          setTargets([...groupTargets, ...convTargets]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => { cancelled = true; };
+  }, [currentGroupId, isSeller]);
+
 
   const previewText = () => {
     if (message.recalled) return 'Tin nhắn đã thu hồi';
@@ -111,41 +144,58 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
 
         {/* Target list */}
         <div className="overflow-y-auto max-h-60 px-5 pb-2">
-          {allTargets.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào</p>
-          ) : (
-            allTargets.map((t) => {
-              const isSelected = selected?.id === t.id;
-              return (
-                <button
-                  key={`${t.type}-${t.id}`}
-                  onClick={() => setSelected(isSelected ? null : { id: t.id, type: t.type })}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 transition-colors ${
-                    isSelected ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
-                    {t.avatarUrl
-                      ? <img src={t.avatarUrl} alt={t.label} className="w-full h-full object-cover" />
-                      : t.type === 'group'
-                        ? <Users className="w-4 h-4 text-gray-500" />
-                        : <MessageCircle className="w-4 h-4 text-gray-500" />}
+          {loading ? (
+            <div className="space-y-2 py-2">
+              {[1,2,3].map((i) => (
+                <div key={i} className="animate-pulse flex items-center gap-3 px-3 py-2.5">
+                  <div className="w-9 h-9 rounded-full bg-gray-200 shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                    <div className="h-2.5 bg-gray-100 rounded w-1/4" />
                   </div>
-                  <div className="flex-1 text-left min-w-0">
-                    <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{t.label}</p>
-                    <p className="text-xs text-gray-400">{t.type === 'group' ? 'Nhóm' : 'Nhắn tin'}</p>
-                  </div>
-                  {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
+                </div>
+              ))}
+            </div>
+          ) : (() => {
+            const filtered = targets.filter((t) =>
+              !search.trim() || t.label.toLowerCase().includes(search.toLowerCase())
+            );
+            return filtered.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào</p>
+            ) : (
+              filtered.map((t) => {
+                const isSelected = selected?.id === t.id;
+                return (
+                  <button
+                    key={`${t.type}-${t.id}`}
+                    onClick={() => setSelected(isSelected ? null : { id: t.id, type: t.type })}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 transition-colors ${
+                      isSelected ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
+                    }`}
+                  >
+                    <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
+                      {t.avatarUrl
+                        ? <img src={t.avatarUrl} alt={t.label} className="w-full h-full object-cover" />
+                        : t.type === 'group'
+                          ? <Users className="w-4 h-4 text-gray-500" />
+                          : <MessageCircle className="w-4 h-4 text-gray-500" />}
                     </div>
-                  )}
-                </button>
-              );
-            })
-          )}
+                    <div className="flex-1 text-left min-w-0">
+                      <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{t.label}</p>
+                      <p className="text-xs text-gray-400">{t.type === 'group' ? 'Nhóm' : 'Nhắn tin'}</p>
+                    </div>
+                    {isSelected && (
+                      <div className="w-5 h-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
+                        <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            );
+          })()}
         </div>
 
         {/* Actions */}

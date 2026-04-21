@@ -686,7 +686,7 @@ function QuickActionsWidget() {
     { label: 'Doanh thu', icon: BarChart2, to: '/seller/dashboard', color: 'bg-green-50 text-green-600 hover:bg-green-100' },
     { label: 'Chat', icon: MessageCircle, to: '/chat', color: 'bg-purple-50 text-purple-600 hover:bg-purple-100' },
     { label: 'Sản phẩm', icon: Package, to: '/seller/products', color: 'bg-pink-50 text-pink-600 hover:bg-pink-100' },
-    { label: 'Đánh giá', icon: Star, to: '/seller/products', color: 'bg-amber-50 text-amber-600 hover:bg-amber-100' },
+    { label: 'Trang cá nhân', icon: Star, to: '/seller/profile', color: 'bg-amber-50 text-amber-600 hover:bg-amber-100' },
   ];
 
   return (
