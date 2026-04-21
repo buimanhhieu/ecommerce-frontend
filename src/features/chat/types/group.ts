@@ -9,7 +9,8 @@ export type GroupMessageType =
   | 'POLL'
   | 'REMINDER'
   | 'SYSTEM'
-  | 'CALL';
+  | 'CALL'
+  | 'CONTACT';
 
 export interface Group {
   groupId: string;
@@ -19,6 +20,8 @@ export interface Group {
   createdBy: string;
   memberCount: number;
   rules?: string;
+  allowMemberPost?: boolean;        // default true — false = only owner/deputy can post
+  highlightAdminMessages?: boolean; // default false — badge owner/deputy messages
   createdAt: string;
   updatedAt: string;
   lastMessageAt?: string;
@@ -67,6 +70,7 @@ export interface GroupMessage {
   replyTo?: ReplyTo | null;
   mentions?: string[];
   isPinned: boolean;
+  important?: boolean;
   createdAt: string;
   // shard keys (internal)
   PK?: string;

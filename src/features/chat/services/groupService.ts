@@ -23,7 +23,7 @@ export const groupService = {
     return res.data.data;
   },
 
-  updateGroup: async (groupId: string, payload: Partial<Pick<Group, 'name' | 'description' | 'rules'>>): Promise<Group> => {
+  updateGroup: async (groupId: string, payload: Partial<Pick<Group, 'name' | 'description' | 'rules' | 'allowMemberPost' | 'highlightAdminMessages'>>): Promise<Group> => {
     const res = await api.put(`${BASE}/${groupId}`, payload);
     return res.data.data;
   },

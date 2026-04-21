@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { X, Camera, Loader2, LogOut, Trash2 } from 'lucide-react';
+import { X, Camera, Loader2, LogOut, Trash2, MessageSquareOff, Crown } from 'lucide-react';
 import { useUpdateGroupInfo, useUploadGroupAvatar, useDeleteGroup, useLeaveGroup } from '../hooks/useGroup';
 import type { Group, GroupMember } from '../types/group';
 
@@ -9,11 +9,26 @@ interface Props {
   onClose: () => void;
 }
 
+function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => !disabled && onChange(!checked)}
+      disabled={disabled}
+      className={`relative w-10 h-5 rounded-full transition-colors shrink-0 ${checked ? 'bg-orange-500' : 'bg-gray-200'} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+    >
+      <span className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
+    </button>
+  );
+}
+
 export default function GroupSettingsPanel({ group, myMember, onClose }: Props) {
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description || '');
   const [rules, setRules] = useState(group.rules || '');
   const [avatarUrl, setAvatarUrl] = useState(group.avatarUrl || '');
+  const [allowMemberPost, setAllowMemberPost] = useState(group.allowMemberPost !== false);
+  const [highlightAdminMessages, setHighlightAdminMessages] = useState(group.highlightAdminMessages === true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const updateInfo = useUpdateGroupInfo(group.groupId);
@@ -25,7 +40,7 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
   const canEdit = myMember?.role === 'OWNER' || myMember?.role === 'DEPUTY';
 
   const handleSave = () => {
-    updateInfo.mutate({ name, description, rules });
+    updateInfo.mutate({ name, description, rules, allowMemberPost, highlightAdminMessages });
   };
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -116,6 +131,51 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
             placeholder="Nhập nội quy nhóm..."
             className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:bg-gray-50 disabled:text-gray-400 resize-none"
           />
+        </div>
+
+        {/* Permissions section */}
+        <div className="space-y-3 border border-gray-100 rounded-xl p-3">
+          <p className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
+            <Crown className="w-3.5 h-3.5 text-orange-400" /> Quyền nhắn tin
+          </p>
+
+          {/* Allow member post */}
+          <div className="flex items-start gap-3">
+            <Toggle
+              checked={allowMemberPost}
+              onChange={setAllowMemberPost}
+              disabled={!canEdit}
+            />
+            <div>
+              <p className="text-xs font-medium text-gray-700 flex items-center gap-1">
+                <MessageSquareOff className="w-3.5 h-3.5 text-gray-400" />
+                Cho phép thành viên nhắn tin
+              </p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                {allowMemberPost
+                  ? 'Tất cả thành viên có thể gửi tin nhắn'
+                  : 'Chỉ trưởng nhóm và phó nhóm mới gửi được'}
+              </p>
+            </div>
+          </div>
+
+          {/* Highlight admin messages */}
+          <div className="flex items-start gap-3">
+            <Toggle
+              checked={highlightAdminMessages}
+              onChange={setHighlightAdminMessages}
+              disabled={!canEdit}
+            />
+            <div>
+              <p className="text-xs font-medium text-gray-700 flex items-center gap-1">
+                <Crown className="w-3.5 h-3.5 text-yellow-500" />
+                Đánh dấu tin nhắn quản trị
+              </p>
+              <p className="text-[11px] text-gray-400 mt-0.5">
+                Tin nhắn trưởng/phó nhóm sẽ có nhãn đặc biệt
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Save button */}

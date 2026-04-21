@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock } from 'lucide-react';
-import type { GroupMessage, GroupMember, Poll } from '../types/group';
+import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock, Crown, Shield } from 'lucide-react';
+import type { GroupMessage, GroupMember, Poll, GroupRole } from '../types/group';
 
 function formatCallDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return '';
@@ -181,6 +181,34 @@ function PollCard({
   );
 }
 
+function ContactCard({ content, onStartDM }: { content: string; onStartDM?: (userId: string) => void }) {
+  let data: { userId?: string; name?: string; avatarUrl?: string } | null = null;
+  try { data = JSON.parse(content); } catch { return null; }
+  if (!data?.userId) return null;
+
+  return (
+    <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-100 rounded-2xl shadow-sm min-w-[200px] max-w-xs">
+      <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center text-sm font-bold text-gray-500 shrink-0">
+        {data.avatarUrl
+          ? <img src={data.avatarUrl} alt={data.name} className="w-full h-full object-cover" />
+          : (data.name || '?').charAt(0).toUpperCase()}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-gray-800 truncate">{data.name || data.userId}</p>
+        <p className="text-[11px] text-gray-400 truncate">{data.userId}</p>
+      </div>
+      {onStartDM && (
+        <button
+          onClick={() => onStartDM(data!.userId!)}
+          className="text-xs text-teal-600 hover:text-teal-700 font-medium border border-teal-200 hover:border-teal-400 rounded-lg px-2 py-1 transition shrink-0"
+        >
+          Nhắn tin
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ReminderCard({ content }: { content: string }) {
   let data: { reminderId?: string; title?: string; remindAt?: number; participants?: string[]; fired?: boolean } | null = null;
   try { data = JSON.parse(content); } catch { return null; }
@@ -231,6 +259,7 @@ interface RenderContext {
   pollCache?: Record<string, Poll>;
   onVote?: (pollId: string, optionIds: string[]) => void;
   onUnvote?: (pollId: string) => void;
+  onStartDM?: (userId: string) => void;
 }
 
 interface Props {
@@ -238,10 +267,12 @@ interface Props {
   isOwn: boolean;
   senderName: string;
   senderAvatar?: string;
+  senderRole?: GroupRole;
   members: GroupMember[];
   currentUserId: string;
   myRole?: string;
   pollCache?: Record<string, Poll>;
+  highlightAdmin?: boolean;
   onVote?: (pollId: string, optionIds: string[]) => void;
   onUnvote?: (pollId: string) => void;
   onReaction: (messageId: string, emoji: string) => void;
@@ -250,6 +281,7 @@ interface Props {
   onPin: (messageId: string) => void;
   onUnpin: (messageId: string) => void;
   onReply: (message: GroupMessage) => void;
+  onStartDM?: (userId: string) => void;
 }
 
 function formatTime(ts: string) {
@@ -294,18 +326,24 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
     }
     case 'REMINDER':
       return <ReminderCard content={msg.content} />;
+    case 'CONTACT':
+      return <ContactCard content={msg.content} onStartDM={ctx.onStartDM} />;
     case 'CALL':
       return <GroupCallCard content={msg.content} isOwn={isOwn} />;
     case 'SYSTEM':
       return <span className="text-xs text-gray-400 italic">{msg.content}</span>;
     default: {
+      // Important message — big red bold
+      const baseClass = msg.important
+        ? 'whitespace-pre-wrap break-words text-base font-bold text-red-600'
+        : 'whitespace-pre-wrap break-words';
       // Parse @mentions
-      if (!msg.mentions?.length) return <span className="whitespace-pre-wrap break-words">{msg.content}</span>;
+      if (!msg.mentions?.length) return <span className={baseClass}>{msg.content}</span>;
       const mentionIds = new Set(msg.mentions);
       const memberMap = Object.fromEntries(members.map((m) => [m.userId, m.nickname || m.userId]));
       const parts = msg.content.split(/(@\S+)/g);
       return (
-        <span className="whitespace-pre-wrap break-words">
+        <span className={baseClass}>
           {parts.map((part, i) => {
             const uid = part.startsWith('@') ? part.slice(1) : null;
             if (uid && mentionIds.has(uid)) {
@@ -324,10 +362,12 @@ export default function GroupMessageBubble({
   isOwn,
   senderName,
   senderAvatar,
+  senderRole,
   members,
   currentUserId,
   myRole,
   pollCache,
+  highlightAdmin = false,
   onVote,
   onUnvote,
   onReaction,
@@ -336,6 +376,7 @@ export default function GroupMessageBubble({
   onPin,
   onUnpin,
   onReply,
+  onStartDM,
 }: Props) {
   const [showEmoji, setShowEmoji] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -350,7 +391,7 @@ export default function GroupMessageBubble({
       .map(([emoji]) => emoji)
   );
 
-  const ctx: RenderContext = { pollCache, onVote, onUnvote };
+  const ctx: RenderContext = { pollCache, onVote, onUnvote, onStartDM };
 
   // SYSTEM messages render as a centered pill — no bubble chrome
   if (message.type === 'SYSTEM') {
@@ -364,7 +405,7 @@ export default function GroupMessageBubble({
   }
 
   // POLL / REMINDER / CALL — render without orange/white bubble wrapper (card has own styling)
-  const isCardType = message.type === 'POLL' || message.type === 'REMINDER' || message.type === 'CALL';
+  const isCardType = message.type === 'POLL' || message.type === 'REMINDER' || message.type === 'CALL' || message.type === 'CONTACT';
 
   return (
     <div className={`flex items-end gap-2 mb-2 group ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -378,9 +419,21 @@ export default function GroupMessageBubble({
       )}
 
       <div className={`flex flex-col max-w-[70%] ${isOwn ? 'items-end' : 'items-start'}`}>
-        {/* Sender name */}
+        {/* Sender name + admin badge */}
         {!isOwn && (
-          <span className="text-[11px] text-gray-400 mb-0.5 ml-1">{senderName}</span>
+          <div className="flex items-center gap-1 mb-0.5 ml-1">
+            <span className="text-[11px] text-gray-400">{senderName}</span>
+            {highlightAdmin && senderRole === 'OWNER' && (
+              <span className="flex items-center gap-0.5 text-[10px] font-semibold text-yellow-600 bg-yellow-50 border border-yellow-200 px-1 py-0.5 rounded-full leading-none">
+                <Crown className="w-2.5 h-2.5" /> Trưởng nhóm
+              </span>
+            )}
+            {highlightAdmin && senderRole === 'DEPUTY' && (
+              <span className="flex items-center gap-0.5 text-[10px] font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-1 py-0.5 rounded-full leading-none">
+                <Shield className="w-2.5 h-2.5" /> Phó nhóm
+              </span>
+            )}
+          </div>
         )}
 
         {/* Reply preview */}
@@ -446,10 +499,12 @@ export default function GroupMessageBubble({
             </div>
           ) : (
             <div
-              className={`relative px-3 py-2 rounded-2xl text-sm shadow-sm ${
-                isOwn
-                  ? 'bg-orange-500 text-white rounded-br-none'
-                  : 'bg-white border border-gray-100 text-gray-800 rounded-bl-none'
+              className={`relative px-3 py-2 rounded-2xl shadow-sm ${
+                message.important
+                  ? 'bg-red-50 border-2 border-red-400 text-red-700'
+                  : isOwn
+                    ? 'bg-orange-500 text-white rounded-br-none text-sm'
+                    : 'bg-white border border-gray-100 text-gray-800 rounded-bl-none text-sm'
               } ${message.recalled ? 'opacity-60' : ''}`}
             >
               {renderContent(message, members, isOwn, ctx)}

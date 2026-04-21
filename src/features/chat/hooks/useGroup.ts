@@ -54,7 +54,7 @@ export function useUpdateGroupInfo(groupId: string) {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: Partial<{ name: string; description: string; rules: string }>) =>
+    mutationFn: (payload: Partial<{ name: string; description: string; rules: string; allowMemberPost: boolean; highlightAdminMessages: boolean }>) =>
       groupService.updateGroup(groupId, payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['group', groupId] });

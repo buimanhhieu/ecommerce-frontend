@@ -27,6 +27,7 @@ import CreatePollModal from './CreatePollModal';
 import CreateReminderModal from './CreateReminderModal';
 import GroupVideoCallModal from './GroupVideoCallModal';
 import GroupIncomingCallNotification from './GroupIncomingCallNotification';
+import ContactPickerModal from './ContactPickerModal';
 import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/group';
 
 interface Props {
@@ -70,6 +71,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const [pollCache, setPollCache] = useState<Record<string, Poll>>({});
+  const [showContactPicker, setShowContactPicker] = useState(false);
 
   // Group call
   const groupCallState = useGroupCallStore();
@@ -102,6 +104,9 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const activeMessages = useGroupStore((s) => s.groupMessages[groupId] ?? []);
   const typingUsers = useGroupStore((s) => s.groupTypingUsers[groupId] ?? {});
   const myMember = members.find((m) => m.userId === user?.id) as GroupMember | undefined;
+  const isAdminOrDeputy = myMember?.role === 'OWNER' || myMember?.role === 'DEPUTY';
+  const postingBlocked = group.allowMemberPost === false && !isAdminOrDeputy;
+  const highlightAdmin = group.highlightAdminMessages === true;
 
   // Mutations
   const sendMessage = useSendGroupMessage(groupId);
@@ -223,9 +228,16 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     sendMessage.mutate({ type: type as never, content: url });
   };
 
-  const handleSend = (content: string, type = 'TEXT', replyTo: ReplyTo | null = null, mentions: string[] = []) => {
-    sendMessage.mutate({ type: type as never, content, replyTo, mentions });
+  const handleSend = (content: string, type = 'TEXT', replyTo: ReplyTo | null = null, mentions: string[] = [], important = false) => {
+    sendMessage.mutate({ type: type as never, content, replyTo, mentions, important } as never);
     setReplyingTo(null);
+  };
+
+  const handleSendContact = (contactId: string, contactName: string, contactAvatar?: string) => {
+    sendMessage.mutate({
+      type: 'CONTACT' as never,
+      content: JSON.stringify({ userId: contactId, name: contactName, avatarUrl: contactAvatar }),
+    } as never);
   };
 
   // Fetch display names for all group members
@@ -277,10 +289,12 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     isOwn={msg.senderId === user?.id}
                     senderName={getSenderName(msg.senderId)}
                     senderAvatar={getSenderAvatar(msg.senderId)}
+                    senderRole={memberMap[msg.senderId]?.role}
                     members={members}
                     currentUserId={user?.id ?? ''}
                     myRole={myMember?.role}
                     pollCache={pollCache}
+                    highlightAdmin={highlightAdmin}
                     onVote={handleVote}
                     onUnvote={handleUnvote}
                     onReaction={(id, emoji) => addReaction.mutate({ messageId: id, emoji })}
@@ -289,6 +303,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     onPin={(id) => pinMessage.mutate(id)}
                     onUnpin={(id) => unpinMessage.mutate(id)}
                     onReply={(m) => setReplyingTo(m)}
+                    onStartDM={onStartDM}
                   />
                 </div>
               ))}
@@ -323,7 +338,9 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           currentUserId={user?.id ?? ''}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}
-          disabled={sendMessage.isPending}
+          disabled={sendMessage.isPending || postingBlocked}
+          postingBlocked={postingBlocked}
+          onOpenContactPicker={() => setShowContactPicker(true)}
         />
       </div>
 
@@ -382,6 +399,14 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           members={members}
           profileCache={profileCache}
           onClose={() => setShowReminder(false)}
+        />
+      )}
+
+      {showContactPicker && (
+        <ContactPickerModal
+          currentUserId={user?.id ?? ''}
+          onSend={handleSendContact}
+          onClose={() => setShowContactPicker(false)}
         />
       )}
 
