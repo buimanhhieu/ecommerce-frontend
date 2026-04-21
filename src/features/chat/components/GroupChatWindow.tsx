@@ -309,6 +309,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     onUnpin={(id) => unpinMessage.mutate(id)}
                     onReply={(m) => setReplyingTo(m)}
                     onForward={(m) => setForwardingMsg(m)}
+                    onViewProfile={(userId) => setViewProfileUserId(userId)}
                     onStartDM={onStartDM}
                   />
                 </div>

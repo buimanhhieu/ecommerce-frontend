@@ -284,6 +284,7 @@ interface Props {
   onUnpin: (messageId: string) => void;
   onReply: (message: GroupMessage) => void;
   onForward?: (message: GroupMessage) => void;
+  onViewProfile?: (userId: string) => void;
   onStartDM?: (userId: string) => void;
 }
 
@@ -401,6 +402,7 @@ export default function GroupMessageBubble({
   onUnpin,
   onReply,
   onForward,
+  onViewProfile,
   onStartDM,
 }: Props) {
   const [showEmoji, setShowEmoji] = useState(false);
@@ -434,13 +436,18 @@ export default function GroupMessageBubble({
 
   return (
     <div className={`flex items-end gap-2 mb-2 group ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-      {/* Avatar — only for others */}
+      {/* Avatar — only for others, clickable to view profile */}
       {!isOwn && (
-        <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => onViewProfile?.(message.senderId)}
+          className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0 overflow-hidden hover:ring-2 hover:ring-orange-300 transition-all focus:outline-none cursor-pointer"
+          title={`Xem trang cá nhân ${senderName}`}
+        >
           {senderAvatar
             ? <img src={senderAvatar} alt={senderName} className="w-full h-full object-cover" />
             : senderName.charAt(0).toUpperCase()}
-        </div>
+        </button>
       )}
 
       <div className={`flex flex-col max-w-[70%] ${isOwn ? 'items-end' : 'items-start'}`}>
