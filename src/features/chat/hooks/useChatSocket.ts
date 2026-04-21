@@ -57,13 +57,17 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
     const handleNewMessage = (data: { message: Record<string, unknown> }) => {
       const raw = data?.message ?? (data as unknown as Record<string, unknown>);
       const message = normalizeMessage(raw);
+      console.log('[socket] new_message received', message.conversationId, message.id);
       if (!message.conversationId) return; // malformed, skip
       // addMessage deduplicates by id, safe to call always
       addMessage(message.conversationId, message);
+      // Invalidate both conversations list AND messages for this conversation
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      qc.invalidateQueries({ queryKey: ['chat', 'messages', message.conversationId] });
     };
 
     socket.on('new_message', handleNewMessage);
+    console.log('[socket] global new_message handler registered, socket id:', socket.id);
     return () => {
       socket.off('new_message', handleNewMessage);
     };
