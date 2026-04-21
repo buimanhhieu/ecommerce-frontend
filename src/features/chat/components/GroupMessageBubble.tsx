@@ -391,7 +391,7 @@ export default function GroupMessageBubble({
   const [showMenu, setShowMenu] = useState(false);
 
   const canManage = myRole === 'OWNER' || myRole === 'DEPUTY';
-  const canRecall = isOwn || canManage;
+  const canRecall = isOwn; // Only the sender can recall their own message
 
   const totalReactions = Object.values(message.reactions || {}).flat().length;
   const myReactions = new Set(
