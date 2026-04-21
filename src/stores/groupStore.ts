@@ -69,8 +69,12 @@ export const useGroupStore = create<GroupState>((set) => ({
   addGroupMessage: (groupId, message) =>
     set((state) => {
       const existing = state.groupMessages[groupId] ?? [];
-      // Deduplicate by messageId
-      if (existing.some((m) => m.messageId === message.messageId)) return state;
+      const idx = existing.findIndex((m) => m.messageId === message.messageId);
+      if (idx !== -1) {
+        // Upsert: remove old entry and re-append at end (moves to bottom, e.g. poll after new vote)
+        const updated = [...existing.slice(0, idx), ...existing.slice(idx + 1), message];
+        return { groupMessages: { ...state.groupMessages, [groupId]: updated } };
+      }
       return {
         groupMessages: {
           ...state.groupMessages,

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
 import { getSocket } from '@/lib/socket';
 import { chatService } from '../services/chatService';
+import { pollService } from '../services/pollService';
 import { userService } from '@/features/user/services/userService';
 import {
   useGroupMessages, useSendGroupMessage, useRecallGroupMessage, useDeleteGroupMessage,
@@ -25,7 +27,7 @@ import CreatePollModal from './CreatePollModal';
 import CreateReminderModal from './CreateReminderModal';
 import GroupVideoCallModal from './GroupVideoCallModal';
 import GroupIncomingCallNotification from './GroupIncomingCallNotification';
-import type { Group, GroupMessage, GroupMember, ReplyTo } from '../types/group';
+import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/group';
 
 interface Props {
   group: Group;
@@ -67,6 +69,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+  const [pollCache, setPollCache] = useState<Record<string, Poll>>({});
 
   // Group call
   const groupCallState = useGroupCallStore();
@@ -75,7 +78,18 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const isCallRinging = groupCallState.status === 'ringing' && groupCallState.groupId === groupId;
 
   // Socket
-  const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
+  const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId, {
+    onPollData: (pollId, poll) => {
+      setPollCache((prev) => ({ ...prev, [pollId]: poll }));
+    },
+    onPollUpdated: (_, pollId, options, closed) => {
+      setPollCache((prev) => {
+        const existing = prev[pollId];
+        if (!existing) return prev;
+        return { ...prev, [pollId]: { ...existing, options, closedAt: closed ? new Date().toISOString() : null } };
+      });
+    },
+  });
 
   // Data — useGroupMessages syncs server data into store; store is single source of truth
   useGroupMessages(groupId);
@@ -123,6 +137,52 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   }, [activeMessages, user?.id]);
 
   const memberMap = Object.fromEntries(members.map((m) => [m.userId, m]));
+
+  // Lazy-load poll data (including myVote) for all POLL messages in chat
+  useEffect(() => {
+    const pollMessages = activeMessages.filter((m) => m.type === 'POLL' && !m.recalled);
+    pollMessages.forEach((m) => {
+      if (!pollCache[m.content]) {
+        pollService.getPoll(groupId, m.content)
+          .then((poll) => setPollCache((prev) => ({ ...prev, [poll.pollId]: poll })))
+          .catch(() => {});
+      }
+    });
+  }, [activeMessages]);
+
+  const handleVote = useCallback(async (pollId: string, optionIds: string[]) => {
+    // Optimistic update
+    setPollCache((prev) => {
+      const existing = prev[pollId];
+      if (!existing) return prev;
+      return { ...prev, [pollId]: { ...existing, myVote: optionIds } };
+    });
+    try {
+      await pollService.vote(groupId, pollId, optionIds);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Không thể bình chọn');
+      // Revert
+      setPollCache((prev) => {
+        const existing = prev[pollId];
+        if (!existing) return prev;
+        return { ...prev, [pollId]: { ...existing, myVote: [] } };
+      });
+    }
+  }, [groupId]);
+
+  const handleUnvote = useCallback(async (pollId: string) => {
+    // Optimistic update
+    setPollCache((prev) => {
+      const existing = prev[pollId];
+      if (!existing) return prev;
+      return { ...prev, [pollId]: { ...existing, myVote: [] } };
+    });
+    try {
+      await pollService.unvote(groupId, pollId);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Không thể bỏ phiếu');
+    }
+  }, [groupId]);
 
   /** Display name: nickname (if set) > fullName > userId */
   const getSenderName = (userId: string) => {
@@ -208,6 +268,9 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     members={members}
                     currentUserId={user?.id ?? ''}
                     myRole={myMember?.role}
+                    pollCache={pollCache}
+                    onVote={handleVote}
+                    onUnvote={handleUnvote}
                     onReaction={(id, emoji) => addReaction.mutate({ messageId: id, emoji })}
                     onRecall={(id) => recallMessage.mutate(id)}
                     onDelete={(id) => deleteMessage.mutate(id)}

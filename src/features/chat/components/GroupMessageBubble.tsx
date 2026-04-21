@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed } from 'lucide-react';
-import type { GroupMessage, GroupMember } from '../types/group';
+import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock } from 'lucide-react';
+import type { GroupMessage, GroupMember, Poll } from '../types/group';
 
 function formatCallDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return '';
@@ -43,7 +43,187 @@ function GroupCallCard({ content, isOwn }: { content: string; isOwn: boolean }) 
   );
 }
 
+function PollCard({
+  message,
+  poll,
+  onVote,
+  onUnvote,
+}: {
+  message: GroupMessage;
+  poll: Poll | undefined;
+  onVote?: (pollId: string, optionIds: string[]) => void;
+  onUnvote?: (pollId: string) => void;
+}) {
+  const pollId = message.content;
+
+  if (!poll) {
+    return (
+      <div className="px-4 py-3 bg-white border border-gray-100 rounded-2xl min-w-[220px]">
+        <span className="text-xs text-gray-400 italic">📊 Đang tải bình chọn...</span>
+      </div>
+    );
+  }
+
+  const isClosed = !!poll.closedAt;
+  const myVote: string[] = poll.myVote ?? [];
+  const totalVotes = poll.options.reduce((sum, o) => sum + o.voteCount, 0);
+  const hasVoted = myVote.length > 0;
+
+  const handleOptionClick = (optionId: string) => {
+    if (isClosed || message.recalled) return;
+    if (myVote.includes(optionId)) {
+      // Already voted for this option — unvote
+      onUnvote?.(pollId);
+    } else {
+      if (poll.isMultiple) {
+        // Toggle this option in multi-vote (send all selected)
+        const next = myVote.includes(optionId)
+          ? myVote.filter((id) => id !== optionId)
+          : [...myVote, optionId];
+        onVote?.(pollId, next);
+      } else {
+        // Single choice
+        onVote?.(pollId, [optionId]);
+      }
+    }
+  };
+
+  return (
+    <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden min-w-[240px] max-w-xs">
+      {/* Header */}
+      <div className="px-4 pt-3 pb-2 border-b border-gray-50 flex items-start gap-2">
+        <span className="text-base shrink-0">📊</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-gray-800 break-words">{poll.question}</p>
+          <div className="flex items-center gap-2 mt-0.5">
+            {poll.isMultiple && (
+              <span className="text-[10px] text-blue-500 font-medium">Nhiều lựa chọn</span>
+            )}
+            {isClosed && (
+              <span className="text-[10px] text-red-500 font-medium flex items-center gap-0.5">
+                <Lock className="w-2.5 h-2.5" /> Đã kết thúc
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Options */}
+      <div className="px-3 py-2 space-y-1.5">
+        {poll.options.map((opt) => {
+          const pct = totalVotes > 0 ? Math.round((opt.voteCount / totalVotes) * 100) : 0;
+          const isMyChoice = myVote.includes(opt.optionId);
+          const canVote = !isClosed && !message.recalled;
+
+          return (
+            <button
+              key={opt.optionId}
+              onClick={() => handleOptionClick(opt.optionId)}
+              disabled={!canVote}
+              className={`w-full text-left rounded-xl overflow-hidden transition border ${
+                isMyChoice
+                  ? 'border-orange-400 bg-orange-50'
+                  : 'border-gray-100 bg-gray-50 hover:border-orange-200 hover:bg-orange-50/40'
+              } ${!canVote ? 'cursor-default' : 'cursor-pointer'}`}
+            >
+              <div className="relative px-3 py-2">
+                {/* Progress bar */}
+                {(hasVoted || isClosed) && (
+                  <div
+                    className={`absolute inset-y-0 left-0 rounded-xl transition-all duration-500 ${
+                      isMyChoice ? 'bg-orange-200/60' : 'bg-gray-200/60'
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                )}
+                <div className="relative flex items-center justify-between gap-2">
+                  <span className={`text-xs font-medium ${isMyChoice ? 'text-orange-700' : 'text-gray-700'}`}>
+                    {opt.text}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {isMyChoice && <CheckCircle2 className="w-3 h-3 text-orange-500" />}
+                    {(hasVoted || isClosed) && (
+                      <span className={`text-[10px] font-semibold ${isMyChoice ? 'text-orange-600' : 'text-gray-400'}`}>
+                        {pct}%
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Footer */}
+      <div className="px-4 py-2 border-t border-gray-50 flex items-center justify-between">
+        <span className="text-[10px] text-gray-400 flex items-center gap-1">
+          <Users className="w-3 h-3" /> {totalVotes} lượt bình chọn
+        </span>
+        {hasVoted && !isClosed && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onUnvote?.(pollId); }}
+            className="text-[10px] text-orange-500 hover:text-orange-700 font-medium"
+          >
+            Bỏ phiếu
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ReminderCard({ content }: { content: string }) {
+  let data: { reminderId?: string; title?: string; remindAt?: number; participants?: string[]; fired?: boolean } | null = null;
+  try { data = JSON.parse(content); } catch { return null; }
+  if (!data) return null;
+
+  const isFired = !!data.fired;
+  const remindDate = data.remindAt ? new Date(data.remindAt) : null;
+  const dateStr = remindDate
+    ? remindDate.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    : '';
+
+  return (
+    <div className={`flex items-start gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[220px] max-w-xs ${
+      isFired ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100'
+    }`}>
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+        isFired ? 'bg-orange-500 text-white' : 'bg-orange-100 text-orange-500'
+      }`}>
+        🔔
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className={`text-sm font-semibold break-words ${isFired ? 'text-orange-800' : 'text-gray-800'}`}>
+          {isFired ? '🔔 Nhắc hẹn: ' : ''}{data.title}
+        </p>
+        {dateStr && (
+          <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+            <Clock className="w-3 h-3" /> {dateStr}
+          </p>
+        )}
+        {(data.participants?.length ?? 0) > 0 && (
+          <p className="text-[10px] text-gray-400 mt-0.5 flex items-center gap-1">
+            <Users className="w-3 h-3" /> {data.participants!.length} thành viên được nhắc
+          </p>
+        )}
+        {isFired && (
+          <span className="inline-block mt-1 text-[10px] bg-orange-500 text-white px-2 py-0.5 rounded-full font-medium">
+            Đã tới giờ!
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '😡'];
+
+interface RenderContext {
+  pollCache?: Record<string, Poll>;
+  onVote?: (pollId: string, optionIds: string[]) => void;
+  onUnvote?: (pollId: string) => void;
+}
 
 interface Props {
   message: GroupMessage;
@@ -53,6 +233,9 @@ interface Props {
   members: GroupMember[];
   currentUserId: string;
   myRole?: string;
+  pollCache?: Record<string, Poll>;
+  onVote?: (pollId: string, optionIds: string[]) => void;
+  onUnvote?: (pollId: string) => void;
   onReaction: (messageId: string, emoji: string) => void;
   onRecall: (messageId: string) => void;
   onDelete: (messageId: string) => void;
@@ -65,7 +248,7 @@ function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
-function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean) {
+function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean, ctx: RenderContext = {}) {
   if (msg.recalled) {
     return <span className="text-xs text-gray-400 italic">Tin nhắn đã thu hồi</span>;
   }
@@ -90,10 +273,19 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
           📄 Xem file PDF
         </a>
       );
-    case 'POLL':
-      return <span className="text-xs text-gray-500 italic">📊 Bình chọn</span>;
+    case 'POLL': {
+      const poll = ctx.pollCache?.[msg.content];
+      return (
+        <PollCard
+          message={msg}
+          poll={poll}
+          onVote={ctx.onVote}
+          onUnvote={ctx.onUnvote}
+        />
+      );
+    }
     case 'REMINDER':
-      return <span className="text-xs text-gray-500 italic">🔔 Nhắc hẹn</span>;
+      return <ReminderCard content={msg.content} />;
     case 'CALL':
       return <GroupCallCard content={msg.content} isOwn={isOwn} />;
     case 'SYSTEM':
@@ -127,6 +319,9 @@ export default function GroupMessageBubble({
   members,
   currentUserId,
   myRole,
+  pollCache,
+  onVote,
+  onUnvote,
   onReaction,
   onRecall,
   onDelete,
@@ -146,6 +341,22 @@ export default function GroupMessageBubble({
       .filter(([, users]) => users.includes(currentUserId))
       .map(([emoji]) => emoji)
   );
+
+  const ctx: RenderContext = { pollCache, onVote, onUnvote };
+
+  // SYSTEM messages render as a centered pill — no bubble chrome
+  if (message.type === 'SYSTEM') {
+    return (
+      <div className="flex justify-center my-2">
+        <span className="text-[11px] text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
+          {message.content}
+        </span>
+      </div>
+    );
+  }
+
+  // POLL / REMINDER / CALL — render without orange/white bubble wrapper (card has own styling)
+  const isCardType = message.type === 'POLL' || message.type === 'REMINDER' || message.type === 'CALL';
 
   return (
     <div className={`flex items-end gap-2 mb-2 group ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -175,23 +386,75 @@ export default function GroupMessageBubble({
 
         {/* Bubble */}
         <div className="relative">
-          <div
-            className={`relative px-3 py-2 rounded-2xl text-sm shadow-sm ${
-              isOwn
-                ? 'bg-orange-500 text-white rounded-br-none'
-                : 'bg-white border border-gray-100 text-gray-800 rounded-bl-none'
-            } ${message.recalled ? 'opacity-60' : ''}`}
-          >
-            {renderContent(message, members, isOwn)}
+          {isCardType ? (
+            // Card-style messages: no bubble wrapper
+            <div className="relative">
+              {renderContent(message, members, isOwn, ctx)}
+              {/* Hover toolbar */}
+              {!message.recalled && (
+                <div className={`absolute top-0 ${isOwn ? 'right-full mr-1' : 'left-full ml-1'} hidden group-hover:flex items-center gap-0.5 bg-white border border-gray-100 rounded-xl shadow-md px-1 py-0.5 z-10`}>
+                  <div className="relative">
+                    <button
+                      onClick={() => { setShowEmoji((v) => !v); setShowMenu(false); }}
+                      className="p-1 rounded hover:bg-gray-100 text-gray-500"
+                    >
+                      <SmilePlus className="w-3.5 h-3.5" />
+                    </button>
+                    {showEmoji && (
+                      <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} flex gap-1 bg-white border rounded-xl shadow-lg p-1.5 z-10`}>
+                        {EMOJI_LIST.map((e) => (
+                          <button
+                            key={e}
+                            onClick={() => { onReaction(message.messageId, e); setShowEmoji(false); }}
+                            className={`text-base hover:scale-125 transition-transform ${myReactions.has(e) ? 'opacity-50' : ''}`}
+                          >
+                            {e}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <button
+                      onClick={() => { setShowMenu((v) => !v); setShowEmoji(false); }}
+                      className="p-1 rounded hover:bg-gray-100 text-gray-500"
+                    >
+                      <MoreHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                    {showMenu && (
+                      <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[130px]`}>
+                        <button
+                          onClick={() => { onDelete(message.messageId); setShowMenu(false); }}
+                          className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 text-red-500 flex items-center gap-2"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xoá phía tôi
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`relative px-3 py-2 rounded-2xl text-sm shadow-sm ${
+                isOwn
+                  ? 'bg-orange-500 text-white rounded-br-none'
+                  : 'bg-white border border-gray-100 text-gray-800 rounded-bl-none'
+              } ${message.recalled ? 'opacity-60' : ''}`}
+            >
+              {renderContent(message, members, isOwn, ctx)}
 
-            {/* Pinned badge */}
-            {message.isPinned && (
-              <Pin className="inline w-3 h-3 ml-1 opacity-60" />
-            )}
-          </div>
+              {/* Pinned badge */}
+              {message.isPinned && (
+                <Pin className="inline w-3 h-3 ml-1 opacity-60" />
+              )}
+            </div>
+          )}
 
-          {/* Hover toolbar */}
-          {!message.recalled && (
+          {/* Hover toolbar for regular bubbles */}
+          {!isCardType && !message.recalled && (
             <div className={`absolute top-0 ${isOwn ? 'right-full mr-1' : 'left-full ml-1'} hidden group-hover:flex items-center gap-0.5 bg-white border border-gray-100 rounded-xl shadow-md px-1 py-0.5`}>
               {/* Emoji */}
               <div className="relative">
