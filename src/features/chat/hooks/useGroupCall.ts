@@ -38,6 +38,13 @@ export function useGroupCall() {
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [participants, setParticipants] = useState<Record<string, GroupParticipant>>({});
 
+  // Keep a ref in sync with participants state so socket handlers never
+  // need `participants` in their deps (avoids constant listener re-registration).
+  const participantsRef = useRef<Record<string, GroupParticipant>>({});
+  useEffect(() => {
+    participantsRef.current = participants;
+  }, [participants]);
+
   const stopLocalStream = useCallback(() => {
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
     localStreamRef.current = null;
@@ -76,7 +83,7 @@ export function useGroupCall() {
     const pc = new RTCPeerConnection(ICE_SERVERS);
     pcsRef.current.set(peerId, pc);
 
-    // Add all local tracks
+    // Add all local tracks to the new peer connection
     localStreamRef.current?.getTracks().forEach((t) => {
       pc.addTrack(t, localStreamRef.current!);
     });
@@ -94,6 +101,7 @@ export function useGroupCall() {
 
     pc.ontrack = (e) => {
       const stream = e.streams[0];
+      if (!stream) return;
       setParticipants((prev) => ({
         ...prev,
         [peerId]: { userId: peerId, name: prev[peerId]?.name ?? peerName, stream },
@@ -168,6 +176,9 @@ export function useGroupCall() {
   }, []);
 
   // ── Socket event handlers ──────────────────────────────────────────────────
+  // IMPORTANT: `participants` must NOT be in this effect's deps.
+  // We use `participantsRef` for reads inside handlers to avoid constantly
+  // tearing down and re-registering listeners (which drops ICE candidates).
   useEffect(() => {
     const socket = getSocket();
     if (!socket) return;
@@ -184,29 +195,31 @@ export function useGroupCall() {
       if (data.callId !== callId || data.groupId !== groupId) return;
 
       if (data.userId === user?.id) {
-        // We just joined — server sent us the existing participant list
-        if (data.existingParticipants) {
-          setParticipants({});
+        // We just joined — server sent us the list of existing participants.
+        // Add placeholder entries in ONE batched update.
+        if (data.existingParticipants && data.existingParticipants.length > 0) {
+          const entries: Record<string, GroupParticipant> = {};
           data.existingParticipants.forEach((p) => {
-            setParticipants((prev) => ({
-              ...prev,
-              [p.userId]: { userId: p.userId, name: p.userName, stream: null },
-            }));
+            entries[p.userId] = { userId: p.userId, name: p.userName, stream: null };
           });
+          setParticipants((prev) => ({ ...prev, ...entries }));
         }
+        // Existing participants will detect our join and send us offers.
         return;
       }
 
-      // Someone else joined — if we're in the call, create an offer for them
+      // Someone else joined — if we're in the call, create a peer connection
+      // and send them an offer so they receive our stream.
       if (status !== 'in_call') return;
 
+      // Add placeholder (stream will arrive via ontrack)
       setParticipants((prev) => ({
         ...prev,
         [data.userId]: { userId: data.userId, name: data.userName, stream: null },
       }));
 
       const pc = buildPeerConnection(data.userId, data.userName);
-      // Re-wire onicecandidate with correct group/call IDs captured now
+      // Override onicecandidate with the correct callId/groupId captured from event data
       pc.onicecandidate = (e) => {
         if (e.candidate) {
           socket.emit('group_webrtc_signal', {
@@ -224,7 +237,7 @@ export function useGroupCall() {
         groupId: data.groupId,
         callId: data.callId,
         targetUserId: data.userId,
-        signal: offer, // RTCSessionDescriptionInit already has type:'offer'
+        signal: offer,
       });
     };
 
@@ -241,7 +254,7 @@ export function useGroupCall() {
       if (pc) { pc.close(); pcsRef.current.delete(data.userId); }
     };
 
-    // Call ended by host or server
+    // Call ended by last person leaving
     const onCallEnded = (data: { groupId: string; callId: string }) => {
       const { callId } = useGroupCallStore.getState();
       if (data.callId !== callId) return;
@@ -251,7 +264,7 @@ export function useGroupCall() {
       endGroupCall();
     };
 
-    // Incoming group call notification
+    // Incoming group call notification (this user is being invited)
     const onIncomingCall = (data: {
       groupId: string;
       groupName?: string;
@@ -260,8 +273,7 @@ export function useGroupCall() {
       callerId: string;
       callerName: string;
     }) => {
-      if (data.callerId === user?.id) return; // don't notify yourself
-      // Prefer name from server payload; fall back to local group store
+      if (data.callerId === user?.id) return;
       const groupName = data.groupName || useGroupStore.getState().groups[data.groupId]?.name || data.groupId;
       receiveGroupCall(
         data.groupId,
@@ -293,7 +305,8 @@ export function useGroupCall() {
       if (signal.type === 'offer') {
         let pc = pcsRef.current.get(fromUserId);
         if (!pc) {
-          const name = participants[fromUserId]?.name ?? fromUserId;
+          // Use participantsRef (not state) to avoid stale closure
+          const name = participantsRef.current[fromUserId]?.name ?? fromUserId;
           pc = buildPeerConnection(fromUserId, name);
           pc.onicecandidate = (e) => {
             if (e.candidate) {
@@ -348,7 +361,9 @@ export function useGroupCall() {
       socket.off('group_incoming_call', onIncomingCall);
       socket.off('group_webrtc_signal', onWebrtcSignal);
     };
-  }, [user?.id, buildPeerConnection, flushPending, stopLocalStream, closeAllPeerConnections, endGroupCall, receiveGroupCall, participants]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, buildPeerConnection, flushPending, stopLocalStream, closeAllPeerConnections, endGroupCall, receiveGroupCall]);
+  // NOTE: `participants` intentionally excluded — we use `participantsRef` instead.
 
   // Cleanup on unmount
   useEffect(() => {
