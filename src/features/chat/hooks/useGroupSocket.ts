@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useGroupStore } from '@/stores/groupStore';
 import { getSocket } from '@/lib/socket';
-import type { GroupMessage } from '../types/group';
+import type { GroupMessage, Poll, PollOption } from '../types/group';
 
 /**
  * Always-on group socket handlers — registered at ChatPage level.
@@ -49,7 +49,12 @@ export function useGroupGlobalSocket() {
   }, [qc]);
 }
 
-export function useGroupSocket(activeGroupId: string | null) {
+interface GroupSocketCallbacks {
+  onPollData?: (pollId: string, poll: Poll) => void;
+  onPollUpdated?: (groupId: string, pollId: string, options: PollOption[], closed: boolean) => void;
+}
+
+export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSocketCallbacks = {}) {
   const qc = useQueryClient();
   const {
     addGroupMessage,
@@ -62,6 +67,8 @@ export function useGroupSocket(activeGroupId: string | null) {
 
   const activeGroupIdRef = useRef(activeGroupId);
   activeGroupIdRef.current = activeGroupId;
+  const callbacksRef = useRef(callbacks);
+  callbacksRef.current = callbacks;
 
   // Stable scroll trigger — bumped when new message arrives so ChatPage can scroll
   const scrollTriggerRef = useRef(0);
@@ -74,9 +81,13 @@ export function useGroupSocket(activeGroupId: string | null) {
       socket.emit('join_group', { groupId: activeGroupId });
     }
 
-    const handleNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
+    const handleNewGroupMessage = (data: { groupId: string; message: GroupMessage; poll?: Poll }) => {
       addGroupMessage(data.groupId, data.message);
       scrollTriggerRef.current += 1;
+      // If this message carries poll data, cache it immediately
+      if (data.poll) {
+        callbacksRef.current.onPollData?.(data.poll.pollId, data.poll);
+      }
       // Invalidate group list so unread badge updates (do NOT invalidate messages — store handles it)
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
     };
@@ -115,7 +126,8 @@ export function useGroupSocket(activeGroupId: string | null) {
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
     };
 
-    const handlePollUpdated = (data: { groupId: string }) => {
+    const handlePollUpdated = (data: { groupId: string; pollId: string; options: PollOption[]; closed: boolean }) => {
+      callbacksRef.current.onPollUpdated?.(data.groupId, data.pollId, data.options, data.closed);
       qc.invalidateQueries({ queryKey: ['group', data.groupId, 'polls'] });
     };
 
