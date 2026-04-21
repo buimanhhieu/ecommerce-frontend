@@ -11,7 +11,6 @@ import type { GroupMessage, Poll, PollOption } from '../types/group';
  */
 export function useGroupGlobalSocket() {
   const qc = useQueryClient();
-  const { upsertGroup, addGroupMessage } = useGroupStore();
 
   useEffect(() => {
     const socket = getSocket();
@@ -36,17 +35,11 @@ export function useGroupGlobalSocket() {
       useGroupStore.getState().removeGroup(data.groupId);
     };
 
-    // Bug 4+5: handle new group messages globally so:
-    // - sidebar lastMessageAt updates immediately (no reload needed)
-    // - messages are added to store even when user is in a different chat
+    // Global: receives new_group_message from user personal room for ALL groups.
     const onNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
-      // Update message store so group chat is real-time globally
+      const { addGroupMessage, upsertGroup } = useGroupStore.getState();
       addGroupMessage(data.groupId, data.message);
-      // Update lastMessageAt in group store so sidebar time is correct immediately
-      upsertGroup({
-        groupId: data.groupId,
-        lastMessageAt: data.message.createdAt,
-      } as never);
+      upsertGroup({ groupId: data.groupId, lastMessageAt: data.message.createdAt } as never);
     };
 
     socket.on('group_created', onGroupCreated);
@@ -62,7 +55,7 @@ export function useGroupGlobalSocket() {
       socket.off('group_deleted', onGroupDeleted);
       socket.off('new_group_message', onNewGroupMessage);
     };
-  }, [qc, upsertGroup, addGroupMessage]);
+  }, [qc]);
 }
 
 interface GroupSocketCallbacks {
@@ -97,14 +90,15 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
       socket.emit('join_group', { groupId: activeGroupId });
     }
 
+    // NOTE: addGroupMessage is handled globally in useGroupGlobalSocket.
+    // Here we only handle the poll sidecar data and scroll trigger.
     const handleNewGroupMessage = (data: { groupId: string; message: GroupMessage; poll?: Poll }) => {
-      addGroupMessage(data.groupId, data.message);
       scrollTriggerRef.current += 1;
       // If this message carries poll data, cache it immediately
       if (data.poll) {
         callbacksRef.current.onPollData?.(data.poll.pollId, data.poll);
       }
-      // Invalidate group list so unread badge updates (do NOT invalidate messages — store handles it)
+      // Invalidate group list so unread badge updates
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
     };
 

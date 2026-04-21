@@ -20,6 +20,20 @@ interface CallHandlers {
   onSignal?: (data: { callId: string; signal: { type: string; candidate?: RTCIceCandidateInit } }) => void;
 }
 
+function normalizeMessage(raw: Record<string, unknown>, fallbackConvId?: string): Message {
+  const msgConvId = (raw.conversationId ?? fallbackConvId ?? '') as string;
+  return {
+    id: (raw.id ?? raw.messageId ?? '') as string,
+    conversationId: msgConvId,
+    senderId: (raw.senderId ?? '') as string,
+    type: (raw.type ?? 'TEXT') as MessageType,
+    content: (raw.content ?? '') as string,
+    recalled: (raw.recalled ?? false) as boolean,
+    reactions: (raw.reactions ?? {}) as Record<string, string[]>,
+    createdAt: (raw.createdAt ?? new Date().toISOString()) as string,
+  };
+}
+
 export function useChatSocket(conversationId: string | null, callHandlers?: CallHandlers) {
   const addMessage = useChatStore((s) => s.addMessage);
   const recallMessage = useChatStore((s) => s.recallMessage);
@@ -34,7 +48,30 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   const handlersRef = useRef<CallHandlers | undefined>(callHandlers);
   useEffect(() => { handlersRef.current = callHandlers; }, [callHandlers]);
 
-  // Listen for new_notification globally (badge in header) — mount once
+  // ── GLOBAL: new_message from personal room ────────────────────────────────
+  // This handles real-time messages for ALL conversations regardless of which one is active.
+  // Backend emits new_message to user:${userId} personal room so this always fires.
+  useEffect(() => {
+    const socket = socketRef.current;
+
+    const handleNewMessage = (data: { message: Record<string, unknown> }) => {
+      const raw = data?.message ?? (data as unknown as Record<string, unknown>);
+      const message = normalizeMessage(raw);
+      if (!message.conversationId) return; // malformed, skip
+      // addMessage deduplicates by id, safe to call always
+      addMessage(message.conversationId, message);
+      qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+    };
+
+    socket.on('new_message', handleNewMessage);
+    return () => {
+      socket.off('new_message', handleNewMessage);
+    };
+  // addMessage and qc are stable refs — no need to re-subscribe
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── GLOBAL: new_notification — unread badge ───────────────────────────────
   useEffect(() => {
     const socket = socketRef.current;
 
@@ -52,7 +89,7 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
 
-  // ── Call signaling — listen on personal room (always active) ─────────────
+  // ── GLOBAL: call signaling ────────────────────────────────────────────────
   useEffect(() => {
     const socket = socketRef.current;
 
@@ -87,6 +124,7 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
     };
   }, []);
 
+  // ── CONVERSATION-SPECIFIC: join room + typing + recall + reactions ─────────
   useEffect(() => {
     const socket = socketRef.current;
     if (!conversationId) return;
@@ -95,26 +133,6 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
       socket.emit('join_conversation', { conversationId });
       joinedRoomRef.current = conversationId;
     }
-
-    const handleNewMessage = (data: { message: Record<string, unknown> }) => {
-      const raw = data?.message ?? (data as unknown as Record<string, unknown>);
-      const msgConvId = (raw.conversationId ?? conversationId) as string;
-      const message: Message = {
-        id: (raw.id ?? raw.messageId ?? '') as string,
-        conversationId: msgConvId,
-        senderId: (raw.senderId ?? '') as string,
-        type: (raw.type ?? 'TEXT') as MessageType,
-        content: (raw.content ?? '') as string,
-        recalled: (raw.recalled ?? false) as boolean,
-        reactions: (raw.reactions ?? {}) as Record<string, string[]>,
-        createdAt: (raw.createdAt ?? new Date().toISOString()) as string,
-      };
-      // Only add to store if it actually belongs to this conversation
-      if (msgConvId === conversationId) {
-        addMessage(conversationId, message);
-      }
-      qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
-    };
 
     const handleMessageRecalled = (data: { conversationId: string; messageId: string }) => {
       recallMessage(data.conversationId, data.messageId);
@@ -134,20 +152,18 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     };
 
-    socket.on('new_message', handleNewMessage);
     socket.on('user_typing', handleTyping);
     socket.on('message_read', handleMessageRead);
     socket.on('message_recalled', handleMessageRecalled);
     socket.on('reaction_updated', handleReactionUpdated);
 
     return () => {
-      socket.off('new_message', handleNewMessage);
       socket.off('user_typing', handleTyping);
       socket.off('message_read', handleMessageRead);
       socket.off('message_recalled', handleMessageRecalled);
       socket.off('reaction_updated', handleReactionUpdated);
     };
-  }, [conversationId, addMessage, recallMessage, updateReactions, setTyping, qc]);
+  }, [conversationId, recallMessage, updateReactions, setTyping, qc]);
 
   const emitTyping = () => {
     if (!conversationId) return;
