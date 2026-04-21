@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
+import { useGroupCallStore } from '@/stores/groupCallStore';
+import { getSocket } from '@/lib/socket';
 import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
 import {
@@ -9,6 +11,7 @@ import {
   useGroupMembers, usePinnedMessages,
 } from '../hooks/useGroup';
 import { useGroupSocket } from '../hooks/useGroupSocket';
+import { useGroupCall } from '../hooks/useGroupCall';
 import GroupChatHeader from './GroupChatHeader';
 import GroupMessageBubble from './GroupMessageBubble';
 import GroupChatInput from './GroupChatInput';
@@ -20,6 +23,8 @@ import AddMembersModal from './AddMembersModal';
 import UserProfilePanel from './UserProfilePanel';
 import CreatePollModal from './CreatePollModal';
 import CreateReminderModal from './CreateReminderModal';
+import GroupVideoCallModal from './GroupVideoCallModal';
+import GroupIncomingCallNotification from './GroupIncomingCallNotification';
 import type { Group, GroupMessage, GroupMember, ReplyTo } from '../types/group';
 
 interface Props {
@@ -62,6 +67,12 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+
+  // Group call
+  const groupCallState = useGroupCallStore();
+  const { localStream, participants, initiateGroupCall, joinGroupCall, cleanupGroupCall, toggleMute, toggleCamera } = useGroupCall();
+  const isCallActive = groupCallState.status !== 'idle' && groupCallState.groupId === groupId;
+  const isCallRinging = groupCallState.status === 'ringing' && groupCallState.groupId === groupId;
 
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId);
@@ -165,10 +176,13 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           group={group}
           myMember={myMember}
           pinnedCount={pins.length}
+          callDisabled={groupCallState.status !== 'idle'}
           onShowMembers={() => { setShowMembers((v) => !v); setShowSettings(false); setShowPins(false); }}
           onShowPins={() => { setShowPins((v) => !v); setShowMembers(false); setShowSettings(false); }}
           onShowSettings={() => { setShowSettings((v) => !v); setShowMembers(false); setShowPins(false); }}
           onShowMute={() => setShowMute(true)}
+          onAudioCall={() => initiateGroupCall(groupId, group.name, 'audio')}
+          onVideoCall={() => initiateGroupCall(groupId, group.name, 'video')}
         />
 
         {/* Messages */}
@@ -301,6 +315,30 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           userId={viewProfileUserId}
           onClose={() => setViewProfileUserId(null)}
           onStartDM={onStartDM}
+        />
+      )}
+
+      {/* Group call — active call UI (initiator is 'in_call' immediately after initiating) */}
+      {isCallActive && (groupCallState.status === 'in_call') && (
+        <GroupVideoCallModal
+          localStream={localStream}
+          participants={participants}
+          groupName={group.name}
+          callType={groupCallState.callType}
+          onHangUp={cleanupGroupCall}
+          onToggleMute={toggleMute}
+          onToggleCamera={toggleCamera}
+        />
+      )}
+
+      {/* Group call — incoming notification */}
+      {isCallRinging && (
+        <GroupIncomingCallNotification
+          onAccept={() => joinGroupCall(groupId, groupCallState.callId!, groupCallState.callType)}
+          onReject={() => {
+            getSocket()?.emit('group_call_reject', { groupId, callId: groupCallState.callId });
+            groupCallState.endGroupCall();
+          }}
         />
       )}
     </div>

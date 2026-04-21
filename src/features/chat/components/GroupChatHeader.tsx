@@ -1,25 +1,31 @@
 
-import { Users, Pin, Settings, Bell, BellOff } from 'lucide-react';
+import { Users, Pin, Settings, Bell, BellOff, Phone, Video } from 'lucide-react';
 import type { Group, GroupMember } from '../types/group';
 
 interface Props {
   group: Group;
   myMember?: GroupMember | null;
   pinnedCount?: number;
+  callDisabled?: boolean;
   onShowMembers: () => void;
   onShowPins: () => void;
   onShowSettings: () => void;
   onShowMute: () => void;
+  onAudioCall: () => void;
+  onVideoCall: () => void;
 }
 
 export default function GroupChatHeader({
   group,
   myMember,
   pinnedCount = 0,
+  callDisabled = false,
   onShowMembers,
   onShowPins,
   onShowSettings,
   onShowMute,
+  onAudioCall,
+  onVideoCall,
 }: Props) {
   const initial = group.name.charAt(0).toUpperCase();
   const isMuted = !!myMember?.mutedUntil;
@@ -47,6 +53,26 @@ export default function GroupChatHeader({
 
       {/* Right: action buttons */}
       <div className="flex items-center gap-1 shrink-0">
+        {/* Audio call */}
+        <button
+          onClick={onAudioCall}
+          disabled={callDisabled}
+          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Gọi thoại nhóm"
+        >
+          <Phone className="w-4 h-4" />
+        </button>
+
+        {/* Video call */}
+        <button
+          onClick={onVideoCall}
+          disabled={callDisabled}
+          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Gọi video nhóm"
+        >
+          <Video className="w-4 h-4" />
+        </button>
+
         {/* Pinned messages */}
         <button
           onClick={onShowPins}
