@@ -75,6 +75,7 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
     recallGroupMessage,
     updateGroupReactions,
     setGroupTyping,
+    setGroupRead,
     upsertGroup,
     removeGroup,
   } = useGroupStore();
@@ -93,6 +94,8 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
 
     if (activeGroupId) {
       socket.emit('join_group', { groupId: activeGroupId });
+      // Tell others we've read this group
+      socket.emit('group_mark_read', { groupId: activeGroupId });
     }
 
     // NOTE: addGroupMessage is handled globally in useGroupGlobalSocket.
@@ -180,6 +183,9 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
     socket.on('poll_updated', handlePollUpdated);
     socket.on('reminder_triggered', handleReminderTriggered);
     socket.on('group_typing', handleGroupTyping);
+    socket.on('group_message_read', (data: { groupId: string; userId: string }) => {
+      setGroupRead(data.groupId, data.userId);
+    });
 
     return () => {
       if (activeGroupId) socket.emit('leave_group', { groupId: activeGroupId });
@@ -198,6 +204,7 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
       socket.off('poll_updated', handlePollUpdated);
       socket.off('reminder_triggered', handleReminderTriggered);
       socket.off('group_typing', handleGroupTyping);
+      socket.off('group_message_read');
 
       typingTimers.forEach(clearTimeout);
     };

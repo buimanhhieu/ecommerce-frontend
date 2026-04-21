@@ -331,6 +331,34 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
             </div>
           )}
 
+          {/* Group "Đã xem" receipt — avatars of readers shown below last my message */}
+          {(() => {
+            const lastMine = [...activeMessages].reverse().find((m) => m.senderId === user?.id && !m.recalled);
+            if (!lastMine) return null;
+            const readers = useGroupStore.getState().groupReadState[groupId];
+            if (!readers) return null;
+            const readerIds = [...readers].filter((uid) => uid !== user?.id);
+            if (readerIds.length === 0) return null;
+            return (
+              <div className="flex justify-end items-center gap-1 pr-3 -mt-1 mb-1 flex-wrap">
+                {readerIds.slice(0, 5).map((uid) => {
+                  const p = profileCache[uid];
+                  return p?.avatarUrl ? (
+                    <img key={uid} src={p.avatarUrl} alt={p.name} title={`${p.name} đã xem`} className="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-white" />
+                  ) : (
+                    <div key={uid} title={`${p?.name ?? uid} đã xem`} className="w-3.5 h-3.5 rounded-full bg-gray-300 flex items-center justify-center text-[8px] font-bold text-white ring-1 ring-white">
+                      {(p?.name ?? 'U').charAt(0).toUpperCase()}
+                    </div>
+                  );
+                })}
+                {readerIds.length > 5 && (
+                  <span className="text-[9px] text-gray-400">+{readerIds.length - 5}</span>
+                )}
+                <span className="text-[10px] text-gray-400">Đã xem</span>
+              </div>
+            );
+          })()}
+
           <div ref={messagesEndRef} />
         </div>
 

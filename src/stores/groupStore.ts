@@ -8,6 +8,8 @@ interface GroupState {
   activeGroupId: string | null;
   /** groupId → userId → true (isTyping) */
   groupTypingUsers: Record<string, Record<string, boolean>>;
+  /** groupId → Set<userId> who have read this group */
+  groupReadState: Record<string, Set<string>>;
   totalGroupUnread: number;
 
   // ─── Actions ──────────────────────────────────────────────────────────────
@@ -27,6 +29,7 @@ interface GroupState {
   setGroupMembers: (groupId: string, members: GroupMember[]) => void;
 
   setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
+  setGroupRead: (groupId: string, userId: string) => void;
 }
 
 export const useGroupStore = create<GroupState>((set) => ({
@@ -35,6 +38,7 @@ export const useGroupStore = create<GroupState>((set) => ({
   groupMembers: {},
   activeGroupId: null,
   groupTypingUsers: {},
+  groupReadState: {},
   totalGroupUnread: 0,
 
   setActiveGroup: (groupId) => set({ activeGroupId: groupId }),
@@ -126,4 +130,12 @@ export const useGroupStore = create<GroupState>((set) => ({
         },
       },
     })),
+
+  setGroupRead: (groupId, userId) =>
+    set((state) => {
+      const existing = state.groupReadState[groupId] ?? new Set<string>();
+      const updated = new Set(existing);
+      updated.add(userId);
+      return { groupReadState: { ...state.groupReadState, [groupId]: updated } };
+    }),
 }));
