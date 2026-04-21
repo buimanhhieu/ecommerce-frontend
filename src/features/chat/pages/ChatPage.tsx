@@ -65,7 +65,7 @@ export default function ChatPage() {
   const { user, isAuthenticated } = useAuthStore();
   const {
     activeConversationId, setActiveConversation,
-    messages, typingUsers,
+    messages, typingUsers, readState,
     recallMessage: storeRecall,
     deleteMessage: storeDelete,
     updateReactions: storeUpdateReactions,
@@ -705,6 +705,33 @@ export default function ChatPage() {
                   </div>
                 </div>
               )}
+              {/* "Đã xem" receipt — below last my message when other party has read */}
+              {(() => {
+                if (!activeConversationId) return null;
+                const convMsgs = messages[activeConversationId] ?? [];
+                const lastMine = [...convMsgs].reverse().find((m) => m.senderId === user?.id && !m.recalled);
+                if (!lastMine) return null;
+                const readers = readState[activeConversationId];
+                const otherHasRead = readers && [...readers].some((uid) => uid !== user?.id);
+                if (!otherHasRead) return null;
+                const activeConv = conversations?.find((c) => c.id === activeConversationId);
+                const otherId = activeConv
+                  ? (activeConv.conversationType === 'DIRECT' || user?.role !== 'SELLER' ? activeConv.sellerId : activeConv.userId)
+                  : null;
+                const otherProfile = otherId ? profileCache[otherId] : null;
+                return (
+                  <div className="flex justify-end items-center gap-1 pr-3 -mt-1 mb-1">
+                    {otherProfile?.avatarUrl ? (
+                      <img src={otherProfile.avatarUrl} alt="" className="w-3.5 h-3.5 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-3.5 h-3.5 rounded-full bg-gray-300 flex items-center justify-center text-[8px] font-bold text-white">
+                        {(otherProfile?.fullName || 'U').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="text-[10px] text-gray-400">Đã xem</span>
+                  </div>
+                );
+              })()}
               <div ref={messagesEndRef} />
             </div>
 

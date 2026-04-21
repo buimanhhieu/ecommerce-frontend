@@ -40,6 +40,7 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   const updateReactions = useChatStore((s) => s.updateReactions);
   const setTyping = useChatStore((s) => s.setTyping);
   const incrementUnreadChat = useChatStore((s) => s.incrementUnreadChat);
+  const setRead = useChatStore((s) => s.setRead);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const qc = useQueryClient();
   const socketRef = useRef(getSocket());
@@ -135,6 +136,8 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
 
     if (joinedRoomRef.current !== conversationId) {
       socket.emit('join_conversation', { conversationId });
+      // Tell the backend we've read this conversation
+      socket.emit('mark_read', { conversationId });
       joinedRoomRef.current = conversationId;
     }
 
@@ -152,7 +155,9 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
       void senderRole;
     };
 
-    const handleMessageRead = () => {
+    const handleMessageRead = (data: { conversationId: string; userId: string }) => {
+      // Track who read this conversation for showing "Đã xem"
+      setRead(data.conversationId, data.userId);
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     };
 

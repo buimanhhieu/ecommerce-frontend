@@ -19,6 +19,8 @@ interface ChatState {
   messages: Record<string, Message[]>; // key: conversationId
   typingUsers: Record<string, boolean>; // key: userId
   totalUnreadChat: number;
+  // read receipts: conversationId -> Set of userIds who have read
+  readState: Record<string, Set<string>>;
 
   // Video/Audio call state
   call: CallState;
@@ -33,6 +35,7 @@ interface ChatState {
   clearTyping: () => void;
   setTotalUnreadChat: (count: number) => void;
   incrementUnreadChat: () => void;
+  setRead: (conversationId: string, userId: string) => void;
 
   // Call actions
   startCall: (conversationId: string, callId: string, callType: 'video' | 'audio') => void;
@@ -57,6 +60,7 @@ export const useChatStore = create<ChatState>()((set) => ({
   messages: {},
   typingUsers: {},
   totalUnreadChat: 0,
+  readState: {},
   call: defaultCall,
 
   setActiveConversation: (id) => set({ activeConversationId: id }),
@@ -117,6 +121,14 @@ export const useChatStore = create<ChatState>()((set) => ({
 
   incrementUnreadChat: () =>
     set((state) => ({ totalUnreadChat: state.totalUnreadChat + 1 })),
+
+  setRead: (conversationId, userId) =>
+    set((state) => {
+      const existing = state.readState[conversationId] ?? new Set<string>();
+      const updated = new Set(existing);
+      updated.add(userId);
+      return { readState: { ...state.readState, [conversationId]: updated } };
+    }),
 
   startCall: (conversationId, callId, callType) =>
     set({
