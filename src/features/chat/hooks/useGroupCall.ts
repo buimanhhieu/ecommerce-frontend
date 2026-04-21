@@ -254,13 +254,15 @@ export function useGroupCall() {
     // Incoming group call notification
     const onIncomingCall = (data: {
       groupId: string;
+      groupName?: string;
       callId: string;
       callType: 'video' | 'audio';
       callerId: string;
       callerName: string;
     }) => {
       if (data.callerId === user?.id) return; // don't notify yourself
-      const groupName = useGroupStore.getState().groups[data.groupId]?.name ?? data.groupId;
+      // Prefer name from server payload; fall back to local group store
+      const groupName = data.groupName || useGroupStore.getState().groups[data.groupId]?.name || data.groupId;
       receiveGroupCall(
         data.groupId,
         groupName,

@@ -1,6 +1,47 @@
 import { useState } from 'react';
-import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal } from 'lucide-react';
+import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed } from 'lucide-react';
 import type { GroupMessage, GroupMember } from '../types/group';
+
+function formatCallDuration(seconds: number): string {
+  if (!seconds || seconds <= 0) return '';
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+}
+
+function GroupCallCard({ content, isOwn }: { content: string; isOwn: boolean }) {
+  let data: { callType?: string; status?: string; duration?: number; groupName?: string } | null = null;
+  try { data = JSON.parse(content); } catch { return null; }
+  if (!data) return null;
+
+  const isVideo = data.callType === 'video';
+  const isMissed = data.status === 'missed';
+  const Icon = isMissed ? PhoneMissed : isVideo ? Video : Phone;
+  const label = isMissed
+    ? (isVideo ? 'Cuộc gọi video nhóm nhỡ' : 'Cuộc gọi thoại nhóm nhỡ')
+    : (isVideo ? 'Cuộc gọi video nhóm' : 'Cuộc gọi thoại nhóm');
+
+  return (
+    <div className={`flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-sm min-w-[220px] ${
+      isOwn ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white border-gray-100 text-gray-800'
+    }`}>
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+        isMissed ? 'bg-red-100 text-red-500' : isVideo ? 'bg-orange-100 text-orange-500' : 'bg-green-100 text-green-600'
+      }`}>
+        <Icon className="w-4 h-4" />
+      </div>
+      <div>
+        <p className={`text-sm font-medium ${isMissed ? 'text-red-400' : isOwn ? 'text-white' : 'text-gray-800'}`}>
+          {label}
+        </p>
+        <p className={`text-xs mt-0.5 ${isOwn ? 'text-gray-400' : 'text-gray-500'}`}>
+          {isMissed ? 'Không có người tham gia' : formatCallDuration(data.duration ?? 0)}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '😡'];
 
@@ -24,7 +65,7 @@ function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
-function renderContent(msg: GroupMessage, members: GroupMember[]) {
+function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean) {
   if (msg.recalled) {
     return <span className="text-xs text-gray-400 italic">Tin nhắn đã thu hồi</span>;
   }
@@ -53,6 +94,8 @@ function renderContent(msg: GroupMessage, members: GroupMember[]) {
       return <span className="text-xs text-gray-500 italic">📊 Bình chọn</span>;
     case 'REMINDER':
       return <span className="text-xs text-gray-500 italic">🔔 Nhắc hẹn</span>;
+    case 'CALL':
+      return <GroupCallCard content={msg.content} isOwn={isOwn} />;
     case 'SYSTEM':
       return <span className="text-xs text-gray-400 italic">{msg.content}</span>;
     default: {
@@ -139,7 +182,7 @@ export default function GroupMessageBubble({
                 : 'bg-white border border-gray-100 text-gray-800 rounded-bl-none'
             } ${message.recalled ? 'opacity-60' : ''}`}
           >
-            {renderContent(message, members)}
+            {renderContent(message, members, isOwn)}
 
             {/* Pinned badge */}
             {message.isPinned && (

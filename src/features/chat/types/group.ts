@@ -8,7 +8,8 @@ export type GroupMessageType =
   | 'AUDIO'
   | 'POLL'
   | 'REMINDER'
-  | 'SYSTEM';
+  | 'SYSTEM'
+  | 'CALL';
 
 export interface Group {
   groupId: string;
