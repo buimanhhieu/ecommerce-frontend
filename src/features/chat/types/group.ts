@@ -10,7 +10,8 @@ export type GroupMessageType =
   | 'REMINDER'
   | 'SYSTEM'
   | 'CALL'
-  | 'CONTACT';
+  | 'CONTACT'
+  | 'GIF';
 
 export interface Group {
   groupId: string;

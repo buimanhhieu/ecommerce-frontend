@@ -313,6 +313,15 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
           📄 Xem file PDF
         </a>
       );
+    case 'GIF':
+      return (
+        <img
+          src={msg.content}
+          alt="gif"
+          className="max-w-[220px] rounded-xl cursor-pointer"
+          onClick={() => window.open(msg.content, '_blank')}
+        />
+      );
     case 'POLL': {
       const poll = ctx.pollCache?.[msg.content];
       return (

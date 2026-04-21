@@ -3,6 +3,7 @@ import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Mic, Square,
 import { toast } from 'sonner';
 import type { GroupMessage, GroupMember, ReplyTo } from '../types/group';
 import ImageEditorModal from './ImageEditorModal';
+import GifPickerPanel from './GifPickerPanel';
 
 const EMOJI_LIST = [
   '😀','😂','🥰','😍','🤩','😎','🥳','🤔','😅','😭',
@@ -48,6 +49,7 @@ export default function GroupChatInput({
   const [showPlus, setShowPlus] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isImportant, setIsImportant] = useState(false);
+  const [showGif, setShowGif] = useState(false);
 
   // Image editor state (single image only)
   const [editorSrc, setEditorSrc] = useState<string | null>(null);
@@ -333,6 +335,14 @@ export default function GroupChatInput({
               </button>
             </div>
           )}
+
+          {/* GIF picker */}
+          {showGif && (
+            <GifPickerPanel
+              onSelect={(url) => { onSend(url, 'GIF'); setShowGif(false); }}
+              onClose={() => setShowGif(false)}
+            />
+          )}
         </div>
 
         {/* Hidden file inputs */}
@@ -364,6 +374,14 @@ export default function GroupChatInput({
             />
           )}
         </div>
+
+        {/* GIF button */}
+        <button
+          onClick={() => { setShowGif((v) => !v); setShowPlus(false); setShowEmoji(false); }}
+          className={`p-2 rounded-xl transition text-xs font-black tracking-tight ${showGif ? 'bg-orange-100 text-orange-600' : 'hover:bg-gray-100 text-gray-500'}`}
+        >
+          GIF
+        </button>
 
         {/* Emoji */}
         <div className="relative" ref={emojiRef}>
