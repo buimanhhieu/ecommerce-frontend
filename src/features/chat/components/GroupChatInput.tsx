@@ -19,6 +19,7 @@ interface Props {
   onOpenReminder: () => void;
   onOpenContactPicker: () => void;
   members: GroupMember[];
+  profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   currentUserId: string;
   replyingTo: GroupMessage | null;
   onCancelReply: () => void;
@@ -38,6 +39,7 @@ export default function GroupChatInput({
   onOpenReminder,
   onOpenContactPicker,
   members,
+  profileCache = {},
   currentUserId,
   replyingTo,
   onCancelReply,
@@ -114,8 +116,11 @@ export default function GroupChatInput({
     }
   };
 
+  const getMemberDisplayName = (m: GroupMember) =>
+    m.nickname || profileCache[m.userId]?.name || m.userId;
+
   const insertMention = (member: GroupMember) => {
-    const display = member.nickname || member.userId;
+    const display = getMemberDisplayName(member);
     const before = text.slice(0, mentionStart);
     const after = text.slice(textareaRef.current?.selectionStart ?? mentionStart + (mentionQuery?.length ?? 0) + 1);
     const newText = `${before}@${display} ${after}`;
@@ -128,7 +133,7 @@ export default function GroupChatInput({
   const mentionSuggestions = mentionQuery !== null
     ? members.filter(
         (m) => m.userId !== currentUserId &&
-          (m.nickname || m.userId).toLowerCase().includes(mentionQuery.toLowerCase())
+          getMemberDisplayName(m).toLowerCase().includes(mentionQuery.toLowerCase())
       ).slice(0, 6)
     : [];
 
@@ -278,20 +283,35 @@ export default function GroupChatInput({
 
       {/* @mention suggestions */}
       {mentionSuggestions.length > 0 && (
-        <div className="absolute bottom-full mb-1 left-3 right-3 bg-white border border-gray-100 rounded-xl shadow-lg max-h-40 overflow-y-auto z-20">
-          {mentionSuggestions.map((m) => (
-            <button
-              key={m.userId}
-              onMouseDown={(e) => { e.preventDefault(); insertMention(m); }}
-              className="w-full flex items-center gap-2 px-3 py-2 hover:bg-orange-50 text-sm text-left"
-            >
-              <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
-                {(m.nickname || m.userId).charAt(0).toUpperCase()}
-              </div>
-              <span className="text-gray-700">{m.nickname || m.userId}</span>
-              <span className="text-xs text-gray-400 ml-auto">{m.role}</span>
-            </button>
-          ))}
+        <div className="absolute bottom-full mb-1 left-3 right-3 bg-white border border-gray-100 rounded-xl shadow-lg max-h-48 overflow-y-auto z-20">
+          {mentionSuggestions.map((m) => {
+            const displayName = getMemberDisplayName(m);
+            const avatarUrl = profileCache[m.userId]?.avatarUrl;
+            return (
+              <button
+                key={m.userId}
+                onMouseDown={(e) => { e.preventDefault(); insertMention(m); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-orange-50 text-sm text-left transition-colors"
+              >
+                <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0 overflow-hidden">
+                  {avatarUrl
+                    ? <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                    : displayName.charAt(0).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-800 truncate">{displayName}</p>
+                  {m.nickname && <p className="text-[10px] text-gray-400 truncate">{profileCache[m.userId]?.name}</p>}
+                </div>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                  m.role === 'OWNER' ? 'bg-yellow-100 text-yellow-700' :
+                  m.role === 'DEPUTY' ? 'bg-blue-100 text-blue-700' :
+                  'bg-gray-100 text-gray-500'
+                }`}>
+                  {m.role === 'OWNER' ? 'Trưởng nhóm' : m.role === 'DEPUTY' ? 'Phó nhóm' : 'Thành viên'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 

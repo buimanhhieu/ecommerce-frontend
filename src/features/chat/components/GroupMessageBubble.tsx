@@ -257,6 +257,7 @@ const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '😡'];
 
 interface RenderContext {
   pollCache?: Record<string, Poll>;
+  profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   onVote?: (pollId: string, optionIds: string[]) => void;
   onUnvote?: (pollId: string) => void;
   onStartDM?: (userId: string) => void;
@@ -269,6 +270,7 @@ interface Props {
   senderAvatar?: string;
   senderRole?: GroupRole;
   members: GroupMember[];
+  profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   currentUserId: string;
   myRole?: string;
   pollCache?: Record<string, Poll>;
@@ -346,17 +348,28 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
       const baseClass = msg.important
         ? 'whitespace-pre-wrap break-words text-base font-bold text-red-600'
         : 'whitespace-pre-wrap break-words';
-      // Parse @mentions
+      // Parse @mentions — resolve display name: nickname > profileCache.name > userId
       if (!msg.mentions?.length) return <span className={baseClass}>{msg.content}</span>;
       const mentionIds = new Set(msg.mentions);
-      const memberMap = Object.fromEntries(members.map((m) => [m.userId, m.nickname || m.userId]));
+      const memberNameMap = Object.fromEntries(
+        members.map((m) => [
+          m.userId,
+          m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
+        ])
+      );
       const parts = msg.content.split(/(@\S+)/g);
       return (
         <span className={baseClass}>
           {parts.map((part, i) => {
-            const uid = part.startsWith('@') ? part.slice(1) : null;
-            if (uid && mentionIds.has(uid)) {
-              return <span key={i} className="text-orange-500 font-semibold">@{memberMap[uid] || uid}</span>;
+            if (!part.startsWith('@')) return part;
+            // Try to match by display name or userId
+            const afterAt = part.slice(1);
+            // Find member whose display name or userId matches
+            const matchedEntry = Object.entries(memberNameMap).find(
+              ([uid, name]) => mentionIds.has(uid) && (name === afterAt || uid === afterAt)
+            );
+            if (matchedEntry) {
+              return <span key={i} className="text-orange-500 font-semibold bg-orange-50 rounded px-0.5">@{matchedEntry[1]}</span>;
             }
             return part;
           })}
@@ -373,6 +386,7 @@ export default function GroupMessageBubble({
   senderAvatar,
   senderRole,
   members,
+  profileCache,
   currentUserId,
   myRole,
   pollCache,
@@ -400,7 +414,7 @@ export default function GroupMessageBubble({
       .map(([emoji]) => emoji)
   );
 
-  const ctx: RenderContext = { pollCache, onVote, onUnvote, onStartDM };
+  const ctx: RenderContext = { pollCache, onVote, onUnvote, onStartDM, profileCache };
 
   // SYSTEM messages render as a centered pill — no bubble chrome
   if (message.type === 'SYSTEM') {

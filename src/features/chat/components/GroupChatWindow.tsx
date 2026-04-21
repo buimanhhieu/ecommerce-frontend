@@ -291,6 +291,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     senderAvatar={getSenderAvatar(msg.senderId)}
                     senderRole={memberMap[msg.senderId]?.role}
                     members={members}
+                    profileCache={profileCache}
                     currentUserId={user?.id ?? ''}
                     myRole={myMember?.role}
                     pollCache={pollCache}
@@ -335,6 +336,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           onOpenPoll={() => setShowPoll(true)}
           onOpenReminder={() => setShowReminder(true)}
           members={members}
+          profileCache={profileCache}
           currentUserId={user?.id ?? ''}
           replyingTo={replyingTo}
           onCancelReply={() => setReplyingTo(null)}
