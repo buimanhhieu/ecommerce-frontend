@@ -2,9 +2,10 @@ import React, { useState, useRef, FormEvent, KeyboardEvent, useEffect, useCallba
 import { toast } from 'sonner';
 import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt, Pencil, Mic, Square } from 'lucide-react';
 import ImageEditorModal from './ImageEditorModal';
+import GifPickerPanel from './GifPickerPanel';
 
 interface Props {
-  onSend: (content: string, type?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE') => void;
+  onSend: (content: string, type?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'GIF') => void;
   onUploadFile: (file: File) => Promise<void>;
   onTyping: (isTyping: boolean) => void;
   onOpenInvoice?: () => void;
@@ -32,6 +33,7 @@ function formatDuration(sec: number): string {
 const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvoice, disabled }) => {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
+  const [showGif, setShowGif] = useState(false);
   const [preview, setPreview] = useState<{ name: string; type: string; file: File; objectUrl: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
@@ -48,6 +50,7 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const emojiRef      = useRef<HTMLDivElement>(null);
+  const gifRef        = useRef<HTMLDivElement>(null);
   const isTypingRef   = useRef(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -60,6 +63,15 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (emojiRef.current && !emojiRef.current.contains(e.target as Node)) setShowEmoji(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // Close GIF picker on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (gifRef.current && !gifRef.current.contains(e.target as Node)) setShowGif(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -381,6 +393,25 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
                   ))}
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* GIF */}
+          <div className="relative" ref={gifRef}>
+            <button
+              type="button"
+              onClick={() => { setShowGif((v) => !v); setShowEmoji(false); }}
+              disabled={disabled || isRecording}
+              className={`p-1.5 rounded-full text-xs font-bold transition-colors disabled:opacity-40 ${showGif ? 'text-orange-500 bg-orange-50' : 'text-gray-400 hover:text-orange-500 hover:bg-orange-50'}`}
+              aria-label="GIF"
+            >
+              GIF
+            </button>
+            {showGif && (
+              <GifPickerPanel
+                onSelect={(url) => { onSend(url, 'GIF'); setShowGif(false); }}
+                onClose={() => setShowGif(false)}
+              />
             )}
           </div>
         </div>

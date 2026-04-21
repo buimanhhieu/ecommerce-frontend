@@ -507,6 +507,12 @@ const MessageBubble: React.FC<Props> = ({
             </div>
           </a>
         );
+      case 'GIF':
+        return (
+          <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
+            <img src={message.content} alt="GIF" className="max-w-[220px] rounded-xl block" loading="lazy" />
+          </div>
+        );
       case 'INVOICE':
         return <InvoiceCard content={message.content} isMine={isMine} />;
       case 'CALL':
