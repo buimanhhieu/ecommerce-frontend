@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Mic, Square, BarChart2, Bell } from 'lucide-react';
+import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Mic, Square, BarChart2, Bell, AlertCircle, UserSquare2, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import type { GroupMessage, GroupMember, ReplyTo } from '../types/group';
 import ImageEditorModal from './ImageEditorModal';
@@ -11,16 +11,18 @@ const EMOJI_LIST = [
 ];
 
 interface Props {
-  onSend: (content: string, type?: string, replyTo?: ReplyTo | null, mentions?: string[]) => void;
+  onSend: (content: string, type?: string, replyTo?: ReplyTo | null, mentions?: string[], important?: boolean) => void;
   onUploadFile: (file: File) => Promise<void>;
   onTyping: () => void;
   onOpenPoll: () => void;
   onOpenReminder: () => void;
+  onOpenContactPicker: () => void;
   members: GroupMember[];
   currentUserId: string;
   replyingTo: GroupMessage | null;
   onCancelReply: () => void;
   disabled?: boolean;
+  postingBlocked?: boolean;
 }
 
 function formatDuration(sec: number) {
@@ -33,16 +35,19 @@ export default function GroupChatInput({
   onTyping,
   onOpenPoll,
   onOpenReminder,
+  onOpenContactPicker,
   members,
   currentUserId,
   replyingTo,
   onCancelReply,
   disabled,
+  postingBlocked = false,
 }: Props) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showPlus, setShowPlus] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [isImportant, setIsImportant] = useState(false);
 
   // Image editor state (single image only)
   const [editorSrc, setEditorSrc] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export default function GroupChatInput({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const sendingRef = useRef(false); // guard against double-send (IME / double-click)
+  const sendingRef = useRef(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emojiRef = useRef<HTMLDivElement>(null);
 
@@ -134,17 +139,16 @@ export default function GroupChatInput({
       ? { messageId: replyingTo.messageId, senderId: replyingTo.senderId, content: replyingTo.content, type: replyingTo.type }
       : null;
 
-    onSend(trimmed, 'TEXT', replyTo, pendingMentions);
+    onSend(trimmed, 'TEXT', replyTo, pendingMentions, isImportant);
     setText('');
     setPendingMentions([]);
+    setIsImportant(false);
     onCancelReply();
 
-    // Reset guard after short delay (in case disabled doesn't change quickly enough)
     setTimeout(() => { sendingRef.current = false; }, 300);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Ignore while IME composition is active (Vietnamese Telex/VNI input)
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -162,14 +166,12 @@ export default function GroupChatInput({
       fileList = fileList.slice(0, 10);
     }
 
-    // Single image → open editor
     if (isImage && fileList.length === 1) {
       if (editorSrc) URL.revokeObjectURL(editorSrc);
       setEditorSrc(URL.createObjectURL(fileList[0]));
       return;
     }
 
-    // Multiple images or non-image → upload all directly
     setUploading(true);
     try {
       for (const file of fileList) {
@@ -224,6 +226,18 @@ export default function GroupChatInput({
     if (recordTimerRef.current) { clearInterval(recordTimerRef.current); recordTimerRef.current = null; }
   };
 
+  // ─── Render ───────────────────────────────────────────────────────────────
+
+  // Posting blocked banner
+  if (postingBlocked) {
+    return (
+      <div className="border-t border-gray-100 bg-gray-50 px-4 py-3 shrink-0 flex items-center gap-2 text-gray-400 text-sm">
+        <Lock className="w-4 h-4 shrink-0" />
+        <span>Chỉ trưởng nhóm và phó nhóm mới được gửi tin nhắn</span>
+      </div>
+    );
+  }
+
   return (
     <>
     {editorSrc && (
@@ -234,6 +248,17 @@ export default function GroupChatInput({
       />
     )}
     <div className="border-t border-gray-100 bg-white px-3 py-2 shrink-0">
+      {/* Important badge */}
+      {isImportant && (
+        <div className="flex items-center gap-1.5 mb-1.5 px-2 py-1 bg-red-50 border border-red-200 rounded-lg">
+          <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+          <span className="text-xs text-red-600 font-medium flex-1">Tin nhắn quan trọng — chữ to, màu đỏ</span>
+          <button onClick={() => setIsImportant(false)} className="text-red-400 hover:text-red-600">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Reply preview */}
       {replyingTo && (
         <div className="flex items-start gap-2 mb-2 px-2 py-1.5 bg-orange-50 border-l-2 border-orange-400 rounded-lg">
@@ -278,7 +303,7 @@ export default function GroupChatInput({
             <Plus className="w-5 h-5" />
           </button>
           {showPlus && (
-            <div className="absolute bottom-full mb-2 left-0 bg-white border border-gray-100 rounded-xl shadow-lg py-1 min-w-[160px] z-20">
+            <div className="absolute bottom-full mb-2 left-0 bg-white border border-gray-100 rounded-xl shadow-lg py-1 min-w-[170px] z-20">
               <button onClick={() => { imageInputRef.current?.click(); setShowPlus(false); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 text-gray-700">
                 <ImageIcon className="w-4 h-4 text-green-500" /> Hình ảnh
               </button>
@@ -287,6 +312,17 @@ export default function GroupChatInput({
               </button>
               <button onClick={() => { fileInputRef.current?.click(); setShowPlus(false); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 text-gray-700">
                 <FileText className="w-4 h-4 text-red-500" /> File PDF
+              </button>
+              <div className="border-t my-1" />
+              <button
+                onClick={() => { setIsImportant((v) => !v); setShowPlus(false); }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 ${isImportant ? 'text-red-600 font-medium' : 'text-gray-700'}`}
+              >
+                <AlertCircle className={`w-4 h-4 ${isImportant ? 'text-red-500' : 'text-red-400'}`} />
+                {isImportant ? 'Bỏ đánh dấu quan trọng' : 'Tin nhắn quan trọng'}
+              </button>
+              <button onClick={() => { onOpenContactPicker(); setShowPlus(false); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 text-gray-700">
+                <UserSquare2 className="w-4 h-4 text-teal-500" /> Gửi danh thiếp
               </button>
               <div className="border-t my-1" />
               <button onClick={() => { onOpenPoll(); setShowPlus(false); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-gray-50 text-gray-700">
@@ -320,7 +356,11 @@ export default function GroupChatInput({
               placeholder="Nhập tin nhắn... (@ để mention)"
               disabled={disabled || uploading}
               rows={1}
-              className="w-full resize-none border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300 disabled:opacity-50 max-h-[120px] overflow-y-auto"
+              className={`w-full resize-none border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 disabled:opacity-50 max-h-[120px] overflow-y-auto transition ${
+                isImportant
+                  ? 'border-red-300 focus:ring-red-300 bg-red-50/40'
+                  : 'border-gray-200 focus:ring-orange-300'
+              }`}
             />
           )}
         </div>
@@ -350,7 +390,13 @@ export default function GroupChatInput({
             <Square className="w-5 h-5" />
           </button>
         ) : text.trim() ? (
-          <button onClick={handleSend} disabled={disabled || uploading} className="p-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white transition">
+          <button
+            onClick={handleSend}
+            disabled={disabled || uploading}
+            className={`p-2 rounded-xl disabled:opacity-50 text-white transition ${
+              isImportant ? 'bg-red-500 hover:bg-red-600' : 'bg-orange-500 hover:bg-orange-600'
+            }`}
+          >
             <Send className="w-5 h-5" />
           </button>
         ) : (
