@@ -78,7 +78,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const isCallRinging = groupCallState.status === 'ringing' && groupCallState.groupId === groupId;
 
   // Socket
-  const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId, {
+  const { emitGroupTyping } = useGroupSocket(groupId, {
     onPollData: (pollId, poll) => {
       // Preserve myVote from existing cache — re-emitted polls from backend don't carry myVote
       setPollCache((prev) => ({
@@ -114,8 +114,10 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
 
   // Scroll
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const prevGroupIdRef = useRef<string | null>(null);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    messagesEndRef.current?.scrollIntoView({ behavior });
   }, []);
 
   const scrollToMessage = useCallback((messageId: string) => {
@@ -127,7 +129,13 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     }
   }, []);
 
-  useEffect(() => { scrollToBottom(); }, [activeMessages.length, scrollTriggerRef.current]);
+  // Instant jump when switching to a different group or when messages first load
+  useEffect(() => {
+    if (activeMessages.length === 0) return;
+    const isGroupSwitch = prevGroupIdRef.current !== groupId;
+    prevGroupIdRef.current = groupId;
+    scrollToBottom(isGroupSwitch ? 'auto' : 'smooth');
+  }, [groupId, activeMessages.length]);
 
   // Mark as read on mount + when new foreign message arrives
   const lastReadRef = useRef<string | null>(null);
