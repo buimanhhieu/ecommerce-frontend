@@ -62,7 +62,7 @@ const GroupConversationItem: React.FC<Props> = ({ group, isActive, onClick }) =>
           <p className={`text-sm font-semibold truncate ${isActive ? 'text-orange-600' : 'text-gray-900'}`}>
             {group.name}
           </p>
-          <span className="text-[11px] text-gray-400 shrink-0">{timeAgo(group.updatedAt)}</span>
+          <span className="text-[11px] text-gray-400 shrink-0">{timeAgo(group.lastMessageAt || group.updatedAt)}</span>
         </div>
         <div className="flex items-center justify-between gap-1 mt-0.5">
           <p className="text-xs text-gray-500 truncate">{group.memberCount} thành viên</p>

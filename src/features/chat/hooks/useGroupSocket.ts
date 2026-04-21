@@ -37,9 +37,14 @@ export function useGroupGlobalSocket() {
 
     // Global: receives new_group_message from user personal room for ALL groups.
     const onNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
-      const { addGroupMessage, upsertGroup } = useGroupStore.getState();
+      console.log('[socket] new_group_message received', data.groupId, data.message?.messageId);
+      const { addGroupMessage } = useGroupStore.getState();
+      // Add to message store so GroupChatWindow renders immediately
       addGroupMessage(data.groupId, data.message);
-      upsertGroup({ groupId: data.groupId, lastMessageAt: data.message.createdAt } as never);
+      // Invalidate group list so sidebar timestamp + unread badge refresh
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+      // Also invalidate messages query so GroupChatWindow refetches if needed
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'messages'] });
     };
 
     socket.on('group_created', onGroupCreated);
