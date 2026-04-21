@@ -28,6 +28,7 @@ import CreateReminderModal from './CreateReminderModal';
 import GroupVideoCallModal from './GroupVideoCallModal';
 import GroupIncomingCallNotification from './GroupIncomingCallNotification';
 import ContactPickerModal from './ContactPickerModal';
+import GroupForwardModal from './GroupForwardModal';
 import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/group';
 
 interface Props {
@@ -67,6 +68,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [showPoll, setShowPoll] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [replyingTo, setReplyingTo] = useState<GroupMessage | null>(null);
+  const [forwardingMsg, setForwardingMsg] = useState<GroupMessage | null>(null);
   const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
@@ -139,6 +141,8 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     if (activeMessages.length === 0) return;
     const isGroupSwitch = prevGroupIdRef.current !== groupId;
     prevGroupIdRef.current = groupId;
+    // Always instant-scroll on group switch (so new messages are visible immediately)
+    // Smooth-scroll only for new messages while already in this group
     scrollToBottom(isGroupSwitch ? 'auto' : 'smooth');
   }, [groupId, activeMessages.length]);
 
@@ -304,6 +308,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
                     onPin={(id) => pinMessage.mutate(id)}
                     onUnpin={(id) => unpinMessage.mutate(id)}
                     onReply={(m) => setReplyingTo(m)}
+                    onForward={(m) => setForwardingMsg(m)}
                     onStartDM={onStartDM}
                   />
                 </div>
@@ -418,6 +423,15 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           userId={viewProfileUserId}
           onClose={() => setViewProfileUserId(null)}
           onStartDM={onStartDM}
+        />
+      )}
+
+      {/* Forward Message Modal */}
+      {forwardingMsg && (
+        <GroupForwardModal
+          message={forwardingMsg}
+          currentGroupId={groupId}
+          onClose={() => setForwardingMsg(null)}
         />
       )}
 

@@ -254,7 +254,7 @@ export default function GroupChatInput({
         onCancel={handleEditorCancel}
       />
     )}
-    <div className="border-t border-gray-100 bg-white px-3 py-2 shrink-0">
+    <div className="border-t border-gray-100 bg-white px-3 py-2 shrink-0 relative">
       {/* Important badge */}
       {isImportant && (
         <div className="flex items-center gap-1.5 mb-1.5 px-2 py-1 bg-red-50 border border-red-200 rounded-lg">

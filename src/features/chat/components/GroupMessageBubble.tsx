@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock, Crown, Shield } from 'lucide-react';
+import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock, Crown, Shield, Forward } from 'lucide-react';
 import type { GroupMessage, GroupMember, Poll, GroupRole } from '../types/group';
 
 function formatCallDuration(seconds: number): string {
@@ -283,6 +283,7 @@ interface Props {
   onPin: (messageId: string) => void;
   onUnpin: (messageId: string) => void;
   onReply: (message: GroupMessage) => void;
+  onForward?: (message: GroupMessage) => void;
   onStartDM?: (userId: string) => void;
 }
 
@@ -399,6 +400,7 @@ export default function GroupMessageBubble({
   onPin,
   onUnpin,
   onReply,
+  onForward,
   onStartDM,
 }: Props) {
   const [showEmoji, setShowEmoji] = useState(false);
@@ -506,7 +508,16 @@ export default function GroupMessageBubble({
                       <MoreHorizontal className="w-3.5 h-3.5" />
                     </button>
                     {showMenu && (
-                      <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[130px]`}>
+                      <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[140px]`}>
+                        {onForward && !message.recalled && (
+                          <button
+                            onClick={() => { onForward(message); setShowMenu(false); }}
+                            className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
+                          >
+                            <Forward className="w-3.5 h-3.5" />
+                            Chuyển tiếp
+                          </button>
+                        )}
                         <button
                           onClick={() => { onDelete(message.messageId); setShowMenu(false); }}
                           className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 text-red-500 flex items-center gap-2"
@@ -582,7 +593,7 @@ export default function GroupMessageBubble({
                   <MoreHorizontal className="w-3.5 h-3.5" />
                 </button>
                 {showMenu && (
-                  <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[130px]`}>
+                  <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[140px]`}>
                     {canManage && (
                       <button
                         onClick={() => { message.isPinned ? onUnpin(message.messageId) : onPin(message.messageId); setShowMenu(false); }}
@@ -590,6 +601,15 @@ export default function GroupMessageBubble({
                       >
                         <Pin className="w-3.5 h-3.5" />
                         {message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
+                      </button>
+                    )}
+                    {onForward && !message.recalled && (
+                      <button
+                        onClick={() => { onForward(message); setShowMenu(false); }}
+                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
+                      >
+                        <Forward className="w-3.5 h-3.5" />
+                        Chuyển tiếp
                       </button>
                     )}
                     {canRecall && (
