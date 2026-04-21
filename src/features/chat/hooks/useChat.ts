@@ -90,8 +90,13 @@ export function useDeleteConversation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (conversationId: string) => chatService.deleteConversation(conversationId),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+    onSuccess: (_, conversationId) => {
+      // Remove from conversations list cache immediately (don't wait for refetch)
+      qc.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (old) =>
+        old ? old.filter((c) => c.id !== conversationId) : old
+      );
+      // Remove cached messages for this conversation
+      qc.removeQueries({ queryKey: ['chat', 'messages', conversationId] });
     },
     onError: () => toast.error('Không thể xoá cuộc trò chuyện.'),
   });
