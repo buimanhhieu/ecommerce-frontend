@@ -29,12 +29,12 @@ export default function UserProfilePanel({ userId, onClose, onStartDM }: Props) 
     <>
       {/* Backdrop */}
       <div
-        className="absolute inset-0 z-20 bg-black/10"
+        className="fixed inset-0 z-40 bg-black/10"
         onClick={onClose}
       />
 
       {/* Panel */}
-      <div className="absolute right-0 top-0 bottom-0 z-30 w-72 bg-white border-l border-gray-100 shadow-xl flex flex-col animate-in slide-in-from-right duration-200">
+      <div className="fixed right-0 top-0 bottom-0 z-50 w-72 bg-white border-l border-gray-100 shadow-xl flex flex-col animate-in slide-in-from-right duration-200">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
           <span className="text-sm font-semibold text-gray-700">Thông tin cá nhân</span>
