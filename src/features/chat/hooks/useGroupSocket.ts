@@ -11,6 +11,7 @@ import type { GroupMessage, Poll, PollOption } from '../types/group';
  */
 export function useGroupGlobalSocket() {
   const qc = useQueryClient();
+  const { upsertGroup, addGroupMessage } = useGroupStore();
 
   useEffect(() => {
     const socket = getSocket();
@@ -35,18 +36,33 @@ export function useGroupGlobalSocket() {
       useGroupStore.getState().removeGroup(data.groupId);
     };
 
+    // Bug 4+5: handle new group messages globally so:
+    // - sidebar lastMessageAt updates immediately (no reload needed)
+    // - messages are added to store even when user is in a different chat
+    const onNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
+      // Update message store so group chat is real-time globally
+      addGroupMessage(data.groupId, data.message);
+      // Update lastMessageAt in group store so sidebar time is correct immediately
+      upsertGroup({
+        groupId: data.groupId,
+        lastMessageAt: data.message.createdAt,
+      } as never);
+    };
+
     socket.on('group_created', onGroupCreated);
     socket.on('group_member_added', onMemberAdded);
     socket.on('group_member_removed', onMemberRemoved);
     socket.on('group_deleted', onGroupDeleted);
+    socket.on('new_group_message', onNewGroupMessage);
 
     return () => {
       socket.off('group_created', onGroupCreated);
       socket.off('group_member_added', onMemberAdded);
       socket.off('group_member_removed', onMemberRemoved);
       socket.off('group_deleted', onGroupDeleted);
+      socket.off('new_group_message', onNewGroupMessage);
     };
-  }, [qc]);
+  }, [qc, upsertGroup, addGroupMessage]);
 }
 
 interface GroupSocketCallbacks {
