@@ -98,9 +98,10 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
 
     const handleNewMessage = (data: { message: Record<string, unknown> }) => {
       const raw = data?.message ?? (data as unknown as Record<string, unknown>);
+      const msgConvId = (raw.conversationId ?? conversationId) as string;
       const message: Message = {
         id: (raw.id ?? raw.messageId ?? '') as string,
-        conversationId: raw.conversationId as string | undefined,
+        conversationId: msgConvId,
         senderId: (raw.senderId ?? '') as string,
         type: (raw.type ?? 'TEXT') as MessageType,
         content: (raw.content ?? '') as string,
@@ -108,7 +109,10 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
         reactions: (raw.reactions ?? {}) as Record<string, string[]>,
         createdAt: (raw.createdAt ?? new Date().toISOString()) as string,
       };
-      addMessage(conversationId, message);
+      // Only add to store if it actually belongs to this conversation
+      if (msgConvId === conversationId) {
+        addMessage(conversationId, message);
+      }
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
     };
 
