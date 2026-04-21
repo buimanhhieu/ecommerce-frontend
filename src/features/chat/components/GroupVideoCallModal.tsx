@@ -7,6 +7,7 @@ interface Props {
   participants: Record<string, GroupParticipant>;
   groupName: string;
   callType: 'video' | 'audio';
+  localUserName?: string;
   onHangUp: () => void;
   onToggleMute: () => void;
   onToggleCamera: () => void;
@@ -47,6 +48,7 @@ const GroupVideoCallModal: React.FC<Props> = ({
   participants,
   groupName,
   callType,
+  localUserName = 'Bạn',
   onHangUp,
   onToggleMute,
   onToggleCamera,
@@ -118,9 +120,9 @@ const GroupVideoCallModal: React.FC<Props> = ({
             ) : (
               <div className="flex flex-col items-center gap-2">
                 <div className="w-14 h-14 rounded-full bg-orange-500/70 flex items-center justify-center text-2xl font-bold text-white">
-                  B
+                  {(localUserName).charAt(0).toUpperCase()}
                 </div>
-                <span className="text-gray-400 text-xs">Bạn</span>
+                <span className="text-gray-400 text-xs">{localUserName}</span>
               </div>
             )}
             {cameraOff && (
@@ -129,7 +131,7 @@ const GroupVideoCallModal: React.FC<Props> = ({
               </div>
             )}
             <div className="absolute bottom-2 left-2 bg-black/50 rounded px-2 py-0.5 text-white text-[10px]">
-              Bạn {muted && '🔇'}
+              {localUserName} {muted && '🔇'}
             </div>
           </div>
 

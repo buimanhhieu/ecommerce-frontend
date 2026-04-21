@@ -426,6 +426,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           participants={participants}
           groupName={group.name}
           callType={groupCallState.callType}
+          localUserName={user?.fullName || user?.email || 'Bạn'}
           onHangUp={cleanupGroupCall}
           onToggleMute={toggleMute}
           onToggleCamera={toggleCamera}
