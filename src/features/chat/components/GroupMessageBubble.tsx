@@ -156,17 +156,25 @@ function PollCard({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-2 border-t border-gray-50 flex items-center justify-between">
-        <span className="text-[10px] text-gray-400 flex items-center gap-1">
-          <Users className="w-3 h-3" /> {totalVotes} lượt bình chọn
-        </span>
-        {hasVoted && !isClosed && (
-          <button
-            onClick={(e) => { e.stopPropagation(); onUnvote?.(pollId); }}
-            className="text-[10px] text-orange-500 hover:text-orange-700 font-medium"
-          >
-            Bỏ phiếu
-          </button>
+      <div className="px-4 py-2 border-t border-gray-50">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-gray-400 flex items-center gap-1">
+            <Users className="w-3 h-3" /> {totalVotes} lượt bình chọn
+          </span>
+          {hasVoted && !isClosed && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onUnvote?.(pollId); }}
+              className="text-[10px] text-orange-500 hover:text-orange-700 font-medium"
+            >
+              Bỏ phiếu
+            </button>
+          )}
+        </div>
+        {poll.autoCloseAt && !isClosed && (
+          <p className="text-[10px] text-gray-400 mt-1 flex items-center gap-1">
+            <Clock className="w-3 h-3" />
+            Kết thúc lúc {new Date(poll.autoCloseAt).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+          </p>
         )}
       </div>
     </div>

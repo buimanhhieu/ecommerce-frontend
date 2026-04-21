@@ -6,7 +6,7 @@ const BASE = '/api/chat/groups';
 export const pollService = {
   createPoll: async (
     groupId: string,
-    payload: { question: string; options: string[]; isMultiple?: boolean }
+    payload: { question: string; options: string[]; isMultiple?: boolean; autoCloseAt?: number | null }
   ): Promise<{ poll: Poll }> => {
     const res = await api.post(`${BASE}/${groupId}/polls`, payload);
     return res.data.data;

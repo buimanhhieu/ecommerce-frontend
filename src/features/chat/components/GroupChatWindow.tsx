@@ -80,7 +80,11 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   // Socket
   const { emitGroupTyping, scrollTriggerRef } = useGroupSocket(groupId, {
     onPollData: (pollId, poll) => {
-      setPollCache((prev) => ({ ...prev, [pollId]: poll }));
+      // Preserve myVote from existing cache — re-emitted polls from backend don't carry myVote
+      setPollCache((prev) => ({
+        ...prev,
+        [pollId]: { ...poll, myVote: prev[pollId]?.myVote ?? poll.myVote },
+      }));
     },
     onPollUpdated: (_, pollId, options, closed) => {
       setPollCache((prev) => {

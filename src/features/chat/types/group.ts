@@ -89,6 +89,7 @@ export interface Poll {
   createdBy: string;
   createdAt: string;
   closedAt?: string | null;
+  autoCloseAt?: number | null; // epoch ms, optional deadline
   /** Populated by getPoll endpoint — optionIds the current user has voted */
   myVote?: string[];
 }

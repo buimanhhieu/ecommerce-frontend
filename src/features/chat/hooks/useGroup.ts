@@ -266,7 +266,7 @@ export function usePolls(groupId: string | null) {
 
 export function useCreatePoll(groupId: string) {
   return useMutation({
-    mutationFn: (payload: { question: string; options: string[]; isMultiple?: boolean }) =>
+    mutationFn: (payload: { question: string; options: string[]; isMultiple?: boolean; autoCloseAt?: number | null }) =>
       pollService.createPoll(groupId, payload),
     onError: (err: Error) => toast.error(err.message),
   });

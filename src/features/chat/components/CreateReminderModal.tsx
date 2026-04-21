@@ -10,6 +10,17 @@ interface Props {
   onClose: () => void;
 }
 
+const QUICK_TIMES: { label: string; minutes: number }[] = [
+  { label: '30 phút', minutes: 30 },
+  { label: '1 tiếng', minutes: 60 },
+  { label: '2 tiếng', minutes: 120 },
+  { label: '3 tiếng', minutes: 180 },
+  { label: '6 tiếng', minutes: 360 },
+  { label: 'Ngày mai', minutes: 24 * 60 },
+  { label: '3 ngày', minutes: 3 * 24 * 60 },
+  { label: 'Tuần sau', minutes: 7 * 24 * 60 },
+];
+
 export default function CreateReminderModal({ groupId, members, profileCache = {}, onClose }: Props) {
   const [title, setTitle] = useState('');
   const [datetime, setDatetime] = useState('');
@@ -18,6 +29,19 @@ export default function CreateReminderModal({ groupId, members, profileCache = {
 
   const toggle = (uid: string) =>
     setSelectedMembers((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]);
+
+  const applyQuick = (minutes: number) => {
+    // For "Ngày mai" snap to same time tomorrow, others offset from now
+    let d: Date;
+    if (minutes === 24 * 60) {
+      d = new Date();
+      d.setDate(d.getDate() + 1);
+      // keep current HH:MM
+    } else {
+      d = new Date(Date.now() + minutes * 60000);
+    }
+    setDatetime(d.toISOString().slice(0, 16));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,6 +54,8 @@ export default function CreateReminderModal({ groupId, members, profileCache = {
     );
   };
 
+  const minDatetime = new Date(Date.now() + 60000).toISOString().slice(0, 16);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden">
@@ -41,6 +67,7 @@ export default function CreateReminderModal({ groupId, members, profileCache = {
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+          {/* Title */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-gray-600">Tiêu đề *</label>
             <input
@@ -52,18 +79,35 @@ export default function CreateReminderModal({ groupId, members, profileCache = {
             />
           </div>
 
-          <div className="space-y-1.5">
+          {/* Datetime with quick presets */}
+          <div className="space-y-2">
             <label className="text-xs font-medium text-gray-600">Thời gian *</label>
+
+            {/* Quick preset chips */}
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_TIMES.map((p) => (
+                <button
+                  key={p.minutes}
+                  type="button"
+                  onClick={() => applyQuick(p.minutes)}
+                  className="text-[11px] px-2.5 py-1 rounded-lg border border-orange-200 text-orange-600 hover:bg-orange-50 font-medium transition"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
             <input
               type="datetime-local"
               value={datetime}
               onChange={(e) => setDatetime(e.target.value)}
-              min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
+              min={minDatetime}
               className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
               required
             />
           </div>
 
+          {/* Members */}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-gray-600">Nhắc thành viên</label>
             <div className="max-h-40 overflow-y-auto space-y-0.5 border border-gray-100 rounded-xl p-1">
