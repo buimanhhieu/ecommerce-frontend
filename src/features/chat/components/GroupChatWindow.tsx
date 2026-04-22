@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
@@ -418,9 +419,10 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="rounded-full bg-orange-500 px-4 py-2 text-sm font-medium text-white shadow-lg transition hover:bg-orange-600"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-200 text-black shadow-lg transition hover:bg-gray-300"
+              aria-label="Xuống tin nhắn mới nhất"
             >
-              Tin nhắn mới nhất
+              <ChevronDown className="h-6 w-6" />
             </button>
           </div>
         )}
