@@ -292,6 +292,39 @@ function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
+function getReplyPreview(replyTo: GroupMessage['replyTo']) {
+  if (!replyTo) return '';
+
+  if (typeof replyTo.content === 'string' && replyTo.content.trim()) {
+    return replyTo.content.slice(0, 60);
+  }
+
+  switch (replyTo.type) {
+    case 'IMAGE':
+      return '[Hinh anh]';
+    case 'VIDEO':
+      return '[Video]';
+    case 'AUDIO':
+      return '[Am thanh]';
+    case 'PDF':
+      return '[PDF]';
+    case 'POLL':
+      return '[Binh chon]';
+    case 'REMINDER':
+      return '[Nhac hen]';
+    case 'CALL':
+      return '[Cuoc goi]';
+    case 'CONTACT':
+      return '[Lien he]';
+    case 'GIF':
+      return '[GIF]';
+    case 'SYSTEM':
+      return '[Thong bao he thong]';
+    default:
+      return '[Tin nhan]';
+  }
+}
+
 function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean, ctx: RenderContext = {}) {
   if (msg.recalled) {
     return <span className="text-xs text-gray-400 italic">Tin nhắn đã thu hồi</span>;
@@ -419,6 +452,11 @@ export default function GroupMessageBubble({
   );
 
   const ctx: RenderContext = { pollCache, onVote, onUnvote, onStartDM, profileCache };
+  const replyTo = message.replyTo ?? null;
+  const replySenderName = replyTo
+    ? members.find((m) => m.userId === replyTo.senderId)?.nickname || profileCache?.[replyTo.senderId]?.name || 'Ai do'
+    : '';
+  const replyPreview = getReplyPreview(replyTo);
 
   // SYSTEM messages render as a centered pill — no bubble chrome
   if (message.type === 'SYSTEM') {
@@ -469,13 +507,13 @@ export default function GroupMessageBubble({
         )}
 
         {/* Reply preview */}
-        {message.replyTo && (
+        {message.replyTo ? (
           <div className={`text-xs px-2 py-1 mb-1 rounded-lg border-l-2 border-orange-400 bg-orange-50 text-gray-500 max-w-full truncate ${isOwn ? 'text-right' : ''}`}>
             <span className="font-semibold text-orange-500">
-              {members.find((m) => m.userId === message.replyTo!.senderId)?.nickname || 'Ai đó'}
-            </span>: {message.replyTo.content.slice(0, 60)}
+              {replySenderName}
+            </span>: {message.replyTo.content?.slice(0, 60) || ''}
           </div>
-        )}
+        ) : null}
 
         {/* Bubble */}
         <div className="relative">

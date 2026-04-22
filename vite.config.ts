@@ -18,6 +18,7 @@ export default defineConfig({
     include: ['sockjs-client', '@stomp/stompjs'],
   },
   server: {
+    host: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8080',
