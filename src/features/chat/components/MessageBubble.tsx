@@ -528,7 +528,12 @@ const MessageBubble: React.FC<Props> = ({
         );
       case 'FRIEND_ACCEPT':
         return <FriendAcceptCard isMine={isMine} />;
-      default:
+      default: {
+        let safeContent = message.content;
+        if (typeof safeContent === 'object') {
+          console.error('CRITICAL: message.content is an object!', safeContent);
+          safeContent = JSON.stringify(safeContent);
+        }
         return (
           <div
             className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-sm whitespace-pre-wrap break-words max-w-[280px] ${
@@ -537,9 +542,10 @@ const MessageBubble: React.FC<Props> = ({
                 : 'bg-white text-gray-800 border border-gray-100 rounded-bl-none'
             }`}
           >
-            {highlightText(message.content, searchQuery ?? '')}
+            {highlightText(safeContent, searchQuery ?? '')}
           </div>
         );
+      }
     }
   };
 

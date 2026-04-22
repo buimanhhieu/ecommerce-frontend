@@ -361,6 +361,15 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
       );
     case 'POLL': {
       const poll = ctx.pollCache?.[msg.content];
+      if (poll) {
+        poll.options = poll.options.map(opt => {
+          if (typeof opt.text === 'object') {
+            console.error('POLL OPTION TEXT IS OBJECT:', opt.text);
+            return { ...opt, text: JSON.stringify(opt.text) };
+          }
+          return opt;
+        });
+      }
       return (
         <PollCard
           message={msg}
@@ -377,14 +386,22 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
     case 'CALL':
       return <GroupCallCard content={msg.content} isOwn={isOwn} />;
     case 'SYSTEM':
-      return <span className="text-xs text-gray-400 italic">{msg.content}</span>;
+      const sysContent = typeof msg.content === 'object' ? JSON.stringify(msg.content) : msg.content;
+      return <span className="text-xs text-gray-400 italic">{sysContent}</span>;
     default: {
       // Important message — big red bold
       const baseClass = msg.important
         ? 'whitespace-pre-wrap break-words text-base font-bold text-red-600'
         : 'whitespace-pre-wrap break-words';
+        
+      let safeContent = msg.content;
+      if (typeof msg.content === 'object') {
+        console.error('CRITICAL: msg.content is an object!', msg.content);
+        safeContent = JSON.stringify(msg.content);
+      }
+      
       // Parse @mentions — resolve display name: nickname > profileCache.name > userId
-      if (!msg.mentions?.length) return <span className={baseClass}>{msg.content}</span>;
+      if (!msg.mentions?.length) return <span className={baseClass}>{safeContent}</span>;
       const mentionIds = new Set(msg.mentions);
       const memberNameMap = Object.fromEntries(
         members.map((m) => [
@@ -392,11 +409,11 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
           m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
         ])
       );
-      const parts = msg.content.split(/(@\S+)/g);
+      const parts = typeof safeContent === 'string' ? safeContent.split(/(@\S+)/g) : [safeContent];
       return (
         <span className={baseClass}>
           {parts.map((part, i) => {
-            if (!part.startsWith('@')) return part;
+            if (typeof part !== 'string' || !part.startsWith('@')) return part;
             // Try to match by display name or userId
             const afterAt = part.slice(1);
             // Find member whose display name or userId matches
@@ -511,7 +528,11 @@ export default function GroupMessageBubble({
           <div className={`text-xs px-2 py-1 mb-1 rounded-lg border-l-2 border-orange-400 bg-orange-50 text-gray-500 max-w-full truncate ${isOwn ? 'text-right' : ''}`}>
             <span className="font-semibold text-orange-500">
               {replySenderName}
-            </span>: {message.replyTo.content?.slice(0, 60) || ''}
+            </span>: {typeof message.replyTo.content === 'string' 
+                ? message.replyTo.content.slice(0, 60) 
+                : typeof message.replyTo.content === 'object' 
+                  ? JSON.stringify(message.replyTo.content).slice(0, 60) 
+                  : ''}
           </div>
         ) : null}
 
