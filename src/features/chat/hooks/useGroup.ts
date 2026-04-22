@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { groupService } from '../services/groupService';
 import { groupMessageService } from '../services/groupMessageService';
@@ -160,17 +160,27 @@ export function useUpdateNickname(groupId: string) {
 
 export function useGroupMessages(groupId: string | null) {
   const setGroupMessages = useGroupStore((s) => s.setGroupMessages);
+  const prependGroupMessages = useGroupStore((s) => s.prependGroupMessages);
 
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['group', groupId, 'messages'],
-    queryFn: async () => {
-      const data = await groupMessageService.getGroupMessages(groupId!, { limit: 50 });
-      // Always sync server data into store — store is source of truth for UI
-      if (groupId) setGroupMessages(groupId, data.messages ?? []);
+    queryFn: async ({ pageParam }) => {
+      const data = await groupMessageService.getGroupMessages(groupId!, { 
+        limit: 50, 
+        lastKey: pageParam as string | undefined 
+      });
+      if (!pageParam) {
+        if (groupId) setGroupMessages(groupId, data.messages ?? []);
+      } else {
+        if (groupId) prependGroupMessages(groupId, data.messages ?? []);
+      }
       return data;
     },
+    getNextPageParam: (lastPage) => lastPage.nextKey || undefined,
+    initialPageParam: null as string | null | undefined,
     enabled: !!groupId,
-    // Do NOT use select — component reads from store directly
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }
 

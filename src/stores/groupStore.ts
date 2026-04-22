@@ -21,6 +21,7 @@ interface GroupState {
   setGroups: (groups: Group[]) => void;
 
   setGroupMessages: (groupId: string, messages: GroupMessage[]) => void;
+  prependGroupMessages: (groupId: string, messages: GroupMessage[]) => void;
   addGroupMessage: (groupId: string, message: GroupMessage) => void;
   recallGroupMessage: (groupId: string, messageId: string) => void;
   deleteGroupMessage: (groupId: string, messageId: string) => void;
@@ -69,6 +70,16 @@ export const useGroupStore = create<GroupState>((set) => ({
     set((state) => ({
       groupMessages: { ...state.groupMessages, [groupId]: messages },
     })),
+
+  prependGroupMessages: (groupId, newMessages) =>
+    set((state) => {
+      const existing = state.groupMessages[groupId] ?? [];
+      const existingIds = new Set(existing.map((m) => m.messageId));
+      const toAdd = newMessages.filter((m) => !existingIds.has(m.messageId));
+      return {
+        groupMessages: { ...state.groupMessages, [groupId]: [...toAdd, ...existing] },
+      };
+    }),
 
   addGroupMessage: (groupId, message) =>
     set((state) => {

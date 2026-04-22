@@ -74,6 +74,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
   const [pollCache, setPollCache] = useState<Record<string, Poll>>({});
   const [showContactPicker, setShowContactPicker] = useState(false);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
 
   // Group call
   const groupCallState = useGroupCallStore();
@@ -100,7 +101,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   });
 
   // Data — useGroupMessages syncs server data into store; store is single source of truth
-  useGroupMessages(groupId);
+  const { fetchNextPage, hasNextPage, isFetchingNextPage } = useGroupMessages(groupId);
   const { data: members = [] } = useGroupMembers(groupId);
   const { data: pins = [] } = usePinnedMessages(groupId);
   const activeMessages = useGroupStore((s) => s.groupMessages[groupId] ?? []);
@@ -120,11 +121,22 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const markAsRead = useMarkGroupAsRead(groupId);
 
   // Scroll
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const prevGroupIdRef = useRef<string | null>(null);
+  const prevMessageStateRef = useRef<{ groupId: string | null; lastMessageId: string | null }>({
+    groupId: null,
+    lastMessageId: null,
+  });
+
+  const isNearBottom = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return true;
+    return container.scrollHeight - (container.scrollTop + container.clientHeight) < 120;
+  }, []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
+    setShowJumpToLatest(false);
   }, []);
 
   const scrollToMessage = useCallback((messageId: string) => {
@@ -137,14 +149,44 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   }, []);
 
   // Instant jump when switching to a different group or when messages first load
+  const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
+    const target = e.currentTarget;
+    const nearBottom = target.scrollHeight - (target.scrollTop + target.clientHeight) < 120;
+    if (nearBottom) setShowJumpToLatest(false);
+    if (target.scrollTop < 50 && hasNextPage && !isFetchingNextPage) {
+      const scrollHeightBefore = target.scrollHeight;
+      const scrollTopBefore = target.scrollTop;
+      await fetchNextPage();
+      requestAnimationFrame(() => {
+        const scrollHeightAfter = target.scrollHeight;
+        target.scrollTop = scrollHeightAfter - scrollHeightBefore + scrollTopBefore;
+      });
+    }
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+
+  const lastMessageId = activeMessages[activeMessages.length - 1]?.messageId ?? null;
   useEffect(() => {
-    if (activeMessages.length === 0) return;
-    const isGroupSwitch = prevGroupIdRef.current !== groupId;
-    prevGroupIdRef.current = groupId;
-    // Always instant-scroll on group switch (so new messages are visible immediately)
-    // Smooth-scroll only for new messages while already in this group
-    scrollToBottom(isGroupSwitch ? 'auto' : 'smooth');
-  }, [groupId, activeMessages.length]);
+    if (activeMessages.length === 0 || !lastMessageId) return;
+
+    const prev = prevMessageStateRef.current;
+    const isGroupSwitch = prev.groupId !== groupId;
+    const hasNewLatestMessage = prev.lastMessageId !== null && prev.lastMessageId !== lastMessageId;
+
+    prevMessageStateRef.current = { groupId, lastMessageId };
+
+    if (isGroupSwitch || prev.lastMessageId === null) {
+      scrollToBottom('auto');
+      return;
+    }
+
+    if (!hasNewLatestMessage) return;
+
+    if (isNearBottom()) {
+      scrollToBottom('smooth');
+    } else {
+      setShowJumpToLatest(true);
+    }
+  }, [groupId, activeMessages.length, isNearBottom, lastMessageId, scrollToBottom]);
 
   // Mark as read on mount + when new foreign message arrives
   const lastReadRef = useRef<string | null>(null);
@@ -274,7 +316,16 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
         />
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 py-3">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto px-4 py-3"
+          onScroll={handleScroll}
+        >
+          {isFetchingNextPage && (
+            <div className="flex justify-center py-4">
+              <div className="w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          )}
           {groupMessagesByDate(activeMessages).map((group) => (
             <div key={group.date}>
               <div className="flex items-center gap-2 my-3">
@@ -361,6 +412,18 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
 
           <div ref={messagesEndRef} />
         </div>
+
+        {showJumpToLatest && (
+          <div className="absolute bottom-24 right-6 z-10">
+            <button
+              type="button"
+              onClick={() => scrollToBottom('smooth')}
+              className="rounded-full bg-orange-500 px-4 py-2 text-sm font-medium text-white shadow-lg transition hover:bg-orange-600"
+            >
+              Tin nhắn mới nhất
+            </button>
+          </div>
+        )}
 
         {/* Input */}
         <GroupChatInput
