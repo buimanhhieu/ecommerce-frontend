@@ -6,8 +6,8 @@ export const getSocket = (): Socket => {
   if (!socket) {
     socket = io(import.meta.env.VITE_SOCKET_URL, {
       auth: { token: localStorage.getItem('access_token') },
-      // Start with polling for cloudflare tunnel compatibility, upgrade to websocket
-      transports: ['polling', 'websocket'],
+      // Start with websocket directly to avoid HTTP polling rate limits from localhost.run
+      transports: ['websocket'],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
