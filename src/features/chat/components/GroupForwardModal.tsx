@@ -43,7 +43,11 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
         // Resolve real names for each conversation's other participant
         const convTargets = await Promise.all(
           (conversations as Conversation[]).map(async (c) => {
-            const otherId = isSeller ? c.userId : c.sellerId;
+            // Find the participant that is NOT the current user
+            let otherId = c.participants?.find((id) => id !== user?.id);
+            if (!otherId) {
+              otherId = c.userId === user?.id ? c.sellerId : c.userId;
+            }
             let label = otherId ?? c.id;
             let avatarUrl: string | undefined;
             if (otherId) {

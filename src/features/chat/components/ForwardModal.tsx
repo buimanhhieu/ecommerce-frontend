@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Forward, Search } from 'lucide-react';
+import { useAuthStore } from '@/stores/authStore';
 import type { Conversation, Message } from '../types';
 
 interface Props {
@@ -21,6 +22,7 @@ const ForwardModal: React.FC<Props> = ({
   onForward,
   onClose,
 }) => {
+  const user = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -29,7 +31,10 @@ const ForwardModal: React.FC<Props> = ({
 
   const filtered = targets.filter((conv) => {
     if (!search.trim()) return true;
-    const otherId = isSeller ? conv.userId : conv.sellerId;
+    let otherId = conv.participants?.find((id) => id !== user?.id);
+    if (!otherId) {
+      otherId = conv.userId === user?.id ? conv.sellerId : conv.userId;
+    }
     const name = (otherId ? profileCache[otherId]?.fullName : undefined) ?? '';
     return name.toLowerCase().includes(search.toLowerCase());
   });
@@ -96,7 +101,10 @@ const ForwardModal: React.FC<Props> = ({
             <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào khác</p>
           ) : (
             filtered.map((conv) => {
-              const otherId = isSeller ? conv.userId : conv.sellerId;
+              let otherId = conv.participants?.find((id) => id !== user?.id);
+              if (!otherId) {
+                otherId = conv.userId === user?.id ? conv.sellerId : conv.userId;
+              }
               const profile = otherId ? profileCache[otherId] : undefined;
               const name = profile?.fullName ?? (isSeller ? 'Người mua' : 'Người bán');
               const isSelected = selected === conv.id;
