@@ -9,6 +9,7 @@ interface Props {
   onClick: () => void;
   otherParticipantName?: string;
   otherParticipantAvatar?: string;
+  isOnline?: boolean;
 }
 
 function timeAgo(ts?: string | number): string {
@@ -33,6 +34,7 @@ const ConversationItem: React.FC<Props> = ({
   onClick,
   otherParticipantName,
   otherParticipantAvatar,
+  isOnline = false,
 }) => {
   const user = useAuthStore((s) => s.user);
   const isSeller = user?.role?.toUpperCase() === 'SELLER';
@@ -60,8 +62,9 @@ const ConversationItem: React.FC<Props> = ({
             <span className="text-base">{initial}</span>
           )}
         </div>
-        {/* Online dot */}
-        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-white rounded-full" />
+        {isOnline && (
+          <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-white rounded-full" />
+        )}
       </div>
 
       {/* Info */}

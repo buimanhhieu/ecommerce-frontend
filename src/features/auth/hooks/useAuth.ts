@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { useAuthStore } from '@/stores/authStore';
 import { AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
+import { disconnectSocket } from '@/lib/socket';
+import { disconnectStomp } from '@/lib/stompClient';
 
 export const useLogin = () => {
   const setUser = useAuthStore((state) => state.setUser);
@@ -30,6 +32,8 @@ export const useLogout = () => {
   const qc = useQueryClient();
 
   const clearAllCache = () => {
+    disconnectSocket();
+    disconnectStomp();
     logoutStore(); // xóa auth-storage trong localStorage (bao gồm avatarUrl)
     qc.removeQueries({ queryKey: ['cart'] });
     qc.removeQueries({ queryKey: ['user'] }); // xóa cache profile

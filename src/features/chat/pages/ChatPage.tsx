@@ -8,6 +8,7 @@ import { useGroupStore } from '@/stores/groupStore';
 import { getSocket } from '@/lib/socket';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
+import { usePresenceSocket } from '../hooks/usePresenceSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
 import { useGroupCall } from '../hooks/useGroupCall';
 import { chatService } from '../services/chatService';
@@ -70,7 +71,7 @@ export default function ChatPage() {
   const { user, isAuthenticated } = useAuthStore();
   const {
     activeConversationId, setActiveConversation,
-    messages, typingUsers, readState,
+    messages, typingUsers, readState, presenceByUserId,
     recallMessage: storeRecall,
     deleteMessage: storeDelete,
     updateReactions: storeUpdateReactions,
@@ -175,6 +176,19 @@ export default function ChatPage() {
   useEffect(() => {
     if (!isAuthenticated) navigate('/login');
   }, [isAuthenticated, navigate]);
+
+  const isSeller = user?.role?.toUpperCase() === 'SELLER';
+
+  const presenceUserIds = useMemo(() => {
+    return (conversations ?? [])
+      .map((conv: Conversation) => {
+        if (conv.conversationType === 'DIRECT') return conv.sellerId;
+        return isSeller ? conv.userId : conv.sellerId;
+      })
+      .filter((id): id is string => !!id);
+  }, [conversations, isSeller]);
+
+  usePresenceSocket(presenceUserIds);
 
   // Fetch participant profiles
   useEffect(() => {
@@ -381,8 +395,6 @@ export default function ChatPage() {
 
   // Close msg search when conversation changes
   useEffect(() => { setShowMsgSearch(false); setMsgSearchQuery(''); }, [activeConversationId]);
-  const isSeller = user?.role?.toUpperCase() === 'SELLER';
-
   const getOtherParticipantId = (conv?: Conversation) => {
     if (!conv || !user) return undefined;
     // For DIRECT convs: userId=self, sellerId=other (always use sellerId)
@@ -392,6 +404,7 @@ export default function ChatPage() {
   const activeOtherParticipantId = getOtherParticipantId(activeConversation);
   const activeOtherProfile = activeOtherParticipantId ? profileCache[activeOtherParticipantId] : undefined;
   const activeParticipantName = activeOtherProfile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
+  const activeParticipantOnline = activeOtherParticipantId ? !!presenceByUserId[activeOtherParticipantId] : false;
 
   const someoneTyping = Object.entries(typingUsers).some(([uid, typing]) => typing && uid !== user?.id);
   const currentCallGroup = groupCallState.groupId
@@ -498,6 +511,7 @@ export default function ChatPage() {
                     onClick={() => handleSelectConversation(conv.id)}
                     otherParticipantName={otherProfile?.fullName}
                     otherParticipantAvatar={otherProfile?.avatarUrl}
+                    isOnline={!!(otherId && presenceByUserId[otherId])}
                   />
                 );
               }
@@ -562,7 +576,9 @@ export default function ChatPage() {
                     activeParticipantName.charAt(0).toUpperCase()
                   )}
                 </div>
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-white rounded-full" />
+                {activeParticipantOnline && (
+                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-400 border-2 border-white rounded-full" />
+                )}
               </button>
 
               <div className="flex-1 min-w-0">
@@ -576,7 +592,7 @@ export default function ChatPage() {
                   {someoneTyping ? (
                     <span className="text-orange-500 animate-pulse">đang nhập...</span>
                   ) : (
-                    <span>Hoạt động</span>
+                    <span>{activeParticipantOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}</span>
                   )}
                 </p>
               </div>

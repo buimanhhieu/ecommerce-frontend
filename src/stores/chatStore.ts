@@ -18,6 +18,7 @@ interface ChatState {
   activeConversationId: string | null;
   messages: Record<string, Message[]>; // key: conversationId
   typingUsers: Record<string, boolean>; // key: userId
+  presenceByUserId: Record<string, boolean>;
   totalUnreadChat: number;
   // read receipts: conversationId -> Set of userIds who have read
   readState: Record<string, Set<string>>;
@@ -33,6 +34,9 @@ interface ChatState {
   updateReactions: (conversationId: string, messageId: string, reactions: Record<string, string[]>) => void;
   setTyping: (userId: string, isTyping: boolean) => void;
   clearTyping: () => void;
+  setPresence: (userId: string, isOnline: boolean) => void;
+  setPresenceBatch: (presence: Record<string, boolean>) => void;
+  clearPresence: () => void;
   setTotalUnreadChat: (count: number) => void;
   incrementUnreadChat: () => void;
   setRead: (conversationId: string, userId: string) => void;
@@ -59,6 +63,7 @@ export const useChatStore = create<ChatState>()((set) => ({
   activeConversationId: null,
   messages: {},
   typingUsers: {},
+  presenceByUserId: {},
   totalUnreadChat: 0,
   readState: {},
   call: defaultCall,
@@ -116,6 +121,18 @@ export const useChatStore = create<ChatState>()((set) => ({
     })),
 
   clearTyping: () => set({ typingUsers: {} }),
+
+  setPresence: (userId, isOnline) =>
+    set((state) => ({
+      presenceByUserId: { ...state.presenceByUserId, [userId]: isOnline },
+    })),
+
+  setPresenceBatch: (presence) =>
+    set((state) => ({
+      presenceByUserId: { ...state.presenceByUserId, ...presence },
+    })),
+
+  clearPresence: () => set({ presenceByUserId: {} }),
 
   setTotalUnreadChat: (count) => set({ totalUnreadChat: count }),
 
