@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
+import { useGroupCallStore } from '@/stores/groupCallStore';
 import { useGroupStore } from '@/stores/groupStore';
+import { getSocket } from '@/lib/socket';
 import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
+import { useGroupCall } from '../hooks/useGroupCall';
 import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
 import ConversationItem from '../components/ConversationItem';
@@ -20,6 +23,8 @@ import UserProfilePanel from '../components/UserProfilePanel';
 import VideoCallModal from '../components/VideoCallModal';
 import FindFriendModal from '../components/FindFriendModal';
 import CreateGroupModal from '../components/CreateGroupModal';
+import GroupVideoCallModal from '../components/GroupVideoCallModal';
+import GroupIncomingCallNotification from '../components/GroupIncomingCallNotification';
 import { useAcceptFriendRequest } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
 import { useGroupGlobalSocket } from '../hooks/useGroupSocket';
@@ -90,6 +95,7 @@ export default function ChatPage() {
 
   // ── Group state ──
   const { activeGroupId, setActiveGroup } = useGroupStore();
+  const groupCallState = useGroupCallStore();
   const { data: groups = [] } = useMyGroups();
   useGroupGlobalSocket();
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
@@ -128,6 +134,16 @@ export default function ChatPage() {
     toggleMute,
     toggleCamera,
   } = useVideoCall();
+
+  const {
+    localStream: groupLocalStream,
+    participants: groupParticipants,
+    initiateGroupCall,
+    joinGroupCall,
+    cleanupGroupCall,
+    toggleMute: toggleGroupMute,
+    toggleCamera: toggleGroupCamera,
+  } = useGroupCall();
 
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
 
@@ -378,6 +394,9 @@ export default function ChatPage() {
   const activeParticipantName = activeOtherProfile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
 
   const someoneTyping = Object.entries(typingUsers).some(([uid, typing]) => typing && uid !== user?.id);
+  const currentCallGroup = groupCallState.groupId
+    ? groups.find((group) => group.groupId === groupCallState.groupId)
+    : undefined;
 
   // Scroll to bottom when typing indicator appears
   useEffect(() => {
@@ -513,6 +532,9 @@ export default function ChatPage() {
                 const dm = conversations?.find((c) => c.conversationType === 'DIRECT' && (c.sellerId === userId || c.userId === userId));
                 if (dm) setActiveConversation(dm.id);
               }}
+              callDisabled={groupCallState.status !== 'idle'}
+              onAudioCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'audio')}
+              onVideoCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'video')}
             />
           );
         })()}
@@ -819,6 +841,39 @@ export default function ChatPage() {
           callType={call.callType}
           onAccept={() => pendingOfferRef.current && answerCall(pendingOfferRef.current)}
           onReject={rejectCall}
+        />
+      )}
+
+      {groupCallState.status === 'in_call' && (
+        <GroupVideoCallModal
+          localStream={groupLocalStream}
+          participants={groupParticipants}
+          groupName={groupCallState.groupName || currentCallGroup?.name || 'Nhóm chat'}
+          callType={groupCallState.callType}
+          localUserName={user?.fullName || user?.email || 'Bạn'}
+          onHangUp={cleanupGroupCall}
+          onToggleMute={toggleGroupMute}
+          onToggleCamera={toggleGroupCamera}
+        />
+      )}
+
+      {groupCallState.status === 'ringing' && (
+        <GroupIncomingCallNotification
+          onAccept={() => {
+            if (!groupCallState.groupId || !groupCallState.callId) return;
+            setActiveConversation(null);
+            setActiveGroup(groupCallState.groupId);
+            joinGroupCall(groupCallState.groupId, groupCallState.callId, groupCallState.callType);
+          }}
+          onReject={() => {
+            if (groupCallState.groupId && groupCallState.callId) {
+              getSocket()?.emit('group_call_reject', {
+                groupId: groupCallState.groupId,
+                callId: groupCallState.callId,
+              });
+            }
+            groupCallState.endGroupCall();
+          }}
         />
       )}
     </div>

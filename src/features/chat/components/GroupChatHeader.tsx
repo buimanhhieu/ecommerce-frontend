@@ -1,5 +1,5 @@
 
-import { Users, Pin, Settings, Bell, BellOff, Phone, Video } from 'lucide-react';
+import { Users, Pin, Settings, Bell, BellOff, Phone, Video, LogOut } from 'lucide-react';
 import type { Group, GroupMember } from '../types/group';
 
 interface Props {
@@ -7,10 +7,12 @@ interface Props {
   myMember?: GroupMember | null;
   pinnedCount?: number;
   callDisabled?: boolean;
+  leaveDisabled?: boolean;
   onShowMembers: () => void;
   onShowPins: () => void;
   onShowSettings: () => void;
   onShowMute: () => void;
+  onLeaveGroup: () => void;
   onAudioCall: () => void;
   onVideoCall: () => void;
 }
@@ -20,10 +22,12 @@ export default function GroupChatHeader({
   myMember,
   pinnedCount = 0,
   callDisabled = false,
+  leaveDisabled = false,
   onShowMembers,
   onShowPins,
   onShowSettings,
   onShowMute,
+  onLeaveGroup,
   onAudioCall,
   onVideoCall,
 }: Props) {
@@ -103,6 +107,15 @@ export default function GroupChatHeader({
           title={isMuted ? 'Đang tắt thông báo' : 'Tắt thông báo'}
         >
           {isMuted ? <BellOff className="w-4 h-4 text-orange-400" /> : <Bell className="w-4 h-4" />}
+        </button>
+
+        <button
+          onClick={onLeaveGroup}
+          disabled={leaveDisabled}
+          className="p-2 rounded-lg hover:bg-red-50 text-gray-500 hover:text-red-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Rời nhóm"
+        >
+          <LogOut className="w-4 h-4" />
         </button>
 
         {/* Settings — OWNER/DEPUTY only */}

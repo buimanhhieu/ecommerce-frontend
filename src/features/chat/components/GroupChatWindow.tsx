@@ -3,18 +3,15 @@ import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { useGroupStore } from '@/stores/groupStore';
-import { useGroupCallStore } from '@/stores/groupCallStore';
-import { getSocket } from '@/lib/socket';
 import { chatService } from '../services/chatService';
 import { pollService } from '../services/pollService';
 import { userService } from '@/features/user/services/userService';
 import {
   useGroupMessages, useSendGroupMessage, useRecallGroupMessage, useDeleteGroupMessage,
   useAddGroupReaction, usePinMessage, useUnpinMessage, useMarkGroupAsRead,
-  useGroupMembers, usePinnedMessages,
+  useGroupMembers, usePinnedMessages, useLeaveGroup,
 } from '../hooks/useGroup';
 import { useGroupSocket } from '../hooks/useGroupSocket';
-import { useGroupCall } from '../hooks/useGroupCall';
 import GroupChatHeader from './GroupChatHeader';
 import GroupMessageBubble from './GroupMessageBubble';
 import GroupChatInput from './GroupChatInput';
@@ -26,8 +23,6 @@ import AddMembersModal from './AddMembersModal';
 import UserProfilePanel from './UserProfilePanel';
 import CreatePollModal from './CreatePollModal';
 import CreateReminderModal from './CreateReminderModal';
-import GroupVideoCallModal from './GroupVideoCallModal';
-import GroupIncomingCallNotification from './GroupIncomingCallNotification';
 import ContactPickerModal from './ContactPickerModal';
 import GroupForwardModal from './GroupForwardModal';
 import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/group';
@@ -35,6 +30,9 @@ import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/g
 interface Props {
   group: Group;
   onStartDM?: (userId: string) => void;
+  callDisabled?: boolean;
+  onAudioCall?: () => void;
+  onVideoCall?: () => void;
 }
 
 function groupMessagesByDate(messages: GroupMessage[]) {
@@ -56,7 +54,13 @@ function formatDateSep(ts: string) {
   return date.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-export default function GroupChatWindow({ group, onStartDM }: Props) {
+export default function GroupChatWindow({
+  group,
+  onStartDM,
+  callDisabled = false,
+  onAudioCall,
+  onVideoCall,
+}: Props) {
   const user = useAuthStore((s) => s.user);
   const groupId = group.groupId;
 
@@ -76,12 +80,6 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const [pollCache, setPollCache] = useState<Record<string, Poll>>({});
   const [showContactPicker, setShowContactPicker] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-
-  // Group call
-  const groupCallState = useGroupCallStore();
-  const { localStream, participants, initiateGroupCall, joinGroupCall, cleanupGroupCall, toggleMute, toggleCamera } = useGroupCall();
-  const isCallActive = groupCallState.status !== 'idle' && groupCallState.groupId === groupId;
-  const isCallRinging = groupCallState.status === 'ringing' && groupCallState.groupId === groupId;
 
   // Socket
   const { emitGroupTyping } = useGroupSocket(groupId, {
@@ -120,6 +118,7 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
   const pinMessage = usePinMessage(groupId);
   const unpinMessage = useUnpinMessage(groupId);
   const markAsRead = useMarkGroupAsRead(groupId);
+  const leaveGroup = useLeaveGroup();
 
   // Scroll
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -287,6 +286,16 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
     } as never);
   };
 
+  const handleLeaveGroup = useCallback(() => {
+    const confirmMessage = myMember?.role === 'OWNER'
+      ? (group.memberCount <= 1
+          ? `Rời khỏi "${group.name}"? Vì đây là thành viên cuối cùng, nhóm sẽ bị xoá.`
+          : `Rời khỏi "${group.name}"? Quyền trưởng nhóm sẽ được chuyển cho thành viên khác.`)
+      : `Rời khỏi "${group.name}"?`;
+    if (!window.confirm(confirmMessage)) return;
+    leaveGroup.mutate(groupId);
+  }, [group.memberCount, group.name, groupId, leaveGroup, myMember?.role]);
+
   // Fetch display names for all group members
   useEffect(() => {
     if (members.length === 0) return;
@@ -307,13 +316,15 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           group={group}
           myMember={myMember}
           pinnedCount={pins.length}
-          callDisabled={groupCallState.status !== 'idle'}
+          callDisabled={callDisabled}
+          leaveDisabled={leaveGroup.isPending}
           onShowMembers={() => { setShowMembers((v) => !v); setShowSettings(false); setShowPins(false); }}
           onShowPins={() => { setShowPins((v) => !v); setShowMembers(false); setShowSettings(false); }}
           onShowSettings={() => { setShowSettings((v) => !v); setShowMembers(false); setShowPins(false); }}
           onShowMute={() => setShowMute(true)}
-          onAudioCall={() => initiateGroupCall(groupId, group.name, 'audio')}
-          onVideoCall={() => initiateGroupCall(groupId, group.name, 'video')}
+          onLeaveGroup={handleLeaveGroup}
+          onAudioCall={onAudioCall ?? (() => {})}
+          onVideoCall={onVideoCall ?? (() => {})}
         />
 
         {/* Messages */}
@@ -526,31 +537,6 @@ export default function GroupChatWindow({ group, onStartDM }: Props) {
           message={forwardingMsg}
           currentGroupId={groupId}
           onClose={() => setForwardingMsg(null)}
-        />
-      )}
-
-      {/* Group call — active call UI (initiator is 'in_call' immediately after initiating) */}
-      {isCallActive && (groupCallState.status === 'in_call') && (
-        <GroupVideoCallModal
-          localStream={localStream}
-          participants={participants}
-          groupName={group.name}
-          callType={groupCallState.callType}
-          localUserName={user?.fullName || user?.email || 'Bạn'}
-          onHangUp={cleanupGroupCall}
-          onToggleMute={toggleMute}
-          onToggleCamera={toggleCamera}
-        />
-      )}
-
-      {/* Group call — incoming notification */}
-      {isCallRinging && (
-        <GroupIncomingCallNotification
-          onAccept={() => joinGroupCall(groupId, groupCallState.callId!, groupCallState.callType)}
-          onReject={() => {
-            getSocket()?.emit('group_call_reject', { groupId, callId: groupCallState.callId });
-            groupCallState.endGroupCall();
-          }}
         />
       )}
     </div>

@@ -192,23 +192,23 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
 
         {/* Danger zone */}
         <div className="pt-2 border-t space-y-2">
-          {isOwner ? (
+          <button
+            onClick={handleLeaveGroup}
+            disabled={leaveGroup.isPending}
+            className="w-full py-2 border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {leaveGroup.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+            Rời nhóm
+          </button>
+
+          {isOwner && (
             <button
               onClick={handleDeleteGroup}
               disabled={deleteGroup.isPending}
-              className="w-full py-2 border border-red-200 text-red-500 hover:bg-red-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2"
+              className="w-full py-2 border border-red-200 text-red-500 hover:bg-red-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Trash2 className="w-4 h-4" />
+              {deleteGroup.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
               Giải tán nhóm
-            </button>
-          ) : (
-            <button
-              onClick={handleLeaveGroup}
-              disabled={leaveGroup.isPending}
-              className="w-full py-2 border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2"
-            >
-              <LogOut className="w-4 h-4" />
-              Rời nhóm
             </button>
           )}
         </div>
