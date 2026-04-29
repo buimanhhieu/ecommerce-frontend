@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useCartStore } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -12,14 +13,22 @@ import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import type { Product } from '@/types/api.types';
 
 export default function ProductListPage() {
+  const [searchParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const [filters, setFilters] = useState<{ keyword?: string; categoryId?: string; sort?: string }>({});
+  const [filters, setFilters] = useState<{ keyword?: string; categoryId?: string; sort?: string; minPrice?: number; maxPrice?: number }>({
+    categoryId: searchParams.get('categoryId') || undefined,
+    sort: searchParams.get('sort') || undefined,
+    keyword: searchParams.get('keyword') || undefined,
+  });
 
   const { data, isLoading, isError } = useProducts({
     page,
     size: 20,
     keyword: filters.keyword,
     categoryId: filters.categoryId,
+    sort: filters.sort,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
   });
 
   const addItem = useCartStore((s) => s.addItem);
@@ -50,7 +59,7 @@ export default function ProductListPage() {
     [addItem, isAuthenticated, serverAddToCart]
   );
 
-  const handleFilter = useCallback((params: { keyword?: string; categoryId?: string; sort?: string }) => {
+  const handleFilter = useCallback((params: { keyword?: string; categoryId?: string; sort?: string; minPrice?: number; maxPrice?: number }) => {
     setFilters(params);
     setPage(0);
   }, []);

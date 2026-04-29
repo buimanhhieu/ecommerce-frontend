@@ -1,23 +1,12 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Truck, Wallet, Flame, ShieldCheck, Ticket, Gift, Clock, CreditCard } from 'lucide-react';
+import { ArrowRight, Truck, Wallet, Flame, ShieldCheck, Ticket, Gift, Clock, CreditCard, Tag } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useProducts } from '@/features/product/hooks/useProducts';
+import { useCategories } from '@/features/product/hooks/useCategories';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 
 import heroBannerImg from '@/assets/hero-banner.jpg';
-import catDienThoai from '@/assets/cat-dien-thoai.jpg';
-import catLaptop from '@/assets/cat-laptop.jpg';
-import catThoiTrangNam from '@/assets/cat-thoi-trang-nam.jpg';
-import catThoiTrangNu from '@/assets/cat-thoi-trang-nu.jpg';
-import catDongHo from '@/assets/cat-dong-ho.jpg';
-import catGiayDep from '@/assets/cat-giay-dep.jpg';
-import catHomeAppliances from '@/assets/cat-home-appliances.jpg';
-import catMayAnh from '@/assets/cat-may-anh.jpg';
-import catSucKhoe from '@/assets/cat-suc-khoe.jpg';
-import catTheThao from '@/assets/cat-the-thao.jpg';
-import catDoChoi from '@/assets/cat-do-choi.jpg';
-import catXeCo from '@/assets/cat-xe-co.jpg';
 
 const UTILITIES = [
   { icon: Ticket, label: 'Voucher Giảm 50%', color: 'text-orange-500', bg: 'bg-orange-100' },
@@ -30,23 +19,9 @@ const UTILITIES = [
   { icon: CreditCard, label: 'Mua Trước Trả Sau', color: 'text-purple-500', bg: 'bg-purple-100' },
 ];
 
-const MOCK_CATEGORIES = [
-  { name: 'Điện thoại & Phụ kiện', slug: 'dien-thoai', img: catDienThoai },
-  { name: 'Máy tính & Laptop', slug: 'laptop', img: catLaptop },
-  { name: 'Thời trang Nam', slug: 'thoi-trang-nam', img: catThoiTrangNam },
-  { name: 'Thời trang Nữ', slug: 'thoi-trang-nu', img: catThoiTrangNu },
-  { name: 'Đồng hồ', slug: 'dong-ho', img: catDongHo },
-  { name: 'Giày dép', slug: 'giay-dep', img: catGiayDep },
-  { name: 'Thiết bị gia dụng', slug: 'home-appliances', img: catHomeAppliances },
-  { name: 'Máy ảnh', slug: 'may-anh', img: catMayAnh },
-  { name: 'Sức khỏe & Sắc đẹp', slug: 'suc-khoe', img: catSucKhoe },
-  { name: 'Thể thao & Dã ngoại', slug: 'the-thao', img: catTheThao },
-  { name: 'Đồ chơi', slug: 'do-choi', img: catDoChoi },
-  { name: 'Ô tô, Xe máy', slug: 'xe-co', img: catXeCo },
-];
-
 export default function HomePage() {
   const { data: newProducts, isLoading } = useProducts({ size: 8, sort: 'newest' });
+  const { data: categories } = useCategories();
 
   return (
     <div className="flex flex-col pb-24 bg-[#FAFAFA]">
@@ -120,31 +95,33 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Shopee-style Popular Categories Grid */}
-      <section className="px-4 sm:px-6 lg:px-8 mt-10">
-        <div className="mx-auto max-w-7xl bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="flex items-center p-5 border-b border-gray-100 bg-white">
-            <h2 className="text-lg font-bold text-secondary uppercase tracking-tight">Danh mục phổ biến</h2>
+      {/* Popular Categories Grid */}
+      {categories && categories.length > 0 && (
+        <section className="px-4 sm:px-6 lg:px-8 mt-10">
+          <div className="mx-auto max-w-7xl bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="flex items-center p-5 border-b border-gray-100 bg-white">
+              <h2 className="text-lg font-bold text-secondary uppercase tracking-tight">Danh mục phổ biến</h2>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 border-l border-t border-gray-100 bg-gray-50/50">
+              {categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  to={`/products?categoryId=${cat.id}`}
+                  className="group relative flex flex-col items-center justify-center p-4 h-36 border-r border-b border-gray-100 bg-white hover:z-10 hover:shadow-[0_0_20px_rgba(0,0,0,0.08)] transition-all duration-300"
+                >
+                  <div className="h-16 w-16 mb-3 rounded-full flex items-center justify-center bg-primary/10 group-hover:-translate-y-1 transition-transform duration-300">
+                    <Tag className="h-7 w-7 text-primary" />
+                  </div>
+                  <span className="text-xs text-center font-medium text-secondary/80 group-hover:text-primary transition-colors line-clamp-2 px-1">
+                    {cat.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
-          
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 border-l border-t border-gray-100 bg-gray-50/50">
-            {MOCK_CATEGORIES.map((c, i) => (
-              <Link 
-                key={i} 
-                to={`/products?category=${c.slug}`} 
-                className="group relative flex flex-col items-center justify-center p-4 h-36 border-r border-b border-gray-100 bg-white hover:z-10 hover:shadow-[0_0_20px_rgba(0,0,0,0.08)] transition-all duration-300"
-              >
-                <div className="h-16 w-16 mb-3 rounded-full flex items-center justify-center bg-gray-50 p-1 group-hover:-translate-y-1 transition-transform duration-300">
-                  <img src={c.img} alt={c.name} className="h-full w-full object-cover rounded-full mix-blend-multiply" />
-                </div>
-                <span className="text-xs text-center font-medium text-secondary/80 group-hover:text-primary transition-colors line-clamp-2 px-1">
-                  {c.name}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Suggested Products (Marketplace Style) */}
       <section className="px-4 sm:px-6 lg:px-8 mt-10">

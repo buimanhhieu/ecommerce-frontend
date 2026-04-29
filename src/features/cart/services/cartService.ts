@@ -31,8 +31,20 @@ export interface AddCartItemPayload {
   variantId?: string;
 }
 
+export interface MergeCartItemPayload {
+  productId: string;
+  variantId?: string | null;
+  name: string;
+  image?: string | null;
+  quantity: number;
+  price: number;
+}
+
 export const cartService = {
   getCart: () => api.get<CartResponse>('/api/cart').then((r) => r.data),
+
+  mergeCart: (items: MergeCartItemPayload[]) =>
+    api.post<{ success: boolean; message: string }>('/api/cart/merge', { items }).then((r) => r.data),
 
   addItem: (payload: AddCartItemPayload) =>
     api.post<{ success: boolean; message: string }>('/api/cart/items', payload).then((r) => r.data),

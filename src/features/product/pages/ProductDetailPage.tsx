@@ -21,6 +21,7 @@ export default function ProductDetailPage() {
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
 
@@ -56,20 +57,25 @@ export default function ProductDetailPage() {
     );
   }
 
+  const selectedVariant = selectedVariantIndex !== null ? product.variants?.[selectedVariantIndex] ?? null : null;
+  const effectivePrice = product.price + (selectedVariant?.additionalPrice ?? 0);
+  const effectiveStock = selectedVariant ? selectedVariant.stock : product.stock;
+
   const handleAddToCart = () => {
     if (isAuthenticated) {
       serverAddToCart.mutate({
         productId: product.id,
         name: product.name,
         image: product.images?.[0] || null,
-        price: product.price,
+        price: effectivePrice,
         quantity,
+        variantId: selectedVariant?.id,
       });
     } else {
       addItem({
         productId: product.id,
         name: product.name,
-        price: product.price,
+        price: effectivePrice,
         image: product.images?.[0] || '',
         quantity,
         sellerId: product.sellerId,
@@ -143,7 +149,7 @@ export default function ProductDetailPage() {
 
           <RatingStars rating={avgRating} reviewCount={reviews?.length || 0} size="md" />
 
-          <p className="text-3xl font-bold text-orange-500">{formatPrice(product.price)}</p>
+          <p className="text-3xl font-bold text-orange-500">{formatPrice(effectivePrice)}</p>
 
           {product.description && (
             <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
@@ -151,8 +157,8 @@ export default function ProductDetailPage() {
 
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Kho:</span>
-            <span className={product.stock > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
-              {product.stock > 0 ? `Còn ${product.stock} sản phẩm` : 'Hết hàng'}
+            <span className={effectiveStock > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
+              {effectiveStock > 0 ? `Còn ${effectiveStock} sản phẩm` : 'Hết hàng'}
             </span>
           </div>
 
@@ -162,20 +168,28 @@ export default function ProductDetailPage() {
               <span className="text-sm font-medium">Phân loại:</span>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((variant, i) => (
-                  <span
+                  <button
                     key={i}
-                    className="rounded-full border border-border px-3 py-1 text-xs"
+                    onClick={() => setSelectedVariantIndex(selectedVariantIndex === i ? null : i)}
+                    disabled={variant.stock === 0}
+                    className={`rounded-full border px-3 py-1 text-xs transition-colors
+                      ${selectedVariantIndex === i
+                        ? 'border-primary bg-primary/10 text-primary font-semibold'
+                        : variant.stock === 0
+                          ? 'border-border text-muted-foreground line-through cursor-not-allowed opacity-50'
+                          : 'border-border hover:border-primary hover:text-primary'
+                      }`}
                   >
                     {variant.color || variant.size || `Loại ${i + 1}`}
                     {variant.additionalPrice > 0 && ` (+${formatPrice(variant.additionalPrice)})`}
-                  </span>
+                  </button>
                 ))}
               </div>
             </div>
           )}
 
           {/* Quantity + Add to Cart */}
-          {product.stock > 0 && (
+          {effectiveStock > 0 && (
             <div className="flex items-center gap-4 pt-2">
               <div className="flex items-center rounded-lg border border-border">
                 <button
@@ -186,7 +200,7 @@ export default function ProductDetailPage() {
                 </button>
                 <span className="min-w-[3rem] text-center text-sm font-medium">{quantity}</span>
                 <button
-                  onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
+                  onClick={() => setQuantity((q) => Math.min(effectiveStock, q + 1))}
                   className="px-3 py-2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <Plus className="h-4 w-4" />

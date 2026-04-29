@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { useAuthStore } from '@/stores/authStore';
+import { useCartStore } from '@/stores/cartStore';
+import { cartService } from '@/features/cart/services/cartService';
 import { AuthTokens, LoginPayload, RegisterPayload } from '@/types/api.types';
 import { disconnectSocket } from '@/lib/socket';
 import { disconnectStomp } from '@/lib/stompClient';
@@ -10,11 +12,31 @@ export const useLogin = () => {
   const qc = useQueryClient();
   return useMutation<AuthTokens, Error, LoginPayload>({
     mutationFn: authService.login,
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       if (res) {
         localStorage.setItem('access_token', res.accessToken);
         localStorage.setItem('refresh_token', res.refreshToken);
         setUser(res.user);
+
+        // Merge local cart vào server cart rồi xóa local
+        const localItems = useCartStore.getState().items;
+        if (localItems.length > 0) {
+          try {
+            await cartService.mergeCart(
+              localItems.map((item) => ({
+                productId: item.productId,
+                name: item.name,
+                image: item.image || null,
+                quantity: item.quantity,
+                price: item.price,
+              }))
+            );
+          } catch {
+            // Merge thất bại không chặn login flow
+          }
+          useCartStore.getState().clearCart();
+        }
+
         qc.removeQueries({ queryKey: ['cart'] });
       }
     },
