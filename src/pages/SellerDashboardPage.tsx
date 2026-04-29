@@ -681,7 +681,7 @@ function AlertsWidget() {
 
 function QuickActionsWidget() {
   const actions = [
-    { label: 'Thêm sản phẩm', icon: Plus, to: '/seller/products/new', color: 'bg-blue-50 text-blue-600 hover:bg-blue-100' },
+    { label: 'Thêm sản phẩm', icon: Plus, to: '/seller/products', color: 'bg-blue-50 text-blue-600 hover:bg-blue-100' },
     { label: 'Xem đơn hàng', icon: ShoppingBag, to: '/seller/orders', color: 'bg-orange-50 text-orange-600 hover:bg-orange-100' },
     { label: 'Doanh thu', icon: BarChart2, to: '/seller/dashboard', color: 'bg-green-50 text-green-600 hover:bg-green-100' },
     { label: 'Chat', icon: MessageCircle, to: '/chat', color: 'bg-purple-50 text-purple-600 hover:bg-purple-100' },

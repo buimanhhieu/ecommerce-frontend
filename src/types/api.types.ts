@@ -78,6 +78,7 @@ export interface CreateProductPayload {
   price: number;
   stock: number;
   categoryId: string;
+  status: 'ACTIVE' | 'INACTIVE';
   variants?: Omit<ProductVariant, 'id'>[];
 }
 

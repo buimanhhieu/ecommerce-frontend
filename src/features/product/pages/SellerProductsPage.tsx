@@ -43,13 +43,14 @@ export default function SellerProductsPage() {
     price: 0,
     stock: 0,
     categoryId: '',
+    status: 'ACTIVE',
   });
   const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '' });
+    setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '', status: 'ACTIVE' });
     setVariants([]);
     setImageFiles([]);
     setShowModal(true);
@@ -63,6 +64,7 @@ export default function SellerProductsPage() {
       price: product.price,
       stock: product.stock,
       categoryId: product.categoryId ?? '',
+      status: product.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
     });
     setVariants(product.variants?.map((v) => ({ ...v })) ?? []);
     setImageFiles([]);
@@ -386,6 +388,18 @@ export default function SellerProductsPage() {
                   ))}
                 </select>
               </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium">Trạng thái</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as 'ACTIVE' | 'INACTIVE' }))}
+                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                >
+                  <option value="ACTIVE">Đang bán</option>
+                  <option value="INACTIVE">Lưu nháp</option>
+                </select>
+              </div>
+
               {/* Variants */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
