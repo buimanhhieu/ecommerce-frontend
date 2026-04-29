@@ -14,7 +14,9 @@ export interface CartResponse {
 export interface CartItemResponse {
   id: string;
   productId: string;
+  variantId: string | null;
   name: string;
+  image: string | null;
   price: number;
   quantity: number;
   subtotal: number;
@@ -24,6 +26,8 @@ export interface AddCartItemPayload {
   productId: string;
   quantity: number;
   price: number;
+  name: string;
+  image?: string | null;
   variantId?: string;
 }
 

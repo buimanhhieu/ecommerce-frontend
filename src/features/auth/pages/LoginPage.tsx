@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useLogin } from '../hooks/useAuth';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
 import bannerBg from '@/assets/banner-log.jpg';
@@ -17,6 +17,8 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: Location })?.from?.pathname;
   const { mutate: login, isPending } = useLogin();
   const [showPassword, setShowPassword] = useState(false);
 
@@ -29,9 +31,9 @@ export default function LoginPage() {
       onSuccess: (res) => {
         toast.success('Đăng nhập thành công');
         const role = res?.user?.role;
-        if (role === 'SELLER') navigate('/seller');
-        else if (role === 'ADMIN') navigate('/admin');
-        else navigate('/');
+        if (role === 'SELLER') navigate(from || '/seller', { replace: true });
+        else if (role === 'ADMIN') navigate(from || '/admin', { replace: true });
+        else navigate(from || '/', { replace: true });
       },
       onError: (error) => {
         const errCode = (error as any)?.response?.data?.error;

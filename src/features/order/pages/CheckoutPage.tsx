@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone, AlertCircle } from 'lucide-react';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
@@ -27,6 +27,7 @@ interface AddressForm {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAuthenticated } = useAuthStore();
   const { items: localItems, totalPrice: localTotalPrice, clearCart: clearLocalCart } = useCartStore();
   const { data: serverCart } = useCart();
@@ -58,7 +59,7 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setOrderError(null);
-    if (!user) { navigate('/login'); return; }
+    if (!user) { navigate('/login', { state: { from: location } }); return; }
     if (cartItems.length === 0) return;
 
     const orderItems = cartItems.map((item: CartItemResponse | LocalCartItem) => {
@@ -80,10 +81,10 @@ export default function CheckoutPage() {
         return {
           productId: server.productId,
           productName: server.name,
-          productImage: null,
+          productImage: server.image,
           quantity: server.quantity,
           price: server.price,
-          variantId: null,
+          variantId: server.variantId,
           sellerId: null,
         };
       }
@@ -91,7 +92,6 @@ export default function CheckoutPage() {
 
     createOrder.mutate(
       {
-        totalPrice: total,
         items: orderItems,
         shippingAddress: {
           fullName: address.fullName,

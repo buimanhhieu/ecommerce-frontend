@@ -7,24 +7,10 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Request Interceptor: Tự động đính kèm Access Token và X-User-Id
+// Request Interceptor: Tự động đính kèm Access Token
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
-
-  try {
-    const authStorage = localStorage.getItem('auth-storage');
-    if (authStorage) {
-      const parsed = JSON.parse(authStorage);
-      const userId = parsed?.state?.user?.id;
-      if (userId) {
-        config.headers['X-User-Id'] = userId;
-      }
-    }
-  } catch (error) {
-    console.error('Error parsing auth storage for X-User-Id', error);
-  }
-
   return config;
 });
 

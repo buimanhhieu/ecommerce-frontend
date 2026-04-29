@@ -60,6 +60,8 @@ export default function ProductDetailPage() {
     if (isAuthenticated) {
       serverAddToCart.mutate({
         productId: product.id,
+        name: product.name,
+        image: product.images?.[0] || null,
         price: product.price,
         quantity,
       });

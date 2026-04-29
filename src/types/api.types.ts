@@ -153,7 +153,6 @@ export interface OrderItem {
 }
 
 export interface CreateOrderPayload {
-  totalPrice: number;
   items: {
     productId: string;
     productName: string;

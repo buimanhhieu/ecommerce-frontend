@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 
 interface ProtectedRouteProps {
@@ -9,8 +9,9 @@ interface ProtectedRouteProps {
 
 export const ProtectedRoute = ({ allowedRoles, userOnly }: ProtectedRouteProps) => {
   const { user, isAuthenticated } = useAuthStore();
+  const location = useLocation();
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
 
   // Block SELLER and ADMIN from user-only routes (shopping features)
   if (userOnly && user && (user.role === 'SELLER' || user.role === 'ADMIN')) {
