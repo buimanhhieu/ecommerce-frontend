@@ -307,8 +307,13 @@ function StepBankInfo() {
       <Form.Item name="bankAccount" label="Số tài khoản" rules={[{ required: true }]}>
         <Input placeholder="1234567890" />
       </Form.Item>
-      <Form.Item name="bankHolder" label="Tên chủ tài khoản" rules={[{ required: true }]}>
-        <Input placeholder="NGUYEN VAN A" style={{ textTransform: 'uppercase' }} />
+      <Form.Item
+        name="bankHolder"
+        label="Tên chủ tài khoản (viết HOA, không dấu)"
+        rules={[{ required: true, message: 'Nhập tên chủ tài khoản' }]}
+        normalize={(v: string) => v ? v.toUpperCase() : v}
+      >
+        <Input placeholder="NGUYEN VAN A" />
       </Form.Item>
       <Form.Item name="bankBranch" label="Chi nhánh (tuỳ chọn)">
         <Input placeholder="Chi nhánh HCM" />
