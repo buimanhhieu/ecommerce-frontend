@@ -7,6 +7,13 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
 import { CartItemResponse } from '@/features/cart/services/cartService';
 import { useCreateOrder } from '@/features/order/hooks/useOrders';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements } from '@stripe/react-stripe-js';
+import StripePaymentForm, { StripePaymentFormRef } from '@/features/order/components/StripePaymentForm';
+import { paymentService } from '@/features/order/services/paymentService';
+import { useRef } from 'react';
+
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || '');
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -36,6 +43,10 @@ export default function CheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const stripeFormRef = useRef<StripePaymentFormRef>(null);
+
   const [address, setAddress] = useState<AddressForm>({
     fullName: user?.fullName || '',
     phoneNumber: user?.phone || '',
@@ -90,8 +101,10 @@ export default function CheckoutPage() {
       }
     });
 
-    createOrder.mutate(
-      {
+    setIsProcessingPayment(true);
+    
+    try {
+      const order = await createOrder.mutateAsync({
         items: orderItems,
         shippingAddress: {
           fullName: address.fullName,
@@ -102,23 +115,47 @@ export default function CheckoutPage() {
           province: address.province,
           postalCode: address.postalCode,
         },
-      },
-      {
-        onSuccess: (order) => {
-          clearLocalCart();
-          if (isAuthenticated) clearServerCart.mutate();
-          toast.success('Đặt hàng thành công!');
-          navigate(`/orders/${order.id}`);
-        },
-        onError: (err: unknown) => {
-          const msg =
-            (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-            ?? 'Đặt hàng thất bại. Vui lòng thử lại.';
+        paymentMethod,
+      });
+
+      if (paymentMethod === 'ONLINE') {
+        try {
+          const res = await paymentService.createPaymentIntent({
+            orderId: order.id,
+            amount: total,
+            currency: 'vnd',
+          });
+          
+          if (!res.clientSecret) {
+            setOrderError('Không thể khởi tạo thanh toán. Vui lòng thử lại.');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+          }
+
+          await stripeFormRef.current?.confirmPayment(res.clientSecret);
+          // onPaymentSuccess callback sẽ handle navigate
+        } catch (error: any) {
+          const msg = error?.response?.data?.error
+            || error?.response?.data?.message
+            || error?.message
+            || 'Lỗi tạo thanh toán Stripe.';
           setOrderError(msg);
           window.scrollTo({ top: 0, behavior: 'smooth' });
-        },
+        }
+      } else {
+        // COD logic
+        clearLocalCart();
+        if (isAuthenticated) clearServerCart.mutate();
+        toast.success('Đặt hàng thành công!');
+        navigate(`/orders/${order.id}`);
       }
-    );
+    } catch (err: any) {
+      const msg = err?.response?.data?.error ?? 'Đặt hàng thất bại. Vui lòng thử lại.';
+      setOrderError(msg);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setIsProcessingPayment(false);
+    }
   };
 
   if (cartItems.length === 0) {
@@ -297,6 +334,24 @@ export default function CheckoutPage() {
                     </button>
                   ))}
                 </div>
+
+                {paymentMethod === 'ONLINE' && (
+                  <Elements stripe={stripePromise}>
+                    <StripePaymentForm
+                      ref={stripeFormRef}
+                      onPaymentSuccess={() => {
+                        toast.success('Thanh toán thẻ thành công! Đơn hàng đã được xác nhận.');
+                        clearLocalCart();
+                        if (isAuthenticated) clearServerCart.mutate();
+                        navigate('/orders');
+                      }}
+                      onPaymentError={(err) => {
+                        setOrderError(err);
+                        setIsProcessingPayment(false);
+                      }}
+                    />
+                  </Elements>
+                )}
               </div>
 
               {/* Order Items */}
@@ -355,10 +410,10 @@ export default function CheckoutPage() {
                 </div>
                 <button
                   type="submit"
-                  disabled={createOrder.isPending}
+                  disabled={createOrder.isPending || isProcessingPayment}
                   className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:opacity-60 text-white font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-md shadow-orange-200 hover:shadow-orange-300"
                 >
-                  {createOrder.isPending ? (
+                  {(createOrder.isPending || isProcessingPayment) ? (
                     <>
                       <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       Đang xử lý...

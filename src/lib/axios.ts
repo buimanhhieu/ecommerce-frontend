@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL,
   timeout: 10000, // 10 giây timeout
   headers: { 'Content-Type': 'application/json' },
 });
@@ -23,7 +23,8 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       try {
         const refreshToken = localStorage.getItem('refresh_token');
-        const res = await axios.post(`${import.meta.env.VITE_API_BASE_URL}/api/auth/refresh`, { refreshToken });
+        const baseUrl = import.meta.env.DEV ? '' : import.meta.env.VITE_API_BASE_URL;
+        const res = await axios.post(`${baseUrl}/api/auth/refresh`, { refreshToken });
         const newToken = res.data.accessToken;
         localStorage.setItem('access_token', newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;

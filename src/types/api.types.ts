@@ -163,6 +163,7 @@ export interface CreateOrderPayload {
     sellerId?: string | null;
   }[];
   shippingAddress: ShippingAddress;
+  paymentMethod: string;
 }
 
 // ─── Chat Unread ─────────────────────────────────────────────────

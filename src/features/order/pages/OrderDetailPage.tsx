@@ -7,7 +7,7 @@ import {
   PackageCheck,
   XCircle,
 } from 'lucide-react';
-import { useOrderById } from '../hooks/useOrders';
+import { useOrderById, useCancelOrder } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
 
 function formatPrice(price: number) {
@@ -37,13 +37,15 @@ const STATUS_STEPS: {
 
 const STATUS_ORDER: Order['status'][] = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED'];
 
-const STATUS_BADGE: Record<Order['status'], { label: string; className: string }> = {
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   PENDING:   { label: 'Chờ xác nhận', className: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
   CONFIRMED: { label: 'Đã xác nhận',  className: 'bg-blue-100 text-blue-700 border-blue-200' },
   SHIPPING:  { label: 'Đang giao',    className: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
   DELIVERED: { label: 'Đã giao',      className: 'bg-green-100 text-green-700 border-green-200' },
   CANCELLED: { label: 'Đã hủy',       className: 'bg-red-100 text-red-700 border-red-200' },
 };
+
+const FALLBACK_BADGE = { label: 'Không xác định', className: 'bg-gray-100 text-gray-600 border-gray-200' };
 
 const DetailSkeleton = () => (
   <div className="animate-pulse space-y-6">
@@ -70,6 +72,12 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: order, isLoading, isError } = useOrderById(id ?? '');
+  const cancelOrderMutation = useCancelOrder();
+
+  const handleCancelOrder = () => {
+    if (!id) return;
+    cancelOrderMutation.mutate(id);
+  };
 
   const isCancelled = order?.status === 'CANCELLED';
   const currentStepIndex = order
@@ -106,7 +114,7 @@ export default function OrderDetailPage() {
     );
   }
 
-  const badge = STATUS_BADGE[order.status];
+  const badge = STATUS_BADGE[order.status] ?? FALLBACK_BADGE;
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -199,6 +207,26 @@ export default function OrderDetailPage() {
                   {badge.label}
                 </span>
               </div>
+              {(order as any).paymentMethod && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Phương thức thanh toán</span>
+                  <span className="text-gray-800 font-medium">
+                    {(order as any).paymentMethod === 'COD' ? '💵 Thanh toán khi nhận hàng' : '💳 Thanh toán trực tuyến'}
+                  </span>
+                </div>
+              )}
+              {(order as any).paymentStatus && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Trạng thái thanh toán</span>
+                  <span className={`font-semibold ${
+                    (order as any).paymentStatus === 'PAID' ? 'text-green-600' :
+                    (order as any).paymentStatus === 'FAILED' ? 'text-red-600' : 'text-yellow-600'
+                  }`}>
+                    {(order as any).paymentStatus === 'PAID' ? '✅ Đã thanh toán' :
+                     (order as any).paymentStatus === 'FAILED' ? '❌ Thanh toán thất bại' : '⏳ Chờ thanh toán'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -230,6 +258,16 @@ export default function OrderDetailPage() {
             >
               Tiếp tục mua sắm
             </button>
+            {order.status === 'PENDING' && (
+              <button
+                onClick={handleCancelOrder}
+                disabled={cancelOrderMutation.isPending}
+                className="flex-1 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold transition-colors disabled:opacity-50"
+                aria-label="Hủy đơn hàng"
+              >
+                {cancelOrderMutation.isPending ? 'Đang hủy...' : 'Hủy đơn hàng'}
+              </button>
+            )}
             {order.status === 'DELIVERED' && (
               <button
                 className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors shadow-md shadow-orange-200"

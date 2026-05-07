@@ -32,3 +32,19 @@ export function useCreateOrder() {
     },
   });
 }
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => orderService.cancelOrder(id),
+    onSuccess: (_, id) => {
+      toast.success('Hủy đơn hàng thành công!');
+      qc.invalidateQueries({ queryKey: ORDERS_KEY });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, id] });
+    },
+    onError: (error: any) => {
+      const msg = error?.response?.data?.error || error?.response?.data?.message || error.message || 'Không thể hủy đơn hàng.';
+      toast.error(`Lỗi: ${msg}`);
+    },
+  });
+}

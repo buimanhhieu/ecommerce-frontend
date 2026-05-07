@@ -10,10 +10,20 @@ export interface Order {
   updatedAt?: string;
   items?: OrderItem[];
   shippingAddress?: ShippingAddress;
+  paymentMethod?: string;
+  paymentStatus?: string;
 }
 
 export interface SellerOrdersResponse {
   content: Order[];
+  totalElements: number;
+  totalPages: number;
+  pageable: { pageNumber: number; pageSize: number };
+  last: boolean;
+}
+
+export interface PageResponse<T> {
+  content: T[];
   totalElements: number;
   totalPages: number;
   pageable: { pageNumber: number; pageSize: number };
@@ -48,10 +58,10 @@ export const orderService = {
     api.post<Order>('/api/orders', payload).then((r) => r.data),
 
   getMyOrders: () =>
-    api.get<Order[]>('/api/orders/my').then((r) => r.data),
+    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
 
   getOrders: () =>
-    api.get<Order[]>('/api/orders/my').then((r) => r.data),
+    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
 
   getOrderById: (id: string) =>
     api.get<Order>(`/api/orders/${id}`).then((r) => r.data),
@@ -59,10 +69,13 @@ export const orderService = {
   deleteOrder: (id: string) =>
     api.delete<Order>(`/api/orders/${id}`).then((r) => r.data),
 
+  cancelOrder: (id: string) =>
+    api.patch<Order>(`/api/orders/${id}/cancel`).then((r) => r.data),
+
   // ─── Seller ─────────────────────────────────────────────────────
 
   getSellerOrders: () =>
-    api.get<Order[]>('/api/orders/seller').then((r) => r.data),
+    api.get<PageResponse<Order>>('/api/orders/seller', { params: { size: 1000 } }).then((r) => r.data.content),
 
   getSellerStats: () =>
     api.get<SellerStats>('/api/orders/seller/stats').then((r) => r.data),
