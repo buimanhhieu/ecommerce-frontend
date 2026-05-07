@@ -1,0 +1,81 @@
+import api from '@/lib/axios';
+import type { SellerApplicationResponse } from '@/features/user/services/sellerApplicationService';
+
+export interface AdminStats {
+  totalUsers: number;
+  totalSellers: number;
+  totalAdmins: number;
+  newUsersToday: number;
+  pendingApplications: number;
+  totalOrders: number;
+  totalRevenue: number;
+  revenueToday: number;
+  revenueMonth: number;
+  pendingOrders: number;
+  totalProducts: number;
+  activeProducts: number;
+}
+
+export interface AdminUserResponse {
+  userId: string;
+  name: string;
+  email: string;
+  phone?: string;
+  avatarUrl?: string;
+  role: string;
+  status: string;
+  statusReason?: string;
+}
+
+export interface AdminReviewRequest {
+  reason?: string;
+  adminNotes?: string;
+}
+
+export const adminService = {
+  getStats: async (): Promise<AdminStats> => {
+    const [userStats, orderStats, productStats] = await Promise.all([
+      api.get<any>('/users/admin/users/stats').then((r) => r.data),
+      api.get<any>('/orders/admin/stats').then((r) => r.data),
+      api.get<any>('/products/admin/stats').then((r) => r.data),
+    ]);
+    return {
+      totalUsers: userStats.totalUsers,
+      totalSellers: userStats.totalSellers,
+      totalAdmins: userStats.totalAdmins,
+      newUsersToday: userStats.newUsersToday,
+      pendingApplications: userStats.pendingApplications,
+      totalOrders: orderStats.totalOrders,
+      totalRevenue: Number(orderStats.totalRevenue),
+      revenueToday: Number(orderStats.revenueToday),
+      revenueMonth: Number(orderStats.revenueMonth),
+      pendingOrders: orderStats.pendingOrders,
+      totalProducts: productStats.totalProducts,
+      activeProducts: productStats.activeProducts,
+    };
+  },
+
+  getSellerApplications: (status: string, page = 0, size = 20) =>
+    api
+      .get<{ content: SellerApplicationResponse[]; totalElements: number }>('/users/admin/seller-applications', {
+        params: { status, page, size },
+      })
+      .then((r) => r.data),
+
+  approveApplication: (id: string, data: AdminReviewRequest) =>
+    api.post(`/users/admin/seller-applications/${id}/approve`, data).then((r) => r.data),
+
+  rejectApplication: (id: string, data: AdminReviewRequest) =>
+    api.post(`/users/admin/seller-applications/${id}/reject`, data).then((r) => r.data),
+
+  getUsers: (params: { page?: number; size?: number; filterRole?: string; filterStatus?: string; search?: string }) =>
+    api
+      .get<{ content: AdminUserResponse[]; totalElements: number }>('/users/admin/users', { params })
+      .then((r) => r.data),
+
+  updateUserRole: (userId: string, role: string) =>
+    api.patch(`/users/admin/users/${userId}/role`, null, { params: { role } }).then((r) => r.data),
+
+  updateUserStatus: (userId: string, status: string, reason?: string) =>
+    api.patch(`/users/admin/users/${userId}/status`, { status, reason }).then((r) => r.data),
+};
