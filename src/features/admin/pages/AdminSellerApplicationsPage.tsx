@@ -90,9 +90,11 @@ export default function AdminSellerApplicationsPage() {
     {
       title: 'OCR',
       key: 'ocr',
-      render: (_: unknown, r: SellerApplicationResponse) => (
-        <Tag color={r.ocrMatch ? 'green' : 'red'}>{r.ocrMatch ? 'Khớp' : 'Không khớp'}</Tag>
-      ),
+      render: (_: unknown, r: SellerApplicationResponse) => {
+        if (r.ocrMatch === null || r.ocrMatch === undefined)
+          return <Tag color="default">Chưa quét</Tag>;
+        return <Tag color={r.ocrMatch ? 'green' : 'red'}>{r.ocrMatch ? 'Khớp' : 'Không khớp'}</Tag>;
+      },
     },
     {
       title: 'Ngân hàng',
@@ -110,9 +112,9 @@ export default function AdminSellerApplicationsPage() {
     },
     {
       title: 'Ngày gửi',
-      dataIndex: 'submittedAt',
-      key: 'submittedAt',
-      render: (v: string) => new Date(v).toLocaleDateString('vi-VN'),
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      render: (v: string) => v ? new Date(v).toLocaleDateString('vi-VN') : '—',
     },
     {
       title: 'Hành động',
@@ -186,7 +188,9 @@ export default function AdminSellerApplicationsPage() {
             <Descriptions.Item label="Họ tên">{viewApp.fullName}</Descriptions.Item>
             <Descriptions.Item label="Số CCCD">{viewApp.idNumber}</Descriptions.Item>
             <Descriptions.Item label="OCR khớp">
-              <Tag color={viewApp.ocrMatch ? 'green' : 'red'}>{viewApp.ocrMatch ? 'Có' : 'Không'}</Tag>
+              {viewApp.ocrMatch === null || viewApp.ocrMatch === undefined
+                ? <Tag color="default">Chưa quét</Tag>
+                : <Tag color={viewApp.ocrMatch ? 'green' : 'red'}>{viewApp.ocrMatch ? 'Có' : 'Không'}</Tag>}
             </Descriptions.Item>
             <Descriptions.Item label="Ngân hàng">{viewApp.bankName} — {viewApp.bankAccount}</Descriptions.Item>
             <Descriptions.Item label="Chủ TK">{viewApp.bankHolder}</Descriptions.Item>

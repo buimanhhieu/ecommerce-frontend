@@ -30,13 +30,13 @@ export interface SellerApplicationResponse {
   bankAccount: string;
   bankHolder: string;
   bankBranch?: string;
-  ocrMatch: boolean;
-  bankNameMatch: boolean;
+  ocrMatch: boolean | null;
+  bankNameMatch: boolean | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESUBMIT_REQUIRED';
   rejectionReason?: string;
   resubmitCount: number;
-  submittedAt: string;
-  reviewedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export interface OcrResult {

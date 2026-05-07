@@ -373,7 +373,7 @@ function ApplicationStatus({ app }: { app: ReturnType<typeof sellerApplicationSe
         </Tag>
         <Descriptions bordered column={1} size="small">
           <Descriptions.Item label="Shop">{app.shopName}</Descriptions.Item>
-          <Descriptions.Item label="Gửi lúc">{new Date(app.submittedAt).toLocaleString('vi-VN')}</Descriptions.Item>
+          <Descriptions.Item label="Gửi lúc">{app.createdAt ? new Date(app.createdAt).toLocaleString('vi-VN') : '—'}</Descriptions.Item>
           {app.rejectionReason && (
             <Descriptions.Item label="Lý do">
               <Text type="danger">{app.rejectionReason}</Text>
