@@ -1,0 +1,389 @@
+import { useState } from 'react';
+import {
+  Steps,
+  Card,
+  Form,
+  Input,
+  Select,
+  Button,
+  Upload,
+  Alert,
+  Typography,
+  Space,
+  Tag,
+  Descriptions,
+  Spin,
+  message,
+} from 'antd';
+import {
+  UploadOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
+} from '@ant-design/icons';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  sellerApplicationService,
+  type SellerApplicationRequest,
+  type OcrResult,
+} from '../services/sellerApplicationService';
+
+const { Title, Text } = Typography;
+
+const BANKS = [
+  'Vietcombank', 'Techcombank', 'MB Bank', 'Agribank', 'VietinBank',
+  'BIDV', 'TPBank', 'ACB', 'VPBank', 'Sacombank', 'HDBank', 'OCB',
+];
+
+export default function SellerApplicationPage() {
+  const queryClient = useQueryClient();
+  const [currentStep, setCurrentStep] = useState(0);
+  const [form] = Form.useForm();
+
+  const [idFrontUrl, setIdFrontUrl] = useState('');
+  const [idBackUrl, setIdBackUrl] = useState('');
+  const [selfieUrl, setSelfieUrl] = useState('');
+  const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
+  const [ocrLoading, setOcrLoading] = useState(false);
+
+  const { data: existing, isLoading } = useQuery({
+    queryKey: ['my-seller-application'],
+    queryFn: sellerApplicationService.getMyApplication,
+    retry: false,
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: sellerApplicationService.submit,
+    onSuccess: () => {
+      message.success('Đã gửi đăng ký! Vui lòng chờ admin duyệt.');
+      queryClient.invalidateQueries({ queryKey: ['my-seller-application'] });
+    },
+    onError: (err: any) => {
+      message.error(err?.response?.data?.message || 'Gửi thất bại, thử lại sau.');
+    },
+  });
+
+  const uploadImage = async (file: File, type: 'id_front' | 'id_back' | 'selfie') => {
+    try {
+      const url = await sellerApplicationService.uploadKycImage(file, type);
+      if (type === 'id_front') {
+        setIdFrontUrl(url);
+        setOcrResult(null);
+      } else if (type === 'id_back') {
+        setIdBackUrl(url);
+      } else {
+        setSelfieUrl(url);
+      }
+      return url;
+    } catch {
+      message.error('Upload ảnh thất bại');
+      return '';
+    }
+  };
+
+  const runOcr = async () => {
+    if (!idFrontUrl) return;
+    setOcrLoading(true);
+    try {
+      const result = await sellerApplicationService.runOcr(idFrontUrl);
+      setOcrResult(result);
+      if (result.success) {
+        form.setFieldsValue({
+          ocrFullName: result.fullName,
+          ocrIdNumber: result.idNumber,
+        });
+        message.success('OCR thành công!');
+      } else {
+        message.warning('OCR thất bại: ' + (result.errorMessage || 'Ảnh không rõ'));
+      }
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
+  const handleFinish = () => {
+    const values = form.getFieldsValue(true);
+    const payload: SellerApplicationRequest = {
+      shopName: values.shopName,
+      accountType: values.accountType,
+      fullName: values.fullName,
+      idNumber: values.idNumber,
+      idFrontUrl,
+      idBackUrl,
+      selfieUrl,
+      bankName: values.bankName,
+      bankAccount: values.bankAccount,
+      bankHolder: values.bankHolder,
+      bankBranch: values.bankBranch,
+      ocrFullName: values.ocrFullName,
+      ocrIdNumber: values.ocrIdNumber,
+    };
+    submitMutation.mutate(payload);
+  };
+
+  if (isLoading) return <Spin />;
+
+  if (existing) {
+    return <ApplicationStatus app={existing} />;
+  }
+
+  const steps = [
+    { title: 'Thông tin shop' },
+    { title: 'Xác minh CCCD' },
+    { title: 'Tài khoản ngân hàng' },
+    { title: 'Xác nhận & Gửi' },
+  ];
+
+  return (
+    <Card style={{ maxWidth: 720, margin: '0 auto' }}>
+      <Title level={3}>Đăng ký trở thành Seller</Title>
+      <Steps current={currentStep} items={steps} style={{ marginBottom: 32 }} />
+
+      <Form form={form} layout="vertical">
+        {currentStep === 0 && <StepShopInfo />}
+        {currentStep === 1 && (
+          <StepCCCD
+            idFrontUrl={idFrontUrl}
+            idBackUrl={idBackUrl}
+            selfieUrl={selfieUrl}
+            ocrResult={ocrResult}
+            ocrLoading={ocrLoading}
+            onUpload={uploadImage}
+            onRunOcr={runOcr}
+          />
+        )}
+        {currentStep === 2 && <StepBankInfo />}
+        {currentStep === 3 && (
+          <StepReview
+            form={form}
+            idFrontUrl={idFrontUrl}
+            idBackUrl={idBackUrl}
+            selfieUrl={selfieUrl}
+            ocrResult={ocrResult}
+          />
+        )}
+
+        <div style={{ marginTop: 24, display: 'flex', justifyContent: 'space-between' }}>
+          {currentStep > 0 && (
+            <Button onClick={() => setCurrentStep(currentStep - 1)}>Quay lại</Button>
+          )}
+          <div style={{ marginLeft: 'auto' }}>
+            {currentStep < steps.length - 1 && (
+              <Button
+                type="primary"
+                onClick={async () => {
+                  try {
+                    await form.validateFields(getStepFields(currentStep));
+                    if (currentStep === 1 && (!idFrontUrl || !idBackUrl || !selfieUrl)) {
+                      message.error('Vui lòng upload đủ 3 ảnh CCCD');
+                      return;
+                    }
+                    setCurrentStep(currentStep + 1);
+                  } catch {}
+                }}
+              >
+                Tiếp theo
+              </Button>
+            )}
+            {currentStep === steps.length - 1 && (
+              <Button
+                type="primary"
+                loading={submitMutation.isPending}
+                onClick={handleFinish}
+              >
+                Gửi đăng ký
+              </Button>
+            )}
+          </div>
+        </div>
+      </Form>
+    </Card>
+  );
+}
+
+function getStepFields(step: number): string[] {
+  if (step === 0) return ['shopName', 'accountType', 'fullName', 'idNumber'];
+  if (step === 2) return ['bankName', 'bankAccount', 'bankHolder'];
+  return [];
+}
+
+function StepShopInfo() {
+  return (
+    <>
+      <Form.Item name="shopName" label="Tên shop" rules={[{ required: true, message: 'Nhập tên shop' }]}>
+        <Input placeholder="Tên cửa hàng của bạn" />
+      </Form.Item>
+      <Form.Item name="accountType" label="Loại tài khoản" rules={[{ required: true }]}>
+        <Select options={[{ value: 'INDIVIDUAL', label: 'Cá nhân' }, { value: 'BUSINESS', label: 'Doanh nghiệp' }]} />
+      </Form.Item>
+      <Form.Item name="fullName" label="Họ và tên (theo CCCD)" rules={[{ required: true }]}>
+        <Input placeholder="Nguyễn Văn A" />
+      </Form.Item>
+      <Form.Item name="idNumber" label="Số CCCD" rules={[{ required: true }, { len: 12, message: 'CCCD phải có 12 số' }]}>
+        <Input placeholder="012345678901" maxLength={12} />
+      </Form.Item>
+    </>
+  );
+}
+
+interface StepCCCDProps {
+  idFrontUrl: string;
+  idBackUrl: string;
+  selfieUrl: string;
+  ocrResult: OcrResult | null;
+  ocrLoading: boolean;
+  onUpload: (file: File, type: 'id_front' | 'id_back' | 'selfie') => Promise<string>;
+  onRunOcr: () => void;
+}
+
+function StepCCCD({ idFrontUrl, idBackUrl, selfieUrl, ocrResult, ocrLoading, onUpload, onRunOcr }: StepCCCDProps) {
+  const makeUploadProps = (type: 'id_front' | 'id_back' | 'selfie') => ({
+    beforeUpload: (file: File) => {
+      onUpload(file, type);
+      return false;
+    },
+    maxCount: 1,
+    accept: 'image/*',
+    showUploadList: false as const,
+  });
+
+  return (
+    <>
+      <Alert
+        type="info"
+        showIcon
+        message="Ảnh CCCD sẽ được xử lý qua OCR để xác minh danh tính"
+        style={{ marginBottom: 16 }}
+      />
+
+      <Form.Item label="Mặt trước CCCD" required>
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Upload {...makeUploadProps('id_front')}>
+            <Button icon={<UploadOutlined />}>Chọn ảnh mặt trước</Button>
+          </Upload>
+          {idFrontUrl && (
+            <Space>
+              <img src={idFrontUrl} alt="front" style={{ maxHeight: 120, borderRadius: 4 }} />
+              <Button onClick={onRunOcr} loading={ocrLoading} size="small">
+                Quét OCR
+              </Button>
+            </Space>
+          )}
+          {ocrResult?.success && (
+            <Alert
+              type="success"
+              message={`OCR: ${ocrResult.fullName} — ${ocrResult.idNumber}`}
+            />
+          )}
+        </Space>
+      </Form.Item>
+
+      <Form.Item label="Mặt sau CCCD" required>
+        <Upload {...makeUploadProps('id_back')}>
+          <Button icon={<UploadOutlined />}>Chọn ảnh mặt sau</Button>
+        </Upload>
+        {idBackUrl && <img src={idBackUrl} alt="back" style={{ maxHeight: 120, borderRadius: 4, marginTop: 8 }} />}
+      </Form.Item>
+
+      <Form.Item label="Ảnh selfie cầm CCCD" required>
+        <Upload {...makeUploadProps('selfie')}>
+          <Button icon={<UploadOutlined />}>Chọn ảnh selfie</Button>
+        </Upload>
+        {selfieUrl && <img src={selfieUrl} alt="selfie" style={{ maxHeight: 120, borderRadius: 4, marginTop: 8 }} />}
+      </Form.Item>
+
+      <Form.Item name="ocrFullName" hidden><Input /></Form.Item>
+      <Form.Item name="ocrIdNumber" hidden><Input /></Form.Item>
+    </>
+  );
+}
+
+function StepBankInfo() {
+  return (
+    <>
+      <Form.Item name="bankName" label="Ngân hàng" rules={[{ required: true }]}>
+        <Select showSearch options={BANKS.map((b) => ({ value: b, label: b }))} placeholder="Chọn ngân hàng" />
+      </Form.Item>
+      <Form.Item name="bankAccount" label="Số tài khoản" rules={[{ required: true }]}>
+        <Input placeholder="1234567890" />
+      </Form.Item>
+      <Form.Item name="bankHolder" label="Tên chủ tài khoản" rules={[{ required: true }]}>
+        <Input placeholder="NGUYEN VAN A" style={{ textTransform: 'uppercase' }} />
+      </Form.Item>
+      <Form.Item name="bankBranch" label="Chi nhánh (tuỳ chọn)">
+        <Input placeholder="Chi nhánh HCM" />
+      </Form.Item>
+    </>
+  );
+}
+
+interface StepReviewProps {
+  form: ReturnType<typeof Form.useForm>[0];
+  idFrontUrl: string;
+  idBackUrl: string;
+  selfieUrl: string;
+  ocrResult: OcrResult | null;
+}
+
+function StepReview({ form, idFrontUrl, idBackUrl, selfieUrl, ocrResult }: StepReviewProps) {
+  const v = form.getFieldsValue(true);
+  return (
+    <>
+      <Alert type="warning" showIcon message="Kiểm tra kỹ thông tin trước khi gửi." style={{ marginBottom: 16 }} />
+      <Descriptions bordered column={1} size="small">
+        <Descriptions.Item label="Tên shop">{v.shopName}</Descriptions.Item>
+        <Descriptions.Item label="Loại TK">{v.accountType}</Descriptions.Item>
+        <Descriptions.Item label="Họ tên">{v.fullName}</Descriptions.Item>
+        <Descriptions.Item label="Số CCCD">{v.idNumber}</Descriptions.Item>
+        <Descriptions.Item label="Ảnh CCCD">
+          <Space>
+            {idFrontUrl && <img src={idFrontUrl} alt="front" style={{ height: 60 }} />}
+            {idBackUrl && <img src={idBackUrl} alt="back" style={{ height: 60 }} />}
+            {selfieUrl && <img src={selfieUrl} alt="selfie" style={{ height: 60 }} />}
+          </Space>
+        </Descriptions.Item>
+        {ocrResult?.success && (
+          <Descriptions.Item label="OCR">
+            <Tag color="green">{ocrResult.fullName} — {ocrResult.idNumber}</Tag>
+          </Descriptions.Item>
+        )}
+        <Descriptions.Item label="Ngân hàng">{v.bankName}</Descriptions.Item>
+        <Descriptions.Item label="Số TK">{v.bankAccount}</Descriptions.Item>
+        <Descriptions.Item label="Chủ TK">{v.bankHolder}</Descriptions.Item>
+      </Descriptions>
+    </>
+  );
+}
+
+function ApplicationStatus({ app }: { app: ReturnType<typeof sellerApplicationService.getMyApplication> extends Promise<infer T> ? T : never }) {
+  const statusConfig: Record<string, { color: string; icon: React.ReactNode; label: string }> = {
+    PENDING: { color: 'gold', icon: <ClockCircleOutlined />, label: 'Đang chờ duyệt' },
+    APPROVED: { color: 'green', icon: <CheckCircleOutlined />, label: 'Đã được duyệt' },
+    REJECTED: { color: 'red', icon: <CloseCircleOutlined />, label: 'Bị từ chối' },
+    RESUBMIT_REQUIRED: { color: 'orange', icon: <ClockCircleOutlined />, label: 'Cần bổ sung thông tin' },
+  };
+  const cfg = statusConfig[app.status] ?? statusConfig.PENDING;
+
+  return (
+    <Card style={{ maxWidth: 600, margin: '0 auto' }}>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Title level={4}>Trạng thái đăng ký Seller</Title>
+        <Tag color={cfg.color} icon={cfg.icon} style={{ fontSize: 14, padding: '4px 12px' }}>
+          {cfg.label}
+        </Tag>
+        <Descriptions bordered column={1} size="small">
+          <Descriptions.Item label="Shop">{app.shopName}</Descriptions.Item>
+          <Descriptions.Item label="Gửi lúc">{new Date(app.submittedAt).toLocaleString('vi-VN')}</Descriptions.Item>
+          {app.rejectionReason && (
+            <Descriptions.Item label="Lý do">
+              <Text type="danger">{app.rejectionReason}</Text>
+            </Descriptions.Item>
+          )}
+        </Descriptions>
+        {app.status === 'APPROVED' && (
+          <Alert type="success" showIcon message="Chúc mừng! Tài khoản của bạn đã được nâng cấp lên Seller." />
+        )}
+      </Space>
+    </Card>
+  );
+}

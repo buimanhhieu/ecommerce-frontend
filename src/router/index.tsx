@@ -30,6 +30,7 @@ const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
 
 const AdminLayout = lazy(() => import('@/features/admin/layouts/AdminLayout'));
 const AdminOverviewPage = lazy(() => import('@/features/admin/pages/AdminOverviewPage'));
+const SellerApplicationPage = lazy(() => import('@/features/user/pages/SellerApplicationPage'));
 
 // Redirect SELLER/ADMIN away from home
 function HomeRoute() {
@@ -60,6 +61,7 @@ export default function AppRoutes() {
             <Route path="/orders" element={<OrderListPage />} />
             <Route path="/orders/:id" element={<OrderDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/become-seller" element={<SellerApplicationPage />} />
           </Route>
 
           {/* Chat — accessible by all authenticated users (USER & SELLER) */}
