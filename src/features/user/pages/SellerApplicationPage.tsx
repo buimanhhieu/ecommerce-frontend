@@ -24,7 +24,6 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   sellerApplicationService,
-  type SellerApplicationRequest,
   type OcrResult,
 } from '../services/sellerApplicationService';
 
@@ -35,9 +34,12 @@ const BANKS = [
   'BIDV', 'TPBank', 'ACB', 'VPBank', 'Sacombank', 'HDBank', 'OCB',
 ];
 
+const CAN_RESUBMIT = ['REJECTED', 'RESUBMIT_REQUIRED'];
+
 export default function SellerApplicationPage() {
   const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState(0);
+  const [isEditing, setIsEditing] = useState(false);
   const [form] = Form.useForm();
 
   const [idFrontUrl, setIdFrontUrl] = useState('');
@@ -55,7 +57,9 @@ export default function SellerApplicationPage() {
   const submitMutation = useMutation({
     mutationFn: sellerApplicationService.submit,
     onSuccess: () => {
-      message.success('Đã gửi đăng ký! Vui lòng chờ admin duyệt.');
+      message.success('Đã nộp lại đăng ký! Vui lòng chờ admin duyệt.');
+      setIsEditing(false);
+      setCurrentStep(0);
       queryClient.invalidateQueries({ queryKey: ['my-seller-application'] });
     },
     onError: (err: any) => {
@@ -66,14 +70,9 @@ export default function SellerApplicationPage() {
   const uploadImage = async (file: File, type: 'id_front' | 'id_back' | 'selfie') => {
     try {
       const url = await sellerApplicationService.uploadKycImage(file, type);
-      if (type === 'id_front') {
-        setIdFrontUrl(url);
-        setOcrResult(null);
-      } else if (type === 'id_back') {
-        setIdBackUrl(url);
-      } else {
-        setSelfieUrl(url);
-      }
+      if (type === 'id_front') { setIdFrontUrl(url); setOcrResult(null); }
+      else if (type === 'id_back') setIdBackUrl(url);
+      else setSelfieUrl(url);
       return url;
     } catch {
       message.error('Upload ảnh thất bại');
@@ -88,10 +87,7 @@ export default function SellerApplicationPage() {
       const result = await sellerApplicationService.runOcr(idFrontUrl);
       setOcrResult(result);
       if (result.success) {
-        form.setFieldsValue({
-          ocrFullName: result.fullName,
-          ocrIdNumber: result.idNumber,
-        });
+        form.setFieldsValue({ ocrFullName: result.fullName, ocrIdNumber: result.idNumber });
         message.success('OCR thành công!');
       } else {
         message.warning('OCR thất bại: ' + (result.errorMessage || 'Ảnh không rõ'));
@@ -103,7 +99,7 @@ export default function SellerApplicationPage() {
 
   const handleFinish = () => {
     const values = form.getFieldsValue(true);
-    const payload: SellerApplicationRequest = {
+    submitMutation.mutate({
       shopName: values.shopName,
       accountType: values.accountType,
       fullName: values.fullName,
@@ -117,14 +113,39 @@ export default function SellerApplicationPage() {
       bankBranch: values.bankBranch,
       ocrFullName: values.ocrFullName,
       ocrIdNumber: values.ocrIdNumber,
-    };
-    submitMutation.mutate(payload);
+    });
+  };
+
+  const handleStartEdit = (app: typeof existing) => {
+    if (!app) return;
+    form.setFieldsValue({
+      shopName: app.shopName,
+      accountType: app.accountType,
+      fullName: app.fullName,
+      idNumber: app.idNumber,
+      bankName: app.bankName,
+      bankAccount: app.bankAccount,
+      bankHolder: app.bankHolder,
+      bankBranch: app.bankBranch,
+    });
+    setIdFrontUrl(app.idFrontUrl ?? '');
+    setIdBackUrl(app.idBackUrl ?? '');
+    setSelfieUrl(app.selfieUrl ?? '');
+    setOcrResult(null);
+    setCurrentStep(0);
+    setIsEditing(true);
   };
 
   if (isLoading) return <Spin />;
 
-  if (existing) {
-    return <ApplicationStatus app={existing} />;
+  // Có đơn và không đang edit → hiện trang status
+  if (existing && !isEditing) {
+    return (
+      <ApplicationStatus
+        app={existing}
+        onEdit={CAN_RESUBMIT.includes(existing.status) ? () => handleStartEdit(existing) : undefined}
+      />
+    );
   }
 
   const steps = [
@@ -134,9 +155,22 @@ export default function SellerApplicationPage() {
     { title: 'Xác nhận & Gửi' },
   ];
 
+  const isResubmit = !!existing;
+
   return (
     <Card style={{ maxWidth: 720, margin: '0 auto' }}>
-      <Title level={3}>Đăng ký trở thành Seller</Title>
+      <Title level={3}>{isResubmit ? 'Chỉnh sửa và nộp lại đơn' : 'Đăng ký trở thành Seller'}</Title>
+
+      {isResubmit && existing?.rejectionReason && (
+        <Alert
+          type="error"
+          showIcon
+          message="Lý do bị từ chối"
+          description={existing.rejectionReason}
+          style={{ marginBottom: 20 }}
+        />
+      )}
+
       <Steps current={currentStep} items={steps} style={{ marginBottom: 32 }} />
 
       <Form form={form} layout="vertical">
@@ -154,20 +188,19 @@ export default function SellerApplicationPage() {
         )}
         {currentStep === 2 && <StepBankInfo />}
         {currentStep === 3 && (
-          <StepReview
-            form={form}
-            idFrontUrl={idFrontUrl}
-            idBackUrl={idBackUrl}
-            selfieUrl={selfieUrl}
-            ocrResult={ocrResult}
-          />
+          <StepReview form={form} idFrontUrl={idFrontUrl} idBackUrl={idBackUrl} selfieUrl={selfieUrl} ocrResult={ocrResult} />
         )}
 
         <div style={{ marginTop: 24, display: 'flex', justifyContent: 'space-between' }}>
-          {currentStep > 0 && (
-            <Button onClick={() => setCurrentStep(currentStep - 1)}>Quay lại</Button>
-          )}
-          <div style={{ marginLeft: 'auto' }}>
+          <div>
+            {currentStep > 0 && (
+              <Button onClick={() => setCurrentStep(currentStep - 1)}>Quay lại</Button>
+            )}
+            {currentStep === 0 && isResubmit && (
+              <Button onClick={() => setIsEditing(false)}>Huỷ chỉnh sửa</Button>
+            )}
+          </div>
+          <div>
             {currentStep < steps.length - 1 && (
               <Button
                 type="primary"
@@ -186,12 +219,8 @@ export default function SellerApplicationPage() {
               </Button>
             )}
             {currentStep === steps.length - 1 && (
-              <Button
-                type="primary"
-                loading={submitMutation.isPending}
-                onClick={handleFinish}
-              >
-                Gửi đăng ký
+              <Button type="primary" loading={submitMutation.isPending} onClick={handleFinish}>
+                {isResubmit ? 'Nộp lại' : 'Gửi đăng ký'}
               </Button>
             )}
           </div>
@@ -360,12 +389,14 @@ function StepReview({ form, idFrontUrl, idBackUrl, selfieUrl, ocrResult }: StepR
   );
 }
 
-function ApplicationStatus({ app }: { app: ReturnType<typeof sellerApplicationService.getMyApplication> extends Promise<infer T> ? T : never }) {
+type AppType = ReturnType<typeof sellerApplicationService.getMyApplication> extends Promise<infer T> ? T : never;
+
+function ApplicationStatus({ app, onEdit }: { app: AppType; onEdit?: () => void }) {
   const statusConfig: Record<string, { color: string; icon: React.ReactNode; label: string }> = {
-    PENDING: { color: 'gold', icon: <ClockCircleOutlined />, label: 'Đang chờ duyệt' },
-    APPROVED: { color: 'green', icon: <CheckCircleOutlined />, label: 'Đã được duyệt' },
-    REJECTED: { color: 'red', icon: <CloseCircleOutlined />, label: 'Bị từ chối' },
-    RESUBMIT_REQUIRED: { color: 'orange', icon: <ClockCircleOutlined />, label: 'Cần bổ sung thông tin' },
+    PENDING:            { color: 'gold',   icon: <ClockCircleOutlined />,  label: 'Đang chờ duyệt' },
+    APPROVED:           { color: 'green',  icon: <CheckCircleOutlined />,  label: 'Đã được duyệt' },
+    REJECTED:           { color: 'red',    icon: <CloseCircleOutlined />,  label: 'Bị từ chối' },
+    RESUBMIT_REQUIRED:  { color: 'orange', icon: <ClockCircleOutlined />,  label: 'Cần bổ sung thông tin' },
   };
   const cfg = statusConfig[app.status] ?? statusConfig.PENDING;
 
@@ -376,17 +407,47 @@ function ApplicationStatus({ app }: { app: ReturnType<typeof sellerApplicationSe
         <Tag color={cfg.color} icon={cfg.icon} style={{ fontSize: 14, padding: '4px 12px' }}>
           {cfg.label}
         </Tag>
+
         <Descriptions bordered column={1} size="small">
           <Descriptions.Item label="Shop">{app.shopName}</Descriptions.Item>
-          <Descriptions.Item label="Gửi lúc">{app.createdAt ? new Date(app.createdAt).toLocaleString('vi-VN') : '—'}</Descriptions.Item>
+          <Descriptions.Item label="Gửi lúc">
+            {app.createdAt ? new Date(app.createdAt).toLocaleString('vi-VN') : '—'}
+          </Descriptions.Item>
+          {app.updatedAt && app.status !== 'PENDING' && (
+            <Descriptions.Item label="Xét duyệt lúc">
+              {new Date(app.updatedAt).toLocaleString('vi-VN')}
+            </Descriptions.Item>
+          )}
           {app.rejectionReason && (
-            <Descriptions.Item label="Lý do">
+            <Descriptions.Item label="Lý do từ chối">
               <Text type="danger">{app.rejectionReason}</Text>
             </Descriptions.Item>
           )}
+          {app.resubmitCount > 0 && (
+            <Descriptions.Item label="Lần nộp">{app.resubmitCount + 1}</Descriptions.Item>
+          )}
         </Descriptions>
+
         {app.status === 'APPROVED' && (
           <Alert type="success" showIcon message="Chúc mừng! Tài khoản của bạn đã được nâng cấp lên Seller." />
+        )}
+
+        {(app.status === 'REJECTED' || app.status === 'RESUBMIT_REQUIRED') && onEdit && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Bạn có thể chỉnh sửa thông tin và nộp lại đơn"
+            description={
+              app.resubmitCount >= 2
+                ? `Bạn còn ${3 - app.resubmitCount} lần nộp lại. Hãy kiểm tra kỹ trước khi gửi.`
+                : 'Vui lòng đọc lý do từ chối, cập nhật đúng thông tin rồi nộp lại.'
+            }
+            action={
+              <Button type="primary" danger={app.resubmitCount >= 2} onClick={onEdit}>
+                Chỉnh sửa & Nộp lại
+              </Button>
+            }
+          />
         )}
       </Space>
     </Card>
