@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Steps,
   Card,
@@ -22,10 +22,13 @@ import {
   CloseCircleOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import {
   sellerApplicationService,
   type OcrResult,
 } from '../services/sellerApplicationService';
+import { authService } from '@/features/auth/services/authService';
+import { useAuthStore } from '@/stores/authStore';
 
 const { Title, Text } = Typography;
 
@@ -38,6 +41,8 @@ const CAN_RESUBMIT = ['REJECTED', 'RESUBMIT_REQUIRED'];
 
 export default function SellerApplicationPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { user, setUser } = useAuthStore();
   const [currentStep, setCurrentStep] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [form] = Form.useForm();
@@ -53,6 +58,25 @@ export default function SellerApplicationPage() {
     queryFn: sellerApplicationService.getMyApplication,
     retry: false,
   });
+
+  // Khi đơn APPROVED nhưng role trong store vẫn là USER → refresh token lấy role mới
+  useEffect(() => {
+    if (existing?.status === 'APPROVED' && user?.role === 'USER') {
+      const rt = localStorage.getItem('refresh_token');
+      if (!rt) return;
+      authService.refreshToken(rt)
+        .then((tokens) => {
+          localStorage.setItem('access_token', tokens.accessToken);
+          localStorage.setItem('refresh_token', tokens.refreshToken);
+          setUser(tokens.user);
+          message.success('Tài khoản đã được nâng cấp lên Seller! Đang chuyển hướng...');
+          setTimeout(() => navigate('/seller', { replace: true }), 1500);
+        })
+        .catch(() => {
+          // Nếu refresh thất bại thì để user tự logout/login lại
+        });
+    }
+  }, [existing?.status, user?.role]);
 
   const submitMutation = useMutation({
     mutationFn: sellerApplicationService.submit,
