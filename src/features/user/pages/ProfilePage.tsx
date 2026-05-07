@@ -1,4 +1,5 @@
 import { useState, useRef, ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff } from 'lucide-react';
 import {
   useProfile,
@@ -34,6 +35,7 @@ const EMPTY_ADDRESS: AddressPayload = {
 export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const { user } = useAuthStore();
+  const navigate = useNavigate();
 
   // ─── Profile ────────────────────────────────────────────────────
   const { data: profile, isLoading: profileLoading } = useProfile();
@@ -184,6 +186,14 @@ export default function ProfilePage() {
                 </button>
               ))}
             </nav>
+            {user?.role === 'USER' && (
+              <button
+                onClick={() => navigate('/become-seller')}
+                className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold bg-orange-500 text-white hover:bg-orange-600 transition-colors"
+              >
+                Đăng ký Seller
+              </button>
+            )}
           </div>
 
           {/* Panel */}
