@@ -90,37 +90,35 @@ interface KpiCardProps {
   title: string;
   value: string | number;
   icon: React.ElementType;
-  iconBg: string;
   iconColor: string;
+  iconBg: string;
   loading: boolean;
   badge?: string;
-  badgeColor?: string;
 }
 
 function KpiCard({
   title,
   value,
   icon: Icon,
-  iconBg,
   iconColor,
+  iconBg,
   loading,
   badge,
-  badgeColor = 'text-green-600 bg-green-50',
 }: KpiCardProps) {
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4 hover:shadow-md transition-shadow">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex items-center gap-4">
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}>
         <Icon className={`w-6 h-6 ${iconColor}`} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-gray-400 font-medium mb-1 truncate">{title}</p>
+        <p className="text-xs text-gray-500 font-medium mb-1 truncate">{title}</p>
         {loading ? (
-          <div className="animate-pulse h-7 w-24 bg-gray-200 rounded-lg" />
+          <div className="animate-pulse h-7 w-24 bg-gray-100 rounded-lg" />
         ) : (
           <div className="flex items-end gap-2">
             <p className="text-2xl font-bold text-gray-800 truncate leading-none">{value}</p>
             {badge && (
-              <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full mb-0.5 ${badgeColor}`}>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full mb-0.5 bg-yellow-100 text-yellow-700">
                 {badge}
               </span>
             )}
@@ -162,9 +160,8 @@ function RevenueChart() {
             <p className="text-sm font-semibold text-gray-700">{formatPrice(totalRevenue)}</p>
             {trend && (
               <span
-                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                  trend.up ? 'text-green-600 bg-green-50' : 'text-red-500 bg-red-50'
-                }`}
+                className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${trend.up ? 'text-green-600 bg-green-50' : 'text-red-500 bg-red-50'
+                  }`}
               >
                 {trend.up ? '↑' : '↓'} {trend.pct}%
               </span>
@@ -176,9 +173,8 @@ function RevenueChart() {
             <button
               key={r}
               onClick={() => setRange(r)}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${
-                range === r ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-400 hover:text-gray-600'
-              }`}
+              className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${range === r ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-400 hover:text-gray-600'
+                }`}
             >
               {r === 'day' ? 'Ngày' : 'Tháng'}
             </button>
@@ -362,9 +358,8 @@ function RecentOrdersWidget() {
           {sorted.map((order) => (
             <div
               key={order.id}
-              className={`flex items-center gap-3 py-3 first:pt-0 last:pb-0 rounded-lg px-1 -mx-1 transition-colors ${
-                order.status === 'PENDING' ? 'bg-yellow-50/60' : 'hover:bg-gray-50/60'
-              }`}
+              className={`flex items-center gap-3 py-3 first:pt-0 last:pb-0 rounded-lg px-1 -mx-1 transition-colors ${order.status === 'PENDING' ? 'bg-yellow-50/60' : 'hover:bg-gray-50/60'
+                }`}
             >
               <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate('/seller/orders')}>
                 <p className="text-sm font-medium text-gray-700 truncate">
@@ -389,152 +384,6 @@ function RecentOrdersWidget() {
               )}
             </div>
           ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Notifications Widget ─────────────────────────────────────────────────────
-
-function NotificationsWidget() {
-  const notifications = useNotificationStore((s) => s.notifications);
-  const unreadCount = useNotificationStore((s) => s.unreadCount);
-  const markReadMutation = useMarkNotificationRead();
-  const markAllReadMutation = useMarkAllNotificationsRead();
-
-  const recent = useMemo(() => notifications.slice(0, 5), [notifications]);
-
-  return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Bell className="w-4 h-4 text-gray-500" />
-          <h2 className="font-bold text-gray-800 text-sm">Thông báo</h2>
-          {unreadCount > 0 && (
-            <span className="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-              {unreadCount}
-            </span>
-          )}
-        </div>
-        {unreadCount > 0 && (
-          <button
-            onClick={() => markAllReadMutation.mutate()}
-            disabled={markAllReadMutation.isPending}
-            className="text-xs text-primary hover:underline font-medium disabled:opacity-50"
-          >
-            Đọc tất cả
-          </button>
-        )}
-      </div>
-
-      {!recent.length ? (
-        <div className="py-6 text-center text-gray-300 text-xs">Không có thông báo mới</div>
-      ) : (
-        <div className="space-y-2">
-          {recent.map((notif: Notification) => {
-            const Icon = NOTIF_ICON[notif.type] ?? Bell;
-            return (
-              <button
-                key={notif.id}
-                onClick={() => !notif.isRead && markReadMutation.mutate(notif.id)}
-                className={`w-full flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-colors ${
-                  !notif.isRead ? 'bg-blue-50/60 hover:bg-blue-50' : 'hover:bg-gray-50'
-                }`}
-              >
-                <div className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center ${!notif.isRead ? 'bg-primary/10' : 'bg-gray-100'}`}>
-                  <Icon className={`w-3.5 h-3.5 ${!notif.isRead ? 'text-primary' : 'text-gray-400'}`} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className={`text-xs font-semibold truncate ${!notif.isRead ? 'text-gray-800' : 'text-gray-500'}`}>
-                    {notif.title}
-                  </p>
-                  <p className="text-[11px] text-gray-400 truncate">{notif.message}</p>
-                  <p className="text-[10px] text-gray-300 mt-0.5">{timeAgo(notif.createdAt)}</p>
-                </div>
-                {!notif.isRead && <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Chat Preview Widget ──────────────────────────────────────────────────────
-
-function ChatPreviewWidget() {
-  const user = useAuthStore((s) => s.user);
-  const { data: conversations, isLoading } = useConversations();
-
-  const recent = useMemo(() => {
-    if (!conversations || !Array.isArray(conversations)) return [];
-    return [...conversations]
-      .sort((a: Conversation, b: Conversation) => {
-        const ta = a.lastMessageAt ?? a.updatedAt ?? '';
-        const tb = b.lastMessageAt ?? b.updatedAt ?? '';
-        return tb.localeCompare(ta);
-      })
-      .slice(0, 5);
-  }, [conversations]);
-
-  return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <MessageCircle className="w-4 h-4 text-gray-500" />
-          <h2 className="font-bold text-gray-800 text-sm">Tin nhắn</h2>
-        </div>
-        <Link to="/chat" className="text-xs text-primary font-medium hover:underline flex items-center gap-0.5">
-          Xem tất cả <ChevronRight className="w-3 h-3" />
-        </Link>
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="animate-pulse flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-gray-200 shrink-0" />
-              <div className="flex-1 space-y-1">
-                <div className="h-3 bg-gray-200 rounded w-1/3" />
-                <div className="h-3 bg-gray-100 rounded w-2/3" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : !recent.length ? (
-        <div className="py-6 text-center text-gray-300 text-xs">Chưa có cuộc trò chuyện</div>
-      ) : (
-        <div className="space-y-1">
-          {recent.map((conv: Conversation) => {
-            const unread = user?.role?.toUpperCase() === 'SELLER' ? (conv.unreadSeller ?? 0) : (conv.unreadUser ?? 0);
-            const preview = conv.lastMessage ?? 'Chưa có tin nhắn';
-            const otherId = user?.id === conv.userId ? conv.sellerId : conv.userId;
-            return (
-              <Link
-                key={conv.id}
-                to="/chat"
-                state={{ conversationId: conv.id }}
-                className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-gray-50 transition-colors"
-              >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-orange-200 shrink-0 flex items-center justify-center text-xs font-bold text-primary">
-                  {otherId?.charAt(0)?.toUpperCase() ?? '?'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-xs truncate ${unread > 0 ? 'font-semibold text-gray-800' : 'font-medium text-gray-600'}`}>
-                    Khách hàng
-                  </p>
-                  <p className="text-[11px] text-gray-400 truncate">{preview}</p>
-                </div>
-                {unread > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center shrink-0">
-                    {unread > 9 ? '9+' : unread}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
         </div>
       )}
     </div>
@@ -690,19 +539,24 @@ function QuickActionsWidget() {
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-      <h2 className="font-bold text-gray-800 mb-4">Thao tác nhanh</h2>
-      <div className="grid grid-cols-3 gap-3">
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex flex-col xl:flex-row xl:items-center gap-4 xl:gap-6">
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-indigo-50 flex items-center justify-center">
+          <Zap className="w-4 h-4 text-indigo-500" />
+        </div>
+        <span className="text-sm font-bold text-gray-800">Thao tác nhanh</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 flex-1 xl:justify-end">
         {actions.map((action) => {
           const Icon = action.icon;
           return (
             <Link
               key={action.label}
               to={action.to}
-              className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-colors ${action.color}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl ${action.color}`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[11px] font-semibold text-center leading-tight">{action.label}</span>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="text-sm font-semibold">{action.label}</span>
             </Link>
           );
         })}
@@ -758,64 +612,60 @@ export default function SellerDashboardPage() {
             title="Doanh thu"
             value={formatPrice(stats?.totalRevenue ?? 0)}
             icon={TrendingUp}
+            iconColor="text-green-600"
             iconBg="bg-green-50"
-            iconColor="text-green-500"
             loading={statsLoading}
           />
           <KpiCard
             title="Tổng đơn hàng"
             value={stats?.totalOrders ?? 0}
             icon={ShoppingBag}
-            iconBg="bg-orange-50"
-            iconColor="text-orange-500"
+            iconColor="text-blue-600"
+            iconBg="bg-blue-50"
             loading={statsLoading}
             badge={pendingCount > 0 ? `${pendingCount} mới` : undefined}
-            badgeColor="text-yellow-700 bg-yellow-100"
           />
           <KpiCard
             title="Sản phẩm đang bán"
             value={stats?.activeProducts ?? 0}
             icon={Package}
-            iconBg="bg-blue-50"
-            iconColor="text-blue-500"
+            iconColor="text-orange-600"
+            iconBg="bg-orange-50"
             loading={statsLoading}
           />
           <KpiCard
             title="Tỷ lệ xử lý đơn"
             value={conversionRate}
             icon={BarChart2}
+            iconColor="text-purple-600"
             iconBg="bg-purple-50"
-            iconColor="text-purple-500"
             loading={statsLoading}
           />
         </div>
 
-        {/* ── Tier 2: Action ──────────────────────────────────────────── */}
-        <div className="grid grid-cols-1 xl:grid-cols-7 gap-5">
-          {/* Recent Orders — wider */}
-          <div className="xl:col-span-4">
-            <RecentOrdersWidget />
-          </div>
-          {/* Notifications + Chat Preview stacked */}
-          <div className="xl:col-span-3 flex flex-col gap-5">
-            <NotificationsWidget />
-            <ChatPreviewWidget />
-          </div>
+        {/* ── Toolbar: Quick Actions ────────────────────────────────────── */}
+        <div>
+          <QuickActionsWidget />
         </div>
 
         {/* ── Tier 3: Analytics ───────────────────────────────────────── */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 animate-fade-in-up" style={{ animationDelay: '200ms' }}>
           <div className="xl:col-span-2">
             <RevenueChart />
           </div>
           <TopProductsWidget />
         </div>
 
-        {/* ── Tier 4: Alerts + Funnel + Quick Actions ─────────────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          <AlertsWidget />
-          <ConversionFunnelWidget totalOrders={stats?.totalOrders ?? 0} />
-          <QuickActionsWidget />
+        {/* ── Tier 4: Action & Operations ─────────────────────────────── */}
+        <div className="grid grid-cols-1 xl:grid-cols-7 gap-5 animate-fade-in-up" style={{ animationDelay: '300ms' }}>
+          <div className="xl:col-span-4 flex flex-col gap-5">
+            <RecentOrdersWidget />
+            <AlertsWidget />
+          </div>
+          {/* Funnel */}
+          <div className="xl:col-span-3 flex flex-col gap-5">
+            <ConversionFunnelWidget totalOrders={stats?.totalOrders ?? 0} />
+          </div>
         </div>
 
       </div>
