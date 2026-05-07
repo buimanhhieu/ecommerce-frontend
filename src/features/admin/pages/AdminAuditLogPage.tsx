@@ -25,7 +25,7 @@ const ACTION_COLORS: Record<string, string> = {
 
 function fetchAuditLogs(page: number, size = 20) {
   return api
-    .get<{ content: AuditLog[]; totalElements: number }>('/users/admin/audit-logs', {
+    .get<{ content: AuditLog[]; totalElements: number }>('/api/users/admin/audit-logs', {
       params: { page, size },
     })
     .then((r) => r.data);

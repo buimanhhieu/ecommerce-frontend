@@ -51,17 +51,17 @@ export interface OcrResult {
 
 export const sellerApplicationService = {
   submit: (data: SellerApplicationRequest) =>
-    api.post<SellerApplicationResponse>('/users/seller-applications', data).then((r) => r.data),
+    api.post<SellerApplicationResponse>('/api/users/seller-applications', data).then((r) => r.data),
 
   getMyApplication: () =>
-    api.get<SellerApplicationResponse>('/users/seller-applications/my').then((r) => r.data),
+    api.get<SellerApplicationResponse>('/api/users/seller-applications/my').then((r) => r.data),
 
   uploadKycImage: (file: File, type: 'id_front' | 'id_back' | 'selfie') => {
     const form = new FormData();
     form.append('file', file);
     form.append('type', type);
     return api
-      .post<{ url: string }>('/users/seller-applications/upload-kyc-image', form, {
+      .post<{ url: string }>('/api/users/seller-applications/upload-kyc-image', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
       .then((r) => r.data.url);
@@ -69,6 +69,6 @@ export const sellerApplicationService = {
 
   runOcr: (imageUrl: string) =>
     api
-      .post<OcrResult>('/users/seller-applications/ocr-cccd', { imageUrl })
+      .post<OcrResult>('/api/users/seller-applications/ocr-cccd', { imageUrl })
       .then((r) => r.data),
 };
