@@ -20,3 +20,13 @@ export const useUpdateOrderStatus = () => {
     },
   });
 };
+
+export const useShipOrder = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => orderService.shipOrder(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['seller-orders'] });
+    },
+  });
+};

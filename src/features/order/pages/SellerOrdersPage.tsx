@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { useSellerOrders, useUpdateOrderStatus } from '@/features/order/hooks/useSellerOrders';
+import { useSellerOrders, useUpdateOrderStatus, useShipOrder } from '@/features/order/hooks/useSellerOrders';
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
@@ -239,12 +239,12 @@ export default function SellerOrdersPage() {
 const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['SHIPPING', 'CANCELLED'],
-  SHIPPING: ['DELIVERED'],
 };
 
 function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => void }) {
   const [nextStatus, setNextStatus] = useState<Order['status'] | ''>('');
   const { mutate: updateStatus, isPending } = useUpdateOrderStatus();
+  const { mutate: shipOrder, isPending: isShipping } = useShipOrder();
 
   const allowedNextStatuses = NEXT_STATUSES[order.status] ?? [];
 
@@ -341,6 +341,23 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
             <p className="text-lg font-bold text-orange-500">{formatPrice(order.totalPrice)}</p>
           </div>
 
+          {/* Tracking info */}
+          {order.trackingNumber && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-1">
+              <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide mb-2">Thông tin giao hàng</p>
+              <p className="text-sm font-medium text-blue-900">Mã vận đơn: {order.trackingNumber}</p>
+              <p className="text-sm text-blue-800">Đơn vị: {order.shippingProvider}</p>
+              {order.estimatedDeliveryDate && (
+                <p className="text-sm text-blue-800">Dự kiến giao: {order.estimatedDeliveryDate}</p>
+              )}
+              {order.deliveredAt && (
+                <div className="mt-2 pt-2 border-t border-blue-200">
+                  <p className="text-sm font-semibold text-green-700">Giao thành công lúc: {formatDate(order.deliveredAt)}</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Update status */}
           {allowedNextStatuses.length > 0 && (
             <div className="border-t border-border pt-4 space-y-3">
@@ -368,26 +385,47 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
                 </button>
               )}
 
-              {/* Dropdown for other transitions */}
-              <div className="flex gap-2">
-                <select
-                  value={nextStatus}
-                  onChange={(e) => setNextStatus(e.target.value as Order['status'])}
-                  className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                >
-                  <option value="">{order.status === 'PENDING' ? 'Hoặc chọn trạng thái khác' : 'Chọn trạng thái mới'}</option>
-                  {allowedNextStatuses.map((s) => (
-                    <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-                  ))}
-                </select>
+              {/* Quick-ship button for CONFIRMED orders */}
+              {order.status === 'CONFIRMED' && (
                 <button
-                  onClick={handleUpdateStatus}
-                  disabled={!nextStatus || isPending}
-                  className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  onClick={() => {
+                    shipOrder(order.id, {
+                      onSuccess: () => {
+                        toast.success('Đã tạo mã vận đơn và giao hàng');
+                        onClose();
+                      },
+                      onError: () => toast.error('Lỗi giao hàng.'),
+                    });
+                  }}
+                  disabled={isShipping}
+                  className="w-full rounded-lg bg-blue-500 py-2.5 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
-                  {isPending ? '...' : 'Áp dụng'}
+                  {isShipping ? 'Đang xử lý...' : 'Giao hàng (Tạo mã vận đơn)'}
                 </button>
-              </div>
+              )}
+
+              {/* Dropdown for other transitions */}
+              {order.status !== 'PENDING' && order.status !== 'CONFIRMED' && (
+                <div className="flex gap-2">
+                  <select
+                    value={nextStatus}
+                    onChange={(e) => setNextStatus(e.target.value as Order['status'])}
+                    className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  >
+                    <option value="">Chọn trạng thái mới</option>
+                    {allowedNextStatuses.map((s) => (
+                      <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={handleUpdateStatus}
+                    disabled={!nextStatus || isPending}
+                    className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {isPending ? '...' : 'Áp dụng'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

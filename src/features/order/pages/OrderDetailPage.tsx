@@ -7,7 +7,7 @@ import {
   PackageCheck,
   XCircle,
 } from 'lucide-react';
-import { useOrderById, useCancelOrder } from '../hooks/useOrders';
+import { useOrderById, useCancelOrder, useConfirmDelivery } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
 
 function formatPrice(price: number) {
@@ -73,10 +73,16 @@ export default function OrderDetailPage() {
   const navigate = useNavigate();
   const { data: order, isLoading, isError } = useOrderById(id ?? '');
   const cancelOrderMutation = useCancelOrder();
+  const confirmDeliveryMutation = useConfirmDelivery();
 
   const handleCancelOrder = () => {
     if (!id) return;
     cancelOrderMutation.mutate(id);
+  };
+
+  const handleConfirmDelivery = () => {
+    if (!id) return;
+    confirmDeliveryMutation.mutate(id);
   };
 
   const isCancelled = order?.status === 'CANCELLED';
@@ -230,6 +236,33 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
+          {/* Tracking Info */}
+          {(order as any).trackingNumber && (
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl shadow-sm p-6 space-y-3">
+              <h2 className="font-semibold text-blue-900 mb-2">Thông tin giao hàng</h2>
+              <div className="flex justify-between text-sm">
+                <span className="text-blue-700">Mã vận đơn</span>
+                <span className="font-mono font-semibold text-blue-900">{(order as any).trackingNumber}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-blue-700">Đơn vị vận chuyển</span>
+                <span className="font-medium text-blue-900">{(order as any).shippingProvider}</span>
+              </div>
+              {(order as any).estimatedDeliveryDate && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-blue-700">Dự kiến giao</span>
+                  <span className="text-blue-900">{(order as any).estimatedDeliveryDate}</span>
+                </div>
+              )}
+              {(order as any).deliveredAt && (
+                <div className="flex justify-between text-sm mt-2 pt-2 border-t border-blue-200">
+                  <span className="text-blue-700 font-semibold">Giao thành công lúc</span>
+                  <span className="font-semibold text-green-700">{formatDate((order as any).deliveredAt)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Price Summary */}
           <div className="bg-white rounded-2xl shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Tóm tắt thanh toán</h2>
@@ -266,6 +299,16 @@ export default function OrderDetailPage() {
                 aria-label="Hủy đơn hàng"
               >
                 {cancelOrderMutation.isPending ? 'Đang hủy...' : 'Hủy đơn hàng'}
+              </button>
+            )}
+            {order.status === 'SHIPPING' && (
+              <button
+                onClick={handleConfirmDelivery}
+                disabled={confirmDeliveryMutation.isPending}
+                className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors shadow-md shadow-orange-200 disabled:opacity-50"
+                aria-label="Đã nhận được hàng"
+              >
+                {confirmDeliveryMutation.isPending ? 'Đang xử lý...' : 'Đã nhận được hàng'}
               </button>
             )}
             {order.status === 'DELIVERED' && (

@@ -12,6 +12,10 @@ export interface Order {
   shippingAddress?: ShippingAddress;
   paymentMethod?: string;
   paymentStatus?: string;
+  trackingNumber?: string;
+  shippingProvider?: string;
+  estimatedDeliveryDate?: string;
+  deliveredAt?: string;
 }
 
 export interface SellerOrdersResponse {
@@ -88,4 +92,10 @@ export const orderService = {
 
   updateOrderStatus: (id: string, status: Order['status']) =>
     api.patch<Order>(`/api/orders/${id}/status`, null, { params: { status } }).then((r) => r.data),
+
+  shipOrder: (id: string) =>
+    api.patch<Order>(`/api/orders/${id}/ship`).then((r) => r.data),
+
+  confirmDelivery: (id: string) =>
+    api.patch<Order>(`/api/orders/${id}/deliver`).then((r) => r.data),
 };

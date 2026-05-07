@@ -27,6 +27,7 @@ export const useLogin = () => {
                 productId: item.productId,
                 name: item.name,
                 image: item.image || null,
+                sellerId: item.sellerId || null,
                 quantity: item.quantity,
                 price: item.price,
               }))

@@ -48,3 +48,19 @@ export function useCancelOrder() {
     },
   });
 }
+
+export function useConfirmDelivery() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => orderService.confirmDelivery(id),
+    onSuccess: (_, id) => {
+      toast.success('Xác nhận đã nhận hàng thành công!');
+      qc.invalidateQueries({ queryKey: ORDERS_KEY });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, id] });
+    },
+    onError: (error: any) => {
+      const msg = error?.response?.data?.error || error?.response?.data?.message || error.message || 'Lỗi xác nhận.';
+      toast.error(`Lỗi: ${msg}`);
+    },
+  });
+}

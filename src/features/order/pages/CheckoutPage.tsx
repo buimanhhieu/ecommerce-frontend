@@ -96,7 +96,7 @@ export default function CheckoutPage() {
           quantity: server.quantity,
           price: server.price,
           variantId: server.variantId,
-          sellerId: null,
+          sellerId: server.sellerId,
         };
       }
     });
