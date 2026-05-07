@@ -17,6 +17,7 @@ export interface CartItemResponse {
   variantId: string | null;
   name: string;
   image: string | null;
+  sellerId: string | null;
   price: number;
   quantity: number;
   subtotal: number;
@@ -29,6 +30,7 @@ export interface AddCartItemPayload {
   name: string;
   image?: string | null;
   variantId?: string;
+  sellerId?: string | null;
 }
 
 export interface MergeCartItemPayload {
@@ -36,6 +38,7 @@ export interface MergeCartItemPayload {
   variantId?: string | null;
   name: string;
   image?: string | null;
+  sellerId?: string | null;
   quantity: number;
   price: number;
 }

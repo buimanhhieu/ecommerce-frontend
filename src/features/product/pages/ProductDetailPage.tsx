@@ -70,6 +70,7 @@ export default function ProductDetailPage() {
         price: effectivePrice,
         quantity,
         variantId: selectedVariant?.id,
+        sellerId: product.sellerId,
       });
     } else {
       addItem({
