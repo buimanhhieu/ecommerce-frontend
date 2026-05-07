@@ -11,6 +11,7 @@ import { useChatStore } from '@/stores/chatStore';
 import IncomingCallNotification from '@/features/chat/components/IncomingCallNotification';
 import { useVideoCall } from '@/features/chat/hooks/useVideoCall';
 import VideoCallModal from '@/features/chat/components/VideoCallModal';
+import AiChatWidget from '@/features/ai/components/AiChatWidget';
 
 function SocketMounts() {
   const user = useAuthStore((s) => s.user);
@@ -120,6 +121,7 @@ export default function MainLayout() {
         <Outlet />
       </main>
       {!isChatPage && <Footer />}
+      {isAuthenticated && !isChatPage && <AiChatWidget />}
       <Toaster position="top-right" richColors />
     </div>
   );
