@@ -28,6 +28,9 @@ const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
 
+const AdminLayout = lazy(() => import('@/features/admin/layouts/AdminLayout'));
+const AdminOverviewPage = lazy(() => import('@/features/admin/pages/AdminOverviewPage'));
+
 // Redirect SELLER/ADMIN away from home
 function HomeRoute() {
   const user = useAuthStore((s) => s.user);
@@ -72,12 +75,20 @@ export default function AppRoutes() {
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
 
-          {/* Admin placeholder */}
-          <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
-            <Route path="/admin" element={<div className="flex items-center justify-center min-h-screen text-2xl font-bold text-secondary">Admin Dashboard — Coming Soon</div>} />
-          </Route>
+          {/* Admin — own layout, no MainLayout header/footer */}
+        </Route>
 
-          {/* 404 */}
+        <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/admin" element={<AdminOverviewPage />} />
+            <Route path="/admin/seller-applications" element={<div>Seller Applications</div>} />
+            <Route path="/admin/users" element={<div>User Management</div>} />
+            <Route path="/admin/products" element={<div>Products</div>} />
+            <Route path="/admin/audit-log" element={<div>Audit Log</div>} />
+          </Route>
+        </Route>
+
+        <Route element={<MainLayout />}>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
