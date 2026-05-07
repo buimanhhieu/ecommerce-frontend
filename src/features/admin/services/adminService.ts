@@ -12,8 +12,14 @@ export interface AdminStats {
   revenueToday: number;
   revenueMonth: number;
   pendingOrders: number;
+  confirmedOrders: number;
+  shippingOrders: number;
+  deliveredOrders: number;
+  cancelledOrders: number;
   totalProducts: number;
   activeProducts: number;
+  disabledProducts: number;
+  newProductsToday: number;
 }
 
 export interface AdminUserResponse {
@@ -25,6 +31,7 @@ export interface AdminUserResponse {
   role: string;
   status: string;
   statusReason?: string;
+  createdAt?: string;
 }
 
 export interface AdminReviewRequest {
@@ -50,8 +57,14 @@ export const adminService = {
       revenueToday: Number(orderStats.revenueToday),
       revenueMonth: Number(orderStats.revenueMonth),
       pendingOrders: orderStats.pendingOrders,
+      confirmedOrders: orderStats.confirmedOrders,
+      shippingOrders: orderStats.shippingOrders,
+      deliveredOrders: orderStats.deliveredOrders,
+      cancelledOrders: orderStats.cancelledOrders,
       totalProducts: productStats.totalProducts,
       activeProducts: productStats.activeProducts,
+      disabledProducts: productStats.disabledProducts,
+      newProductsToday: productStats.newProductsToday,
     };
   },
 

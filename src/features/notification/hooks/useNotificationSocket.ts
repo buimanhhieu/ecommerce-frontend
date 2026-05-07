@@ -24,6 +24,20 @@ export const useNotificationSocket = (userId: string | undefined) => {
       client.subscribe(`/topic/notifications/${userId}`, (frame) => {
         try {
           const notification: Notification = JSON.parse(frame.body);
+
+          // Tài khoản bị khóa → hiện cảnh báo và tự logout
+          if (notification.type === 'ACCOUNT_BANNED') {
+            toast.error('Tài khoản của bạn đã bị khóa', {
+              description: notification.message,
+              duration: 5000,
+            });
+            setTimeout(() => {
+              localStorage.clear();
+              window.location.href = '/login?banned=1';
+            }, 2000);
+            return;
+          }
+
           addNotification(notification);
           qc.invalidateQueries({ queryKey: ['notifications', userId] });
           toast(notification.title, {

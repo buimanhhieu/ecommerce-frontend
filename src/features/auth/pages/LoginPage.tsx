@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,6 +26,12 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('banned') === '1') {
+      toast.error('Tài khoản của bạn đã bị khóa bởi quản trị viên. Vui lòng liên hệ support nếu có thắc mắc.');
+    }
+  }, []);
+
   const onSubmit = (data: LoginForm) => {
     login(data, {
       onSuccess: (res) => {
@@ -37,7 +43,9 @@ export default function LoginPage() {
       },
       onError: (error) => {
         const errCode = (error as any)?.response?.data?.error;
-        if (errCode === 'EMAIL_NOT_VERIFIED') {
+        if (errCode === 'ACCOUNT_BANNED') {
+          toast.error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ hỗ trợ.');
+        } else if (errCode === 'EMAIL_NOT_VERIFIED') {
           toast.warning('Email chưa được xác thực. Vui lòng kiểm tra hộp thư.');
           navigate('/verify-email', { state: { email: data.email } });
         } else {

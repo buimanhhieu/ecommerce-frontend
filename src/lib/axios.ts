@@ -19,6 +19,14 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // Tài khoản bị khóa → logout ngay, không retry
+    if (error.response?.data?.code === 'ACCOUNT_BANNED') {
+      localStorage.clear();
+      window.location.href = '/login?banned=1';
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
@@ -29,8 +37,14 @@ api.interceptors.response.use(
         localStorage.setItem('access_token', newToken);
         originalRequest.headers.Authorization = `Bearer ${newToken}`;
         return api(originalRequest);
-      } catch {
-        // Refresh thất bại → Logout
+      } catch (refreshError: any) {
+        // Refresh trả ACCOUNT_BANNED → logout ngay
+        if (refreshError?.response?.data?.message === 'ACCOUNT_BANNED' ||
+            refreshError?.response?.data?.code === 'ACCOUNT_BANNED') {
+          localStorage.clear();
+          window.location.href = '/login?banned=1';
+          return Promise.reject(refreshError);
+        }
         localStorage.clear();
         window.location.href = '/login';
       }

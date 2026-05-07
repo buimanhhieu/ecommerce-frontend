@@ -121,7 +121,7 @@ export interface Category {
 export interface Notification {
   id: string;
   userId: string;
-  type: 'ORDER_CREATED' | 'PAYMENT_SUCCESS' | 'ORDER_SHIPPED' | 'PRODUCT_CREATED' | 'PROMOTION' | 'ORDER_UPDATE' | 'SYSTEM_ALERT';
+  type: 'ORDER_CREATED' | 'PAYMENT_SUCCESS' | 'ORDER_SHIPPED' | 'PRODUCT_CREATED' | 'PROMOTION' | 'ORDER_UPDATE' | 'SYSTEM_ALERT' | 'SELLER_APPLICATION_APPROVED' | 'SELLER_APPLICATION_REJECTED' | 'ACCOUNT_BANNED';
   title: string;
   message: string;
   isRead: boolean;
