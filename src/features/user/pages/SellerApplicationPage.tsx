@@ -67,33 +67,38 @@ export default function SellerApplicationPage() {
     },
   });
 
+  const runOcr = async (url: string) => {
+    setOcrLoading(true);
+    try {
+      const result = await sellerApplicationService.runOcr(url);
+      setOcrResult(result);
+      if (result.success) {
+        form.setFieldsValue({ ocrFullName: result.fullName, ocrIdNumber: result.idNumber });
+        message.success('Quét CCCD thành công!');
+      } else {
+        message.warning('Quét CCCD thất bại: ' + (result.errorMessage || 'Ảnh không rõ, thử upload lại'));
+      }
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
   const uploadImage = async (file: File, type: 'id_front' | 'id_back' | 'selfie') => {
     try {
       const url = await sellerApplicationService.uploadKycImage(file, type);
-      if (type === 'id_front') { setIdFrontUrl(url); setOcrResult(null); }
-      else if (type === 'id_back') setIdBackUrl(url);
-      else setSelfieUrl(url);
+      if (type === 'id_front') {
+        setIdFrontUrl(url);
+        setOcrResult(null);
+        runOcr(url); // tự động quét OCR sau khi upload mặt trước
+      } else if (type === 'id_back') {
+        setIdBackUrl(url);
+      } else {
+        setSelfieUrl(url);
+      }
       return url;
     } catch {
       message.error('Upload ảnh thất bại');
       return '';
-    }
-  };
-
-  const runOcr = async () => {
-    if (!idFrontUrl) return;
-    setOcrLoading(true);
-    try {
-      const result = await sellerApplicationService.runOcr(idFrontUrl);
-      setOcrResult(result);
-      if (result.success) {
-        form.setFieldsValue({ ocrFullName: result.fullName, ocrIdNumber: result.idNumber });
-        message.success('OCR thành công!');
-      } else {
-        message.warning('OCR thất bại: ' + (result.errorMessage || 'Ảnh không rõ'));
-      }
-    } finally {
-      setOcrLoading(false);
     }
   };
 
@@ -183,7 +188,6 @@ export default function SellerApplicationPage() {
             ocrResult={ocrResult}
             ocrLoading={ocrLoading}
             onUpload={uploadImage}
-            onRunOcr={runOcr}
           />
         )}
         {currentStep === 2 && <StepBankInfo />}
@@ -262,15 +266,11 @@ interface StepCCCDProps {
   ocrResult: OcrResult | null;
   ocrLoading: boolean;
   onUpload: (file: File, type: 'id_front' | 'id_back' | 'selfie') => Promise<string>;
-  onRunOcr: () => void;
 }
 
-function StepCCCD({ idFrontUrl, idBackUrl, selfieUrl, ocrResult, ocrLoading, onUpload, onRunOcr }: StepCCCDProps) {
+function StepCCCD({ idFrontUrl, idBackUrl, selfieUrl, ocrResult, ocrLoading, onUpload }: StepCCCDProps) {
   const makeUploadProps = (type: 'id_front' | 'id_back' | 'selfie') => ({
-    beforeUpload: (file: File) => {
-      onUpload(file, type);
-      return false;
-    },
+    beforeUpload: (file: File) => { onUpload(file, type); return false; },
     maxCount: 1,
     accept: 'image/*',
     showUploadList: false as const,
@@ -281,28 +281,27 @@ function StepCCCD({ idFrontUrl, idBackUrl, selfieUrl, ocrResult, ocrLoading, onU
       <Alert
         type="info"
         showIcon
-        message="Ảnh CCCD sẽ được xử lý qua OCR để xác minh danh tính"
+        message="Upload ảnh mặt trước CCCD — hệ thống sẽ tự động quét OCR"
         style={{ marginBottom: 16 }}
       />
 
       <Form.Item label="Mặt trước CCCD" required>
         <Space direction="vertical" style={{ width: '100%' }}>
           <Upload {...makeUploadProps('id_front')}>
-            <Button icon={<UploadOutlined />}>Chọn ảnh mặt trước</Button>
+            <Button icon={<UploadOutlined />} loading={ocrLoading}>
+              {ocrLoading ? 'Đang quét OCR...' : 'Chọn ảnh mặt trước'}
+            </Button>
           </Upload>
-          {idFrontUrl && (
-            <Space>
-              <img src={idFrontUrl} alt="front" style={{ maxHeight: 120, borderRadius: 4 }} />
-              <Button onClick={onRunOcr} loading={ocrLoading} size="small">
-                Quét OCR
-              </Button>
-            </Space>
+          {idFrontUrl && !ocrLoading && (
+            <img src={idFrontUrl} alt="front" style={{ maxHeight: 120, borderRadius: 4 }} />
           )}
-          {ocrResult?.success && (
-            <Alert
-              type="success"
-              message={`OCR: ${ocrResult.fullName} — ${ocrResult.idNumber}`}
-            />
+          {ocrLoading && (
+            <Alert type="info" showIcon message="Đang xử lý OCR, vui lòng chờ..." />
+          )}
+          {!ocrLoading && ocrResult && (
+            ocrResult.success
+              ? <Alert type="success" showIcon message={`Quét thành công: ${ocrResult.fullName} — ${ocrResult.idNumber}`} />
+              : <Alert type="warning" showIcon message={`Quét thất bại: ${ocrResult.errorMessage || 'Ảnh không rõ'} — thử upload lại`} />
           )}
         </Space>
       </Form.Item>
