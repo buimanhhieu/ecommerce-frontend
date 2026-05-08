@@ -1,8 +1,18 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Package, ChevronRight, ClipboardList } from 'lucide-react';
 import { useOrders } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
 import EmptyState from '@/components/common/EmptyState';
+
+const STATUS_TABS: { key: Order['status'] | ''; label: string }[] = [
+  { key: '', label: 'Tất cả' },
+  { key: 'PENDING', label: 'Chờ xác nhận' },
+  { key: 'CONFIRMED', label: 'Đã xác nhận' },
+  { key: 'SHIPPING', label: 'Đang giao' },
+  { key: 'DELIVERED', label: 'Đã giao' },
+  { key: 'CANCELLED', label: 'Đã hủy' },
+];
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -46,14 +56,44 @@ const OrderSkeleton = () => (
 export default function OrderListPage() {
   const navigate = useNavigate();
   const { data: orders, isLoading, isError } = useOrders();
+  const [activeTab, setActiveTab] = useState<Order['status'] | ''>('');
+
+  const filtered = activeTab ? (orders ?? []).filter((o) => o.status === activeTab) : (orders ?? []);
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-3 mb-6">
           <ClipboardList className="w-7 h-7 text-orange-500" />
           <h1 className="text-2xl font-bold text-gray-900">Đơn hàng của tôi</h1>
+        </div>
+
+        {/* Status tabs */}
+        <div className="flex overflow-x-auto gap-1 mb-6 border-b border-gray-200 pb-0">
+          {STATUS_TABS.map((tab) => {
+            const count = tab.key ? (orders ?? []).filter((o) => o.status === tab.key).length : (orders ?? []).length;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`shrink-0 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap -mb-px ${
+                  activeTab === tab.key
+                    ? 'border-orange-500 text-orange-500'
+                    : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {tab.label}
+                {count > 0 && (
+                  <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
+                    activeTab === tab.key ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'
+                  }`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         {isError && (
@@ -66,19 +106,19 @@ export default function OrderListPage() {
           <div className="space-y-4">
             {[...Array(4)].map((_, i) => <OrderSkeleton key={i} />)}
           </div>
-        ) : !orders || orders.length === 0 ? (
+        ) : !filtered.length ? (
           <div className="bg-white rounded-2xl shadow-sm py-20">
             <EmptyState
               icon={<Package className="w-16 h-16 text-gray-300" />}
-              title="Chưa có đơn hàng nào"
-              description="Hãy mua sắm và theo dõi đơn hàng của bạn tại đây"
-              actionLabel="Mua sắm ngay"
-              onAction={() => navigate('/products')}
+              title={activeTab ? 'Không có đơn hàng nào' : 'Chưa có đơn hàng nào'}
+              description={activeTab ? 'Không có đơn hàng ở trạng thái này.' : 'Hãy mua sắm và theo dõi đơn hàng của bạn tại đây'}
+              actionLabel={activeTab ? undefined : 'Mua sắm ngay'}
+              onAction={activeTab ? undefined : () => navigate('/products')}
             />
           </div>
         ) : (
           <div className="space-y-4">
-            {orders.map((order) => {
+            {filtered.map((order) => {
               const status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.PENDING;
               return (
                 <button

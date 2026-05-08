@@ -239,6 +239,7 @@ export default function SellerOrdersPage() {
 const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['SHIPPING', 'CANCELLED'],
+  SHIPPING: ['DELIVERED'],
 };
 
 function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => void }) {

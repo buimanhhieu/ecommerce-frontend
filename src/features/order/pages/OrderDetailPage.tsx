@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -6,9 +7,15 @@ import {
   Truck,
   PackageCheck,
   XCircle,
+  Star,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useOrderById, useCancelOrder, useConfirmDelivery } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
+import { useCreateReview } from '@/features/product/hooks/useProducts';
+import { useAuthStore } from '@/stores/authStore';
+import { useCartStore } from '@/stores/cartStore';
+import { useAddToCart } from '@/features/cart/hooks/useCart';
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -47,6 +54,93 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 
 const FALLBACK_BADGE = { label: 'Không xác định', className: 'bg-gray-100 text-gray-600 border-gray-200' };
 
+// ─── Review Section ───────────────────────────────────────────────────────────
+
+function ReviewSection({ order }: { order: Order }) {
+  type ReviewState = { rating: number; comment: string; submitted: boolean };
+  const [reviews, setReviews] = useState<Record<string, ReviewState>>({});
+  const { mutate: createReview, isPending } = useCreateReview();
+
+  const items = order.items ?? [];
+  if (!items.length) return null;
+
+  const getReview = (productId: string): ReviewState =>
+    reviews[productId] ?? { rating: 5, comment: '', submitted: false };
+
+  const setField = (productId: string, field: keyof Omit<ReviewState, 'submitted'>, value: string | number) => {
+    setReviews((prev) => {
+      const current = prev[productId] ?? { rating: 5, comment: '', submitted: false };
+      return { ...prev, [productId]: { ...current, [field]: value } };
+    });
+  };
+
+  const handleSubmit = (productId: string, productName: string) => {
+    const r = reviews[productId];
+    if (!r?.rating) return;
+    createReview(
+      { productId, payload: { rating: r.rating, comment: r.comment } },
+      {
+        onSuccess: () => {
+          setReviews((prev) => ({ ...prev, [productId]: { ...prev[productId], submitted: true } }));
+          toast.success(`Đã đánh giá "${productName}"`);
+        },
+        onError: () => toast.error('Gửi đánh giá thất bại, thử lại sau.'),
+      }
+    );
+  };
+
+  return (
+    <div className="bg-white rounded-2xl shadow-sm p-6">
+      <h2 className="font-semibold text-gray-900 mb-4">Đánh giá sản phẩm</h2>
+      <div className="space-y-5">
+        {items.map((item) => {
+          const r = getReview(item.productId);
+          return (
+            <div key={item.productId} className="flex gap-4 pb-5 border-b border-gray-100 last:border-0 last:pb-0">
+              <div className="h-14 w-14 rounded-xl bg-gray-100 overflow-hidden shrink-0">
+                {item.productImage
+                  ? <img src={item.productImage} alt={item.productName} className="h-full w-full object-cover" />
+                  : <div className="h-full w-full flex items-center justify-center text-gray-300 text-xs">No img</div>
+                }
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-800 truncate mb-2">{item.productName}</p>
+                {r.submitted ? (
+                  <p className="text-sm text-green-600 font-medium">✓ Đã đánh giá</p>
+                ) : (
+                  <>
+                    <div className="flex gap-1 mb-2">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button key={star} type="button" onClick={() => setField(item.productId, 'rating', star)}>
+                          <Star className={`w-5 h-5 transition-colors ${star <= r.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      value={r.comment}
+                      onChange={(e) => setField(item.productId, 'comment', e.target.value)}
+                      placeholder="Nhận xét về sản phẩm..."
+                      rows={2}
+                      className="w-full text-sm rounded-lg border border-gray-200 px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-orange-200 mb-2"
+                    />
+                    <button
+                      onClick={() => handleSubmit(item.productId, item.productName)}
+                      disabled={isPending}
+                      className="text-sm bg-orange-500 hover:bg-orange-600 text-white font-medium px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                    >
+                      Gửi đánh giá
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const DetailSkeleton = () => (
   <div className="animate-pulse space-y-6">
     <div className="bg-white rounded-2xl shadow-sm p-6">
@@ -74,6 +168,9 @@ export default function OrderDetailPage() {
   const { data: order, isLoading, isError } = useOrderById(id ?? '');
   const cancelOrderMutation = useCancelOrder();
   const confirmDeliveryMutation = useConfirmDelivery();
+  const { isAuthenticated } = useAuthStore();
+  const addItem = useCartStore((s) => s.addItem);
+  const serverAddToCart = useAddToCart();
 
   const handleCancelOrder = () => {
     if (!id) return;
@@ -83,6 +180,32 @@ export default function OrderDetailPage() {
   const handleConfirmDelivery = () => {
     if (!id) return;
     confirmDeliveryMutation.mutate(id);
+  };
+
+  const handleRebuy = () => {
+    if (!order?.items?.length) return;
+    order.items.forEach((item) => {
+      if (isAuthenticated) {
+        serverAddToCart.mutate({
+          productId: item.productId,
+          name: item.productName,
+          image: item.productImage ?? null,
+          price: item.price,
+          quantity: item.quantity,
+          sellerId: null,
+        });
+      } else {
+        addItem({
+          productId: item.productId,
+          name: item.productName,
+          image: item.productImage ?? '',
+          price: item.price,
+          quantity: item.quantity,
+        });
+      }
+    });
+    toast.success('Đã thêm sản phẩm vào giỏ hàng!');
+    navigate('/cart');
   };
 
   const isCancelled = order?.status === 'CANCELLED';
@@ -313,6 +436,7 @@ export default function OrderDetailPage() {
             )}
             {order.status === 'DELIVERED' && (
               <button
+                onClick={handleRebuy}
                 className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors shadow-md shadow-orange-200"
                 aria-label="Mua lại đơn hàng này"
               >
@@ -320,6 +444,9 @@ export default function OrderDetailPage() {
               </button>
             )}
           </div>
+
+          {/* Review section — only for DELIVERED orders */}
+          {order.status === 'DELIVERED' && <ReviewSection order={order} />}
         </div>
       </div>
     </div>
