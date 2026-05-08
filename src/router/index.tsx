@@ -5,6 +5,8 @@ import MainLayout from '@/components/layout/MainLayout';
 import PageSkeleton from '@/components/common/PageSkeleton';
 import { useAuthStore } from '@/stores/authStore';
 
+const SellerLayout = lazy(() => import('@/features/seller/layouts/SellerLayout'));
+
 // Lazy loading all pages
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
@@ -76,15 +78,17 @@ export default function AppRoutes() {
             <Route path="/chat" element={<ChatPage />} />
           </Route>
 
-          {/* Protected Routes — SELLER */}
-          <Route element={<ProtectedRoute allowedRoles={['SELLER', 'ADMIN']} />}>
+          {/* Admin — own layout, no MainLayout header/footer */}
+        </Route>
+
+        {/* Seller — own layout, no MainLayout header/footer */}
+        <Route element={<ProtectedRoute allowedRoles={['SELLER', 'ADMIN']} />}>
+          <Route element={<SellerLayout />}>
             <Route path="/seller" element={<SellerDashboardPage />} />
             <Route path="/seller/products" element={<SellerProductsPage />} />
             <Route path="/seller/orders" element={<SellerOrdersPage />} />
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
-
-          {/* Admin — own layout, no MainLayout header/footer */}
         </Route>
 
         {/* Admin Login — public, no auth required */}
