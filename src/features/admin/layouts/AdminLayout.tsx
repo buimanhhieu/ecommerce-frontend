@@ -9,6 +9,7 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  DollarOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
@@ -21,6 +22,7 @@ const menuItems = [
   { key: '/admin/seller-applications', icon: <FileTextOutlined />, label: 'Duyệt Seller' },
   { key: '/admin/users', icon: <UserOutlined />, label: 'Quản lý User' },
   { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
+  { key: '/admin/revenue', icon: <DollarOutlined />, label: 'Doanh thu sàn' },
   { key: '/admin/audit-log', icon: <AuditOutlined />, label: 'Audit Log' },
 ];
 

@@ -1,6 +1,43 @@
 import api from '@/lib/axios';
 import type { SellerApplicationResponse } from '@/features/user/services/sellerApplicationService';
 
+export interface AdminProductResponse {
+  id: string;
+  name: string;
+  description?: string;
+  price: number;
+  stock: number;
+  categoryId?: string;
+  categoryName?: string;
+  sellerId: string;
+  status: string;
+  ratingAvg?: number;
+  ratingCount?: number;
+  discountPercent?: number;
+  verified?: boolean;
+  createdAt?: string;
+  images: string[];
+}
+
+export interface CommissionRateItem {
+  categoryId: string;
+  categoryName: string;
+  rate: number;
+}
+
+export interface AdminRevenuePoint {
+  label: string;
+  revenue: number;
+  orderCount: number;
+}
+
+export interface AdminSellerRevenue {
+  sellerId: string;
+  revenue: number;
+  orderCount: number;
+  itemsSold: number;
+}
+
 export interface AdminStats {
   totalUsers: number;
   totalSellers: number;
@@ -91,4 +128,45 @@ export const adminService = {
 
   updateUserStatus: (userId: string, status: string, reason?: string) =>
     api.patch(`/api/users/admin/users/${userId}/status`, { status, reason }).then((r) => r.data),
+
+  // Admin product management
+  getAdminProducts: (params: {
+    page?: number;
+    size?: number;
+    keyword?: string;
+    categoryId?: string;
+    status?: string;
+    sellerId?: string;
+  }) =>
+    api
+      .get<{ content: AdminProductResponse[]; totalElements: number }>('/api/products/admin/products', { params })
+      .then((r) => r.data),
+
+  updateProductStatus: (id: string, status: string) =>
+    api.patch(`/api/products/admin/products/${id}/status`, null, { params: { status } }).then((r) => r.data),
+
+  hardDeleteProduct: (id: string) =>
+    api.delete(`/api/products/admin/products/${id}/hard`).then((r) => r.data),
+
+  // Commission rates
+  getCategoriesWithRates: (): Promise<CommissionRateItem[]> =>
+    api.get<CommissionRateItem[]>('/api/products/admin/commission-rates/categories').then((r) => r.data),
+
+  setCommissionRate: (categoryId: string, rate: number) =>
+    api.put(`/api/products/admin/commission-rates/${categoryId}`, { rate }).then((r) => r.data),
+
+  // Admin revenue
+  getAdminRevenue: (range: 'day' | 'month'): Promise<AdminRevenuePoint[]> =>
+    api.get<AdminRevenuePoint[]>('/api/orders/admin/revenue', { params: { range } }).then((r) => r.data),
+
+  getAdminRevenueBySeller: (limit = 20): Promise<AdminSellerRevenue[]> =>
+    api.get<AdminSellerRevenue[]>('/api/orders/admin/revenue/sellers', { params: { limit } }).then((r) => r.data),
+
+  exportRevenueCsv: (days = 90) => {
+    const url = `${import.meta.env.VITE_API_URL}/api/orders/admin/revenue/export?days=${days}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `revenue_${days}days.csv`;
+    a.click();
+  },
 };

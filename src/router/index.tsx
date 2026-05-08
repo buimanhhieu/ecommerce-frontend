@@ -34,6 +34,8 @@ const AdminSellerApplicationsPage = lazy(() => import('@/features/admin/pages/Ad
 const AdminUsersPage = lazy(() => import('@/features/admin/pages/AdminUsersPage'));
 const AdminAuditLogPage = lazy(() => import('@/features/admin/pages/AdminAuditLogPage'));
 const AdminLoginPage = lazy(() => import('@/features/admin/pages/AdminLoginPage'));
+const AdminProductsPage = lazy(() => import('@/features/admin/pages/AdminProductsPage'));
+const AdminRevenuePage = lazy(() => import('@/features/admin/pages/AdminRevenuePage'));
 const SellerApplicationPage = lazy(() => import('@/features/user/pages/SellerApplicationPage'));
 
 // Redirect SELLER/ADMIN away from home
@@ -92,7 +94,8 @@ export default function AppRoutes() {
             <Route path="/admin" element={<AdminOverviewPage />} />
             <Route path="/admin/seller-applications" element={<AdminSellerApplicationsPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
-            <Route path="/admin/products" element={<div>Products</div>} />
+            <Route path="/admin/products" element={<AdminProductsPage />} />
+            <Route path="/admin/revenue" element={<AdminRevenuePage />} />
             <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
           </Route>
         </Route>
