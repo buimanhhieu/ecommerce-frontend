@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useProductDetail, useProductReviews, useCreateReview } from '@/features/product/hooks/useProducts';
+import { useProductDetail, useProductReviews } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
 import { formatPrice, formatDate } from '@/utils/format';
-import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft, Star } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function ProductDetailPage() {
@@ -14,18 +14,14 @@ export default function ProductDetailPage() {
   const navigate = useNavigate();
   const { data: product, isLoading, isError } = useProductDetail(id!);
   const { data: reviews } = useProductReviews(id!);
-  const { mutate: createReview, isPending: isReviewPending } = useCreateReview();
-  const { isAuthenticated } = useAuthStore();
+const { isAuthenticated } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
   const serverAddToCart = useAddToCart();
 
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(null);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState('');
-
-  if (isLoading) {
+if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="animate-pulse">
@@ -85,23 +81,7 @@ export default function ProductDetailPage() {
     }
   };
 
-  const handleSubmitReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewComment.trim()) return;
-    createReview(
-      { productId: product.id, payload: { rating: reviewRating, comment: reviewComment } },
-      {
-        onSuccess: () => {
-          toast.success('Đã gửi đánh giá!');
-          setReviewComment('');
-          setReviewRating(5);
-        },
-        onError: () => toast.error('Không thể gửi đánh giá. Vui lòng thử lại.'),
-      }
-    );
-  };
-
-  const avgRating = reviews && reviews.length > 0
+const avgRating = reviews && reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
     : 0;
 
@@ -241,43 +221,6 @@ export default function ProductDetailPage() {
         <h2 className="mb-6 text-xl font-bold text-foreground">
           Đánh giá sản phẩm ({reviews?.length || 0})
         </h2>
-
-        {/* Review Form */}
-        {isAuthenticated && (
-          <form onSubmit={handleSubmitReview} className="mb-8 rounded-xl border border-border bg-card p-4">
-            <p className="mb-3 text-sm font-medium">Viết đánh giá của bạn:</p>
-            <div className="mb-3 flex items-center gap-1">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setReviewRating(star)}
-                  className="p-0.5"
-                >
-                  <Star
-                    className={`h-6 w-6 transition-colors ${
-                      star <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-            <textarea
-              value={reviewComment}
-              onChange={(e) => setReviewComment(e.target.value)}
-              placeholder="Chia sẻ trải nghiệm của bạn..."
-              rows={3}
-              className="mb-3 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
-            />
-            <button
-              type="submit"
-              disabled={isReviewPending || !reviewComment.trim()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors"
-            >
-              {isReviewPending ? 'Đang gửi...' : 'Gửi đánh giá'}
-            </button>
-          </form>
-        )}
 
         {/* Review List */}
         {reviews && reviews.length > 0 ? (

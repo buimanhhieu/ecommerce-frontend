@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { useCart, useUpdateCartItem, useRemoveCartItem } from '../hooks/useCart';
@@ -56,23 +56,24 @@ export default function CartPage() {
   const groups = useMemo(() => groupBySeller(cartItems), [cartItems]);
   const allIds = useMemo(() => cartItems.map(getItemId), [cartItems]);
 
-  // Selected item IDs
+  // Selected item IDs — all selected by default
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(allIds));
 
-  // Sync new items into selection automatically
-  const syncedSelected = useMemo(() => {
-    const next = new Set(selectedIds);
-    // Add newly arrived items
-    for (const id of allIds) next.add(id);
-    // Remove stale ids
-    for (const id of next) if (!allIds.includes(id)) next.delete(id);
-    return next;
-  }, [allIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Remove stale IDs when items are deleted; auto-select genuinely new items
+  useEffect(() => {
+    const idSet = new Set(allIds);
+    setSelectedIds((prev) => {
+      const next = new Set<string>();
+      for (const id of prev) { if (idSet.has(id)) next.add(id); }
+      for (const id of allIds) { if (!prev.has(id)) next.add(id); }
+      return next;
+    });
+  }, [allIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const isAllSelected = allIds.length > 0 && allIds.every((id) => syncedSelected.has(id));
-  const isGroupSelected = (g: SellerGroup) => g.items.every((i) => syncedSelected.has(getItemId(i)));
+  const isAllSelected = allIds.length > 0 && allIds.every((id) => selectedIds.has(id));
+  const isGroupSelected = (g: SellerGroup) => g.items.every((i) => selectedIds.has(getItemId(i)));
   const isGroupIndeterminate = (g: SellerGroup) =>
-    g.items.some((i) => syncedSelected.has(getItemId(i))) && !isGroupSelected(g);
+    g.items.some((i) => selectedIds.has(getItemId(i))) && !isGroupSelected(g);
 
   const toggleAll = () => {
     if (isAllSelected) setSelectedIds(new Set());
@@ -80,19 +81,19 @@ export default function CartPage() {
   };
 
   const toggleGroup = (g: SellerGroup) => {
-    const next = new Set(syncedSelected);
+    const next = new Set(selectedIds);
     if (isGroupSelected(g)) g.items.forEach((i) => next.delete(getItemId(i)));
     else g.items.forEach((i) => next.add(getItemId(i)));
     setSelectedIds(next);
   };
 
   const toggleItem = (id: string) => {
-    const next = new Set(syncedSelected);
+    const next = new Set(selectedIds);
     next.has(id) ? next.delete(id) : next.add(id);
     setSelectedIds(next);
   };
 
-  const selectedItems = cartItems.filter((i) => syncedSelected.has(getItemId(i)));
+  const selectedItems = cartItems.filter((i) => selectedIds.has(getItemId(i)));
   const selectedTotal = selectedItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const selectedCount = selectedItems.reduce((s, i) => s + i.quantity, 0);
 
@@ -193,7 +194,7 @@ export default function CartPage() {
               const image = getItemImage(item);
               const price = item.price;
               const qty = item.quantity;
-              const checked = syncedSelected.has(id);
+              const checked = selectedIds.has(id);
 
               return (
                 <div
