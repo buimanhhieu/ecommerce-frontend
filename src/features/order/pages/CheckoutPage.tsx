@@ -58,10 +58,13 @@ export default function CheckoutPage() {
     note: '',
   });
 
-  const cartItems: (CartItemResponse | LocalCartItem)[] =
-    isAuthenticated && serverCart?.data?.items?.length ? serverCart.data.items : localItems;
-  const total =
-    isAuthenticated && serverCart?.data ? serverCart.data.totalPrice : localTotalPrice();
+  const stateItems: (CartItemResponse | LocalCartItem)[] | undefined = location.state?.selectedItems;
+  const cartItems: (CartItemResponse | LocalCartItem)[] = stateItems?.length
+    ? stateItems
+    : (isAuthenticated && serverCart?.data?.items?.length ? serverCart.data.items : localItems);
+  const total = stateItems?.length
+    ? stateItems.reduce((s, i) => s + i.price * i.quantity, 0)
+    : (isAuthenticated && serverCart?.data ? serverCart.data.totalPrice : localTotalPrice());
 
   const handleChange = (field: keyof AddressForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setAddress((p) => ({ ...p, [field]: e.target.value }));
