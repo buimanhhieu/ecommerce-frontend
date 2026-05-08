@@ -55,6 +55,7 @@ export interface Product {
   categoryName?: string;
   ratingAvg?: number;
   ratingCount?: number;
+  soldCount?: number;
   discountPercent?: number;
   verified?: boolean;
   createdAt?: string;
