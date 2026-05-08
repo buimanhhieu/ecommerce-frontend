@@ -81,9 +81,10 @@ if (isLoading) {
     }
   };
 
-const avgRating = reviews && reviews.length > 0
+  const avgRating = product?.ratingAvg ?? (reviews && reviews.length > 0
     ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-    : 0;
+    : 0);
+  const totalReviewCount = product?.ratingCount ?? reviews?.length ?? 0;
 
   return (
     <div className="container mx-auto px-4 py-6">
@@ -128,7 +129,7 @@ const avgRating = reviews && reviews.length > 0
         <div className="flex flex-col gap-4">
           <h1 className="text-2xl font-bold text-foreground">{product.name}</h1>
 
-          <RatingStars rating={avgRating} reviewCount={reviews?.length || 0} size="md" />
+          <RatingStars rating={avgRating} reviewCount={totalReviewCount} size="md" />
 
           <p className="text-3xl font-bold text-orange-500">{formatPrice(effectivePrice)}</p>
 
@@ -219,7 +220,7 @@ const avgRating = reviews && reviews.length > 0
       {/* Reviews */}
       <div className="mt-12">
         <h2 className="mb-6 text-xl font-bold text-foreground">
-          Đánh giá sản phẩm ({reviews?.length || 0})
+          Đánh giá sản phẩm ({totalReviewCount})
         </h2>
 
         {/* Review List */}
