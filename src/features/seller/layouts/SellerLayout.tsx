@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Menu,
   X,
+  Settings,
 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
@@ -41,6 +42,18 @@ export default function SellerLayout() {
   const location = useLocation();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const avatarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (avatarRef.current && !avatarRef.current.contains(e.target as Node)) {
+        setAvatarOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -135,14 +148,47 @@ export default function SellerLayout() {
               )}
             </Link>
 
-            {/* Avatar + Name */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center shrink-0">
-                <User className="w-4 h-4 text-orange-500" />
-              </div>
-              <span className="text-sm font-medium text-gray-700 hidden sm:block truncate max-w-[120px]">
-                {user?.fullName || user?.email}
-              </span>
+            {/* Avatar dropdown */}
+            <div className="relative" ref={avatarRef}>
+              <button
+                onClick={() => setAvatarOpen((v) => !v)}
+                className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-gray-100 transition-colors"
+              >
+                <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center shrink-0 overflow-hidden">
+                  {user?.avatarUrl ? (
+                    <img src={user.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-4 h-4 text-orange-500" />
+                  )}
+                </div>
+                <span className="text-sm font-medium text-gray-700 hidden sm:block truncate max-w-[120px]">
+                  {user?.fullName || user?.email}
+                </span>
+              </button>
+
+              {avatarOpen && (
+                <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50">
+                  <div className="px-4 py-2.5 border-b border-gray-100">
+                    <p className="text-xs font-semibold text-gray-800 truncate">{user?.fullName || 'Người bán'}</p>
+                    <p className="text-[11px] text-gray-400 truncate">{user?.email}</p>
+                  </div>
+                  <Link
+                    to="/seller/profile"
+                    onClick={() => setAvatarOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+                  >
+                    <Settings className="w-4 h-4" />
+                    Quản lý trang cá nhân
+                  </Link>
+                  <button
+                    onClick={() => { setAvatarOpen(false); handleLogout(); }}
+                    className="flex items-center gap-2.5 w-full px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
