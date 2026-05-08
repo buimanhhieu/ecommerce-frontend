@@ -25,6 +25,12 @@ export interface CommissionRateItem {
   rate: number;
 }
 
+export interface CategoryItem {
+  id: string;
+  name: string;
+  parentId?: string;
+}
+
 export interface AdminRevenuePoint {
   label: string;
   revenue: number;
@@ -169,4 +175,17 @@ export const adminService = {
     a.download = `revenue_${days}days.csv`;
     a.click();
   },
+
+  // Category management
+  getCategories: (): Promise<CategoryItem[]> =>
+    api.get<CategoryItem[]>('/api/products/categories').then((r) => r.data),
+
+  createCategory: (data: { name: string; parentId?: string | null }) =>
+    api.post<CategoryItem>('/api/products/categories', data).then((r) => r.data),
+
+  updateCategory: (id: string, data: { name: string; parentId?: string | null }) =>
+    api.put<CategoryItem>(`/api/products/categories/${id}`, data).then((r) => r.data),
+
+  deleteCategory: (id: string) =>
+    api.delete(`/api/products/categories/${id}`).then((r) => r.data),
 };
