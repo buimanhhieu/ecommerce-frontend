@@ -1,10 +1,8 @@
 import { useState, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useProducts } from '@/features/product/hooks/useProducts';
-import { useCartStore } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
-import { toast } from 'sonner';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import ProductFilters from '@/features/product/components/ProductFilters';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
@@ -31,9 +29,9 @@ export default function ProductListPage() {
     maxPrice: filters.maxPrice,
   });
 
-  const addItem = useCartStore((s) => s.addItem);
   const { isAuthenticated } = useAuthStore();
   const serverAddToCart = useAddToCart();
+  const navigate = useNavigate();
 
   const handleAddToCart = useCallback(
     (product: Product) => {
@@ -46,17 +44,10 @@ export default function ProductListPage() {
           quantity: 1,
         });
       } else {
-        addItem({
-          productId: product.id,
-          name: product.name,
-          price: product.price,
-          image: product.images?.[0] || '',
-          quantity: 1,
-        });
-        toast.success('Đã thêm vào giỏ hàng!');
+        navigate('/login', { state: { from: '/products' } });
       }
     },
-    [addItem, isAuthenticated, serverAddToCart]
+    [isAuthenticated, serverAddToCart, navigate]
   );
 
   const handleFilter = useCallback((params: { keyword?: string; categoryId?: string; sort?: string; minPrice?: number; maxPrice?: number }) => {

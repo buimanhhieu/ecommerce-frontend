@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useProductDetail, useProductReviews } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
-import { useCartStore } from '@/stores/cartStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
 import { formatPrice, formatDate } from '@/utils/format';
@@ -15,7 +14,7 @@ export default function ProductDetailPage() {
   const { data: product, isLoading, isError } = useProductDetail(id!);
   const { data: reviews } = useProductReviews(id!);
 const { isAuthenticated } = useAuthStore();
-  const addItem = useCartStore((s) => s.addItem);
+  const location = useLocation();
   const serverAddToCart = useAddToCart();
 
   const [quantity, setQuantity] = useState(1);
@@ -69,15 +68,7 @@ if (isLoading) {
         sellerId: product.sellerId,
       });
     } else {
-      addItem({
-        productId: product.id,
-        name: product.name,
-        price: effectivePrice,
-        image: product.images?.[0] || '',
-        quantity,
-        sellerId: product.sellerId,
-      });
-      toast.success('Đã thêm vào giỏ hàng!');
+      navigate('/login', { state: { from: location.pathname } });
     }
   };
 
