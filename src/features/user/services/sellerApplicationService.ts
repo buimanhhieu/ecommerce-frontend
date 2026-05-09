@@ -20,6 +20,9 @@ export interface SellerApplicationResponse {
   id: string;
   userId: string;
   shopName: string;
+  shopDescription?: string;
+  mainCategory?: string;
+  warehouseAddress?: string;
   accountType: string;
   fullName: string;
   idNumber: string;
@@ -35,6 +38,8 @@ export interface SellerApplicationResponse {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'RESUBMIT_REQUIRED';
   rejectionReason?: string;
   resubmitCount: number;
+  ocrFullName?: string;
+  ocrIdNumber?: string;
   createdAt: string;
   updatedAt?: string;
 }

@@ -5,6 +5,7 @@ import { useSellerOrders, useUpdateOrderStatus, useShipOrder } from '@/features/
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
+import ShippingLabelModal from '@/features/order/components/ShippingLabelModal';
 
 const PAGE_SIZE = 10;
 
@@ -32,6 +33,7 @@ export default function SellerOrdersPage() {
   const [keyword, setKeyword] = useState('');
   const [draftKeyword, setDraftKeyword] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [shippingLabelOrder, setShippingLabelOrder] = useState<Order | null>(null);
 
   const { data: allOrders, isLoading, isFetching, refetch } = useSellerOrders();
 
@@ -229,7 +231,18 @@ export default function SellerOrdersPage() {
 
       {/* Order Detail Drawer */}
       {selectedOrder && (
-        <OrderDetailDrawer order={selectedOrder} onClose={() => setSelectedOrder(null)} />
+        <OrderDetailDrawer
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+          onOpenShippingLabel={setShippingLabelOrder}
+        />
+      )}
+
+      {shippingLabelOrder && (
+        <ShippingLabelModal
+          order={shippingLabelOrder}
+          onClose={() => setShippingLabelOrder(null)}
+        />
       )}
     </div>
   );
@@ -242,7 +255,15 @@ const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
   SHIPPING: ['DELIVERED'],
 };
 
-function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => void }) {
+function OrderDetailDrawer({
+  order,
+  onClose,
+  onOpenShippingLabel,
+}: {
+  order: Order;
+  onClose: () => void;
+  onOpenShippingLabel: (order: Order) => void;
+}) {
   const [nextStatus, setNextStatus] = useState<Order['status'] | ''>('');
   const { mutate: updateStatus, isPending } = useUpdateOrderStatus();
   const { mutate: shipOrder, isPending: isShipping } = useShipOrder();
@@ -351,6 +372,12 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
               {order.estimatedDeliveryDate && (
                 <p className="text-sm text-blue-800">Dự kiến giao: {order.estimatedDeliveryDate}</p>
               )}
+              <button
+                onClick={() => onOpenShippingLabel(order)}
+                className="mt-3 w-full rounded-lg border border-blue-300 bg-white py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+              >
+                In vận đơn
+              </button>
               {order.deliveredAt && (
                 <div className="mt-2 pt-2 border-t border-blue-200">
                   <p className="text-sm font-semibold text-green-700">Giao thành công lúc: {formatDate(order.deliveredAt)}</p>
@@ -375,7 +402,7 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
                           toast.success('Đã xác nhận đơn hàng');
                           onClose();
                         },
-                        onError: () => toast.error('Lỗi xác nhận đơn hàng.'),
+                        onError: (error: any) => toast.error(error?.response?.data?.error || 'Lỗi xác nhận đơn hàng.'),
                       }
                     );
                   }}
@@ -391,8 +418,9 @@ function OrderDetailDrawer({ order, onClose }: { order: Order; onClose: () => vo
                 <button
                   onClick={() => {
                     shipOrder(order.id, {
-                      onSuccess: () => {
+                      onSuccess: (shippedOrder) => {
                         toast.success('Đã tạo mã vận đơn và giao hàng');
+                        onOpenShippingLabel(shippedOrder);
                         onClose();
                       },
                       onError: () => toast.error('Lỗi giao hàng.'),
