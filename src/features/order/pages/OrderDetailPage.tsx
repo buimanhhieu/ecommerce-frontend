@@ -84,7 +84,14 @@ function ReviewSection({ order }: { order: Order }) {
           setReviews((prev) => ({ ...prev, [productId]: { ...prev[productId], submitted: true } }));
           toast.success(`Đã đánh giá "${productName}"`);
         },
-        onError: () => toast.error('Gửi đánh giá thất bại, thử lại sau.'),
+        onError: (error: any) => {
+          const message =
+            error?.response?.data?.message ||
+            error?.response?.data?.reviewText ||
+            error?.response?.data?.error ||
+            'Gửi đánh giá thất bại, thử lại sau.';
+          toast.error(message);
+        },
       }
     );
   };

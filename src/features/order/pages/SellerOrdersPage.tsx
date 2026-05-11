@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw, CheckSquare, Printer, FileSpreadsheet, CheckCircle2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSellerOrders, useUpdateOrderStatus, useShipOrder } from '@/features/order/hooks/useSellerOrders';
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
 import ShippingLabelModal from '@/features/order/components/ShippingLabelModal';
+import { exportOrdersToExcel } from '@/features/order/utils/exportOrders';
+import { printOrderLabels } from '@/features/order/utils/printLabels';
 
 const PAGE_SIZE = 10;
 
@@ -34,8 +36,11 @@ export default function SellerOrdersPage() {
   const [draftKeyword, setDraftKeyword] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [shippingLabelOrder, setShippingLabelOrder] = useState<Order | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkConfirming, setIsBulkConfirming] = useState(false);
 
   const { data: allOrders, isLoading, isFetching, refetch } = useSellerOrders();
+  const { mutate: updateStatus } = useUpdateOrderStatus();
 
   const pendingOrders = (allOrders ?? []).filter((o) => o.status === 'PENDING');
 
@@ -50,6 +55,60 @@ export default function SellerOrdersPage() {
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const orders = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  const selectedOrders = useMemo(
+    () => (allOrders ?? []).filter((o) => selectedIds.has(o.id)),
+    [allOrders, selectedIds]
+  );
+
+  const pageIds = orders.map((o) => o.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+
+  const toggleAll = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) pageIds.forEach((id) => next.delete(id));
+      else pageIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const handleBulkConfirm = async () => {
+    const pending = selectedOrders.filter((o) => o.status === 'PENDING');
+    if (!pending.length) { toast.info('Không có đơn PENDING nào trong lựa chọn.'); return; }
+    setIsBulkConfirming(true);
+    let ok = 0;
+    for (const o of pending) {
+      await new Promise<void>((res) => {
+        updateStatus({ id: o.id, status: 'CONFIRMED' }, { onSuccess: () => { ok++; res(); }, onError: () => res() });
+      });
+    }
+    setIsBulkConfirming(false);
+    clearSelection();
+    toast.success(`Đã xác nhận ${ok}/${pending.length} đơn hàng`);
+  };
+
+  const handleBulkPrint = () => {
+    if (!selectedOrders.length) { toast.info('Chưa chọn đơn nào.'); return; }
+    printOrderLabels(selectedOrders);
+  };
+
+  const handleExportExcel = () => {
+    const toExport = selectedIds.size > 0 ? selectedOrders : (allOrders ?? []);
+    if (!toExport.length) { toast.info('Không có đơn nào để xuất.'); return; }
+    exportOrdersToExcel(toExport);
+    toast.success(`Đã xuất ${toExport.length} đơn ra Excel`);
+  };
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,15 +133,24 @@ export default function SellerOrdersPage() {
             </p>
           )}
         </div>
-        <button
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="flex items-center gap-1.5 rounded-lg border border-input px-3 py-1.5 text-sm hover:bg-muted transition-colors disabled:opacity-50"
-          title="Làm mới"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-          Làm mới
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportExcel}
+            className="flex items-center gap-1.5 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-sm text-green-700 hover:bg-green-100 transition-colors"
+            title="Xuất Excel"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            Xuất Excel
+          </button>
+          <button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="flex items-center gap-1.5 rounded-lg border border-input px-3 py-1.5 text-sm hover:bg-muted transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {/* Pending orders banner */}
@@ -151,10 +219,60 @@ export default function SellerOrdersPage() {
         />
       ) : (
         <>
+          {/* Bulk action toolbar */}
+          {selectedIds.size > 0 && (
+            <div className="mb-3 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5">
+              <CheckSquare className="h-4 w-4 text-orange-500 shrink-0" />
+              <span className="text-sm font-semibold text-orange-800">
+                Đã chọn {selectedIds.size} đơn
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  onClick={handleBulkConfirm}
+                  disabled={isBulkConfirming}
+                  className="flex items-center gap-1.5 rounded-lg bg-green-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-600 disabled:opacity-50 transition-colors"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isBulkConfirming ? 'Đang xác nhận...' : 'Xác nhận tất cả'}
+                </button>
+                <button
+                  onClick={handleBulkPrint}
+                  className="flex items-center gap-1.5 rounded-lg bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 transition-colors"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  In hàng loạt
+                </button>
+                <button
+                  onClick={handleExportExcel}
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600 transition-colors"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Xuất Excel
+                </button>
+                <button
+                  onClick={clearSelection}
+                  className="rounded-lg border border-gray-300 p-1.5 text-gray-500 hover:bg-gray-100 transition-colors"
+                  title="Bỏ chọn"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50">
                 <tr>
+                  <th className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleAll}
+                      className="h-4 w-4 cursor-pointer accent-orange-500"
+                      title="Chọn tất cả trang này"
+                    />
+                  </th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Mã đơn</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Người mua</th>
                   <th className="px-4 py-3 text-left font-medium text-muted-foreground">Sản phẩm</th>
@@ -166,7 +284,18 @@ export default function SellerOrdersPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {orders.map((order) => (
-                  <tr key={order.id} className={`hover:bg-muted/30 transition-colors ${order.status === 'PENDING' ? 'bg-yellow-50/60' : ''}`}>
+                  <tr
+                    key={order.id}
+                    className={`hover:bg-muted/30 transition-colors ${order.status === 'PENDING' ? 'bg-yellow-50/60' : ''} ${selectedIds.has(order.id) ? 'bg-orange-50/60' : ''}`}
+                  >
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(order.id)}
+                        onChange={() => toggleOne(order.id)}
+                        className="h-4 w-4 cursor-pointer accent-orange-500"
+                      />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                       #{order.id.slice(0, 8).toUpperCase()}
                     </td>
@@ -174,9 +303,7 @@ export default function SellerOrdersPage() {
                       {order.shippingAddress?.fullName ?? '—'}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {order.items?.length
-                        ? `${order.items.length} sản phẩm`
-                        : '—'}
+                      {order.items?.length ? `${order.items.length} sản phẩm` : '—'}
                     </td>
                     <td className="px-4 py-3 font-semibold text-orange-500">
                       {formatPrice(order.totalPrice)}

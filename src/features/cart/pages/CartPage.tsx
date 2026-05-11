@@ -7,6 +7,20 @@ import { useAuthStore } from '@/stores/authStore';
 import type { CartItemResponse } from '../services/cartService';
 import type { CartItem as LocalCartItem } from '@/stores/cartStore';
 import EmptyState from '@/components/common/EmptyState';
+import { useQuery } from '@tanstack/react-query';
+import { userService } from '@/features/user/services/userService';
+
+function SellerName({ sellerId }: { sellerId: string }) {
+  const { data } = useQuery({
+    queryKey: ['seller-profile', sellerId],
+    queryFn: () => userService.getProfileById(sellerId),
+    enabled: sellerId !== 'unknown',
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (sellerId === 'unknown') return <span>Shop</span>;
+  return <span>{data?.fullName || `Shop ${sellerId.slice(0, 8)}`}</span>;
+}
 
 function formatPrice(v: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v);
@@ -183,7 +197,7 @@ export default function CartPage() {
               />
               <Store className="w-4 h-4 text-orange-500" />
               <span className="font-semibold text-sm text-gray-800">
-                {group.sellerId === 'unknown' ? 'Shop' : `Shop ${group.sellerId.slice(0, 8)}`}
+                <SellerName sellerId={group.sellerId} />
               </span>
             </div>
 

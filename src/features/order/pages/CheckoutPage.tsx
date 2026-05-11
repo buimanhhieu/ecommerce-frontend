@@ -10,7 +10,8 @@ import { useCreateOrder } from '@/features/order/hooks/useOrders';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import StripePaymentForm, { StripePaymentFormRef } from '@/features/order/components/StripePaymentForm';
-import { paymentService } from '@/features/order/services/paymentService';
+import { cartService } from '@/features/cart/services/cartService';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || '');
@@ -39,7 +40,25 @@ export default function CheckoutPage() {
   const { items: localItems, totalPrice: localTotalPrice, clearCart: clearLocalCart } = useCartStore();
   const { data: serverCart } = useCart();
   const createOrder = useCreateOrder();
-  const clearServerCart = useClearCart();
+  const qc = useQueryClient();
+
+  const clearCheckedOutItems = async () => {
+    if (isAuthenticated) {
+      await Promise.all(cartItems.map(item => {
+        if ('id' in item) {
+          return cartService.removeItem((item as CartItemResponse).id).catch(console.error);
+        }
+        return Promise.resolve();
+      }));
+      qc.invalidateQueries({ queryKey: ['cart'] });
+    } else {
+      cartItems.forEach(item => {
+        if ('productId' in item && !('id' in item)) {
+          useCartStore.getState().removeItem((item as LocalCartItem).productId);
+        }
+      });
+    }
+  };
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -147,8 +166,7 @@ export default function CheckoutPage() {
         }
       } else {
         // COD logic
-        clearLocalCart();
-        if (isAuthenticated) clearServerCart.mutate();
+        await clearCheckedOutItems();
         toast.success('Đặt hàng thành công!');
         navigate(`/orders/${order.id}`);
       }
@@ -342,10 +360,9 @@ export default function CheckoutPage() {
                   <Elements stripe={stripePromise}>
                     <StripePaymentForm
                       ref={stripeFormRef}
-                      onPaymentSuccess={() => {
+                      onPaymentSuccess={async () => {
                         toast.success('Thanh toán thẻ thành công! Đơn hàng đã được xác nhận.');
-                        clearLocalCart();
-                        if (isAuthenticated) clearServerCart.mutate();
+                        await clearCheckedOutItems();
                         navigate('/orders');
                       }}
                       onPaymentError={(err) => {

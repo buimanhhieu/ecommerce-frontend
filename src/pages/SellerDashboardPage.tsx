@@ -375,7 +375,7 @@ function TopProductsWidget() {
       ) : (
         <div className="divide-y divide-gray-50">
           {data.map((item, idx) => (
-            <div key={item.productId} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <div key={`${item.productId}-${idx}`} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
               <span className={`text-xs font-bold w-4 text-center shrink-0 ${idx === 0 ? 'text-yellow-500' : idx === 1 ? 'text-gray-400' : idx === 2 ? 'text-amber-600' : 'text-gray-300'}`}>
                 {idx + 1}
               </span>

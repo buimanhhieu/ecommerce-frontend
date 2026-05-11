@@ -10,6 +10,18 @@ import type {
 
 const BASE = '/api/products';
 
+type ReviewApiResponse = ProductReview & {
+  reviewText?: string;
+  comment?: string;
+  customerName?: string;
+};
+
+const normalizeReview = (review: ReviewApiResponse): ProductReview => ({
+  ...review,
+  userId: review.userId ?? review.customerName ?? '',
+  comment: review.comment ?? review.reviewText ?? '',
+});
+
 export const productService = {
   getAll: (params?: { page?: number; size?: number; keyword?: string; categoryId?: string; sort?: string; sellerId?: string; minPrice?: number; maxPrice?: number }) =>
     api.get<ProductsResponse>(BASE, { params }).then((r) => r.data),
@@ -44,8 +56,14 @@ export const productService = {
   },
 
   getReviews: (productId: string) =>
-    api.get<ProductReview[]>(`${BASE}/${productId}/reviews`).then((r) => r.data),
+    api.get<ReviewApiResponse[]>(`${BASE}/${productId}/reviews`).then((r) => r.data.map(normalizeReview)),
 
   createReview: (productId: string, payload: CreateReviewPayload) =>
-    api.post<ProductReview>(`${BASE}/${productId}/reviews`, payload).then((r) => r.data),
+    api
+      .post<ReviewApiResponse | string>(`${BASE}/${productId}/reviews`, {
+        productId,
+        rating: payload.rating,
+        comment: payload.comment,
+      })
+      .then((r) => (typeof r.data === 'string' ? r.data : normalizeReview(r.data))),
 };
