@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
@@ -26,6 +26,16 @@ export default function ProductListPage() {
     sort: searchParams.get('sort') || undefined,
     keyword: searchParams.get('keyword') || undefined,
   });
+
+  useEffect(() => {
+    setFilters(prev => ({
+      ...prev,
+      keyword: searchParams.get('keyword') || undefined,
+      categoryId: searchParams.get('categoryId') || prev.categoryId,
+      sort: searchParams.get('sort') || prev.sort,
+    }));
+    setPage(0);
+  }, [searchParams]);
 
   const { data, isLoading, isError } = useProducts({
     page,
@@ -137,7 +147,7 @@ export default function ProductListPage() {
 
                 {/* View shop button */}
                 <Link
-                  to={`/products?sellerId=${seller.id}&keyword=${encodeURIComponent(filters.keyword!)}`}
+                  to={`/shop/${seller.id}`}
                   className="flex-shrink-0 rounded border border-primary px-4 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
                 >
                   Xem Shop

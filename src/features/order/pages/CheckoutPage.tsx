@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone, AlertCircle } from 'lucide-react';
+import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, User, Phone, AlertCircle, Ticket, X } from 'lucide-react';
+import { useMySavedVouchers } from '@/features/shop/hooks/useShop';
+import type { Voucher } from '@/features/shop/types';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
@@ -65,6 +67,10 @@ export default function CheckoutPage() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const stripeFormRef = useRef<StripePaymentFormRef>(null);
+  const [voucherPickerOpen, setVoucherPickerOpen] = useState(false);
+  const [selectedVoucher, setSelectedVoucher] = useState<Voucher | null>(null);
+
+  const { data: savedVouchers = [] } = useMySavedVouchers(isAuthenticated);
 
   const [address, setAddress] = useState<AddressForm>({
     fullName: user?.fullName || '',
@@ -88,6 +94,31 @@ export default function CheckoutPage() {
   const handleChange = (field: keyof AddressForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setAddress((p) => ({ ...p, [field]: e.target.value }));
   };
+
+  // Compute discount from selected voucher based on subtotal of items from voucher's seller
+  const { discount, voucherApplies } = useMemo(() => {
+    if (!selectedVoucher) return { discount: 0, voucherApplies: false };
+    const sellerSubtotal = cartItems.reduce((sum, item) => {
+      const itemSellerId = 'sellerId' in item ? (item as any).sellerId : null;
+      if (itemSellerId === selectedVoucher.sellerId) {
+        return sum + item.price * item.quantity;
+      }
+      return sum;
+    }, 0);
+    if (sellerSubtotal === 0) return { discount: 0, voucherApplies: false };
+    if (sellerSubtotal < (selectedVoucher.minOrderAmount || 0)) return { discount: 0, voucherApplies: false };
+    let d = 0;
+    if (selectedVoucher.discountType === 'PERCENT') {
+      d = (sellerSubtotal * selectedVoucher.discountValue) / 100;
+      if (selectedVoucher.maxDiscount && d > selectedVoucher.maxDiscount) d = selectedVoucher.maxDiscount;
+    } else {
+      d = selectedVoucher.discountValue;
+    }
+    if (d > sellerSubtotal) d = sellerSubtotal;
+    return { discount: d, voucherApplies: true };
+  }, [selectedVoucher, cartItems]);
+
+  const finalTotal = Math.max(0, total - discount);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +169,8 @@ export default function CheckoutPage() {
           postalCode: address.postalCode,
         },
         paymentMethod,
-      });
+        voucherId: voucherApplies && selectedVoucher ? selectedVoucher.id : undefined,
+      } as any);
 
       if (paymentMethod === 'ONLINE') {
         try {
@@ -408,11 +440,49 @@ export default function CheckoutPage() {
             <div className="lg:col-span-1">
               <div className="bg-white rounded-2xl shadow-sm p-6 sticky top-24">
                 <h2 className="text-lg font-bold text-gray-900 mb-5">Tổng thanh toán</h2>
+
+                {/* Voucher selector */}
+                <div className="mb-5 rounded-xl border border-orange-200 bg-orange-50/50 p-3">
+                  {selectedVoucher ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Ticket className="h-4 w-4 text-orange-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-orange-700 truncate">{selectedVoucher.code}</p>
+                          {voucherApplies ? (
+                            <p className="text-xs text-green-600">Giảm {formatPrice(discount)}</p>
+                          ) : (
+                            <p className="text-xs text-red-500">Không đủ điều kiện áp dụng</p>
+                          )}
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => setSelectedVoucher(null)} className="p-1 hover:bg-orange-100 rounded">
+                        <X className="h-4 w-4 text-orange-500" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setVoucherPickerOpen(true)}
+                      className="flex w-full items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
+                    >
+                      <Ticket className="h-4 w-4" />
+                      Chọn voucher ({savedVouchers.length})
+                    </button>
+                  )}
+                </div>
+
                 <div className="space-y-3 mb-5 text-sm">
                   <div className="flex justify-between text-gray-600">
                     <span>Tạm tính ({cartItems.length} sản phẩm)</span>
                     <span>{formatPrice(total)}</span>
                   </div>
+                  {voucherApplies && (
+                    <div className="flex justify-between text-green-600">
+                      <span>Giảm giá voucher</span>
+                      <span>- {formatPrice(discount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-600">
                     <span>Phí vận chuyển</span>
                     <span className="text-green-600 font-medium">Miễn phí</span>
@@ -425,7 +495,7 @@ export default function CheckoutPage() {
                 <div className="border-t border-gray-100 pt-4 mb-6">
                   <div className="flex justify-between font-bold text-xl text-gray-900">
                     <span>Tổng cộng</span>
-                    <span className="text-orange-500">{formatPrice(total)}</span>
+                    <span className="text-orange-500">{formatPrice(finalTotal)}</span>
                   </div>
                 </div>
                 <button
@@ -453,6 +523,60 @@ export default function CheckoutPage() {
             </div>
           </div>
         </form>
+
+        {voucherPickerOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+            <div className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl">
+              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+                <h3 className="text-base font-bold text-gray-900">Chọn voucher</h3>
+                <button onClick={() => setVoucherPickerOpen(false)} className="p-1 hover:bg-gray-100 rounded">
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto p-4 space-y-3">
+                {savedVouchers.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-gray-400">
+                    Bạn chưa có voucher nào. Hãy lưu voucher từ trang shop.
+                  </p>
+                ) : (
+                  savedVouchers.map((v) => {
+                    const itemsForSeller = cartItems.filter((i: any) => i.sellerId === v.sellerId);
+                    const subtotal = itemsForSeller.reduce((s, i) => s + i.price * i.quantity, 0);
+                    const valid = subtotal > 0 && subtotal >= (v.minOrderAmount || 0);
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        disabled={!valid}
+                        onClick={() => { setSelectedVoucher(v); setVoucherPickerOpen(false); }}
+                        className={`flex w-full items-start justify-between rounded-lg border-2 p-3 text-left transition-colors ${
+                          valid ? 'border-orange-200 hover:border-orange-400' : 'border-gray-200 opacity-50 cursor-not-allowed'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold text-orange-600">{v.code}</p>
+                          <p className="text-xs text-gray-600">
+                            {v.discountType === 'PERCENT' ? `Giảm ${v.discountValue}%` : `Giảm ${formatPrice(v.discountValue)}`}
+                            {v.maxDiscount && v.discountType === 'PERCENT' ? ` (tối đa ${formatPrice(v.maxDiscount)})` : ''}
+                          </p>
+                          {v.minOrderAmount > 0 && (
+                            <p className="mt-0.5 text-xs text-gray-500">Đơn tối thiểu {formatPrice(v.minOrderAmount)}</p>
+                          )}
+                          {!valid && subtotal === 0 && (
+                            <p className="mt-1 text-xs text-red-500">Không có sản phẩm của shop này trong đơn</p>
+                          )}
+                          {!valid && subtotal > 0 && subtotal < (v.minOrderAmount || 0) && (
+                            <p className="mt-1 text-xs text-red-500">Chưa đạt đơn tối thiểu</p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

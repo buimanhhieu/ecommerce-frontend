@@ -17,6 +17,9 @@ const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswo
 const ProductListPage = lazy(() => import('@/features/product/pages/ProductListPage'));
 const ProductDetailPage = lazy(() => import('@/features/product/pages/ProductDetailPage'));
 const SellerProductsPage = lazy(() => import('@/features/product/pages/SellerProductsPage'));
+const ShopPage = lazy(() => import('@/features/shop/pages/ShopPage'));
+const SellerShopCategoriesPage = lazy(() => import('@/features/shop/pages/SellerShopCategoriesPage'));
+const SellerVouchersPage = lazy(() => import('@/features/shop/pages/SellerVouchersPage'));
 
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 const CheckoutPage = lazy(() => import('@/features/order/pages/CheckoutPage'));
@@ -62,6 +65,7 @@ export default function AppRoutes() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/products" element={<ProductListPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/shop/:sellerId" element={<ShopPage />} />
 
           {/* Protected Routes — USER ONLY (SELLER/ADMIN redirected away) */}
           <Route element={<ProtectedRoute userOnly />}>
@@ -87,6 +91,8 @@ export default function AppRoutes() {
             <Route path="/seller" element={<SellerDashboardPage />} />
             <Route path="/seller/products" element={<SellerProductsPage />} />
             <Route path="/seller/orders" element={<SellerOrdersPage />} />
+            <Route path="/seller/shop-categories" element={<SellerShopCategoriesPage />} />
+            <Route path="/seller/vouchers" element={<SellerVouchersPage />} />
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
         </Route>
