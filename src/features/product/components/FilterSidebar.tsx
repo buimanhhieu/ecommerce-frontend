@@ -53,12 +53,17 @@ export default function FilterSidebar({
             <li key={cat.id}>
               <button
                 onClick={() => onCategoryChange(cat.id)}
-                className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   categoryId === cat.id
                     ? 'bg-primary/10 font-medium text-primary'
                     : 'text-foreground hover:bg-accent'
                 }`}
               >
+                {cat.imageUrl ? (
+                  <img src={cat.imageUrl} alt={cat.name} className="h-5 w-5 flex-shrink-0 rounded object-cover" />
+                ) : (
+                  <span className="h-5 w-5 flex-shrink-0 rounded bg-muted" />
+                )}
                 {cat.name}
               </button>
             </li>

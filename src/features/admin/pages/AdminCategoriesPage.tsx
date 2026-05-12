@@ -11,12 +11,16 @@ import {
   message,
   Popconfirm,
   Tag,
+  Upload,
+  Avatar,
 } from 'antd';
 import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
   AppstoreOutlined,
+  UploadOutlined,
+  PictureOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminService, type CategoryItem } from '../services/adminService';
@@ -29,6 +33,8 @@ export default function AdminCategoriesPage() {
   const [form] = Form.useForm();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryItem | null>(null);
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [imageUploading, setImageUploading] = useState(false);
 
   const { data: categories, isLoading } = useQuery({
     queryKey: ['admin-categories'],
@@ -36,12 +42,13 @@ export default function AdminCategoriesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (values: { name: string; parentId?: string }) =>
+    mutationFn: (values: { name: string; parentId?: string | null; imageUrl?: string }) =>
       adminService.createCategory(values),
     onSuccess: () => {
       message.success('Tạo danh mục thành công');
       queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin-commission-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       closeModal();
     },
     onError: (err: any) =>
@@ -49,12 +56,13 @@ export default function AdminCategoriesPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, values }: { id: string; values: { name: string; parentId?: string } }) =>
+    mutationFn: ({ id, values }: { id: string; values: { name: string; parentId?: string | null; imageUrl?: string } }) =>
       adminService.updateCategory(id, values),
     onSuccess: () => {
       message.success('Cập nhật danh mục thành công');
       queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin-commission-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       closeModal();
     },
     onError: (err: any) =>
@@ -67,18 +75,21 @@ export default function AdminCategoriesPage() {
       message.success('Đã xóa danh mục');
       queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin-commission-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
     },
     onError: () => message.error('Không thể xóa — danh mục còn sản phẩm hoặc lỗi server'),
   });
 
   const openCreate = () => {
     setEditing(null);
+    setImageUrl('');
     form.resetFields();
     setModalOpen(true);
   };
 
   const openEdit = (cat: CategoryItem) => {
     setEditing(cat);
+    setImageUrl(cat.imageUrl || '');
     form.setFieldsValue({ name: cat.name, parentId: cat.parentId || undefined });
     setModalOpen(true);
   };
@@ -86,7 +97,22 @@ export default function AdminCategoriesPage() {
   const closeModal = () => {
     setModalOpen(false);
     setEditing(null);
+    setImageUrl('');
     form.resetFields();
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setImageUploading(true);
+    try {
+      const res = await adminService.uploadCategoryImage(file);
+      setImageUrl(res.url);
+      message.success('Upload ảnh thành công');
+    } catch {
+      message.error('Upload ảnh thất bại');
+    } finally {
+      setImageUploading(false);
+    }
+    return false; // ngăn AntD tự upload
   };
 
   const handleOk = () => {
@@ -94,6 +120,7 @@ export default function AdminCategoriesPage() {
       const payload = {
         name: values.name,
         parentId: values.parentId || null,
+        imageUrl: imageUrl || undefined,
       };
       if (editing) {
         updateMutation.mutate({ id: editing.id, values: payload });
@@ -103,13 +130,22 @@ export default function AdminCategoriesPage() {
     });
   };
 
-  // Map parentId → name để hiển thị
   const parentMap = Object.fromEntries((categories ?? []).map((c) => [c.id, c.name]));
-
-  // Danh mục gốc (không có parentId) dùng làm option cho "Danh mục cha"
   const rootCategories = (categories ?? []).filter((c) => !c.parentId);
 
   const columns = [
+    {
+      title: 'Ảnh',
+      dataIndex: 'imageUrl',
+      key: 'imageUrl',
+      width: 64,
+      render: (url: string) =>
+        url ? (
+          <Avatar src={url} size={40} shape="square" style={{ borderRadius: 6 }} />
+        ) : (
+          <Avatar size={40} shape="square" icon={<PictureOutlined />} style={{ borderRadius: 6, background: '#f0f0f0', color: '#bbb' }} />
+        ),
+    },
     {
       title: 'Tên danh mục',
       dataIndex: 'name',
@@ -176,7 +212,7 @@ export default function AdminCategoriesPage() {
         loading={isLoading}
         pagination={{ pageSize: 20, showSizeChanger: false }}
         size="small"
-        style={{ maxWidth: 800 }}
+        style={{ maxWidth: 900 }}
       />
 
       <Modal
@@ -196,6 +232,7 @@ export default function AdminCategoriesPage() {
           >
             <Input placeholder="Điện tử, Thời trang, Mỹ phẩm..." />
           </Form.Item>
+
           <Form.Item name="parentId" label="Danh mục cha (nếu là danh mục con)">
             <Select allowClear placeholder="Không có (danh mục gốc)">
               {rootCategories
@@ -204,6 +241,23 @@ export default function AdminCategoriesPage() {
                   <Option key={c.id} value={c.id}>{c.name}</Option>
                 ))}
             </Select>
+          </Form.Item>
+
+          <Form.Item label="Ảnh đại diện">
+            <Space align="start">
+              {imageUrl && (
+                <Avatar src={imageUrl} size={64} shape="square" style={{ borderRadius: 8, flexShrink: 0 }} />
+              )}
+              <Upload
+                accept="image/*"
+                showUploadList={false}
+                beforeUpload={handleImageUpload}
+              >
+                <Button icon={<UploadOutlined />} loading={imageUploading}>
+                  {imageUrl ? 'Đổi ảnh' : 'Chọn ảnh'}
+                </Button>
+              </Upload>
+            </Space>
           </Form.Item>
         </Form>
       </Modal>

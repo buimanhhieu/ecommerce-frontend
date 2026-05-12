@@ -29,6 +29,7 @@ export interface CategoryItem {
   id: string;
   name: string;
   parentId?: string;
+  imageUrl?: string;
 }
 
 export interface AdminRevenuePoint {
@@ -180,12 +181,22 @@ export const adminService = {
   getCategories: (): Promise<CategoryItem[]> =>
     api.get<CategoryItem[]>('/api/products/categories').then((r) => r.data),
 
-  createCategory: (data: { name: string; parentId?: string | null }) =>
+  createCategory: (data: { name: string; parentId?: string | null; imageUrl?: string }) =>
     api.post<CategoryItem>('/api/products/categories', data).then((r) => r.data),
 
-  updateCategory: (id: string, data: { name: string; parentId?: string | null }) =>
+  updateCategory: (id: string, data: { name: string; parentId?: string | null; imageUrl?: string }) =>
     api.put<CategoryItem>(`/api/products/categories/${id}`, data).then((r) => r.data),
 
   deleteCategory: (id: string) =>
     api.delete(`/api/products/categories/${id}`).then((r) => r.data),
+
+  uploadCategoryImage: (file: File): Promise<{ url: string }> => {
+    const form = new FormData();
+    form.append('file', file);
+    return api
+      .post<{ url: string }>('/api/products/categories/upload-image', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data);
+  },
 };
