@@ -131,8 +131,10 @@ export default function SellerApplicationPage() {
     submitMutation.mutate({
       shopName: values.shopName,
       accountType: values.accountType,
-      fullName: values.fullName,
-      idNumber: values.idNumber,
+      warehouseAddress: values.warehouseAddress,
+      taxCode: values.taxCode,
+      fullName: values.ocrFullName || '',
+      idNumber: values.ocrIdNumber || '',
       idFrontUrl,
       idBackUrl,
       selfieUrl,
@@ -150,8 +152,8 @@ export default function SellerApplicationPage() {
     form.setFieldsValue({
       shopName: app.shopName,
       accountType: app.accountType,
-      fullName: app.fullName,
-      idNumber: app.idNumber,
+      warehouseAddress: app.warehouseAddress || '',
+      taxCode: app.taxCode || '',
       bankName: app.bankName,
       bankAccount: app.bankAccount,
       bankHolder: app.bankHolder,
@@ -259,7 +261,7 @@ export default function SellerApplicationPage() {
 }
 
 function getStepFields(step: number): string[] {
-  if (step === 0) return ['shopName', 'accountType', 'fullName', 'idNumber'];
+  if (step === 0) return ['shopName', 'accountType', 'warehouseAddress'];
   if (step === 2) return ['bankName', 'bankAccount', 'bankHolder'];
   return [];
 }
@@ -273,11 +275,20 @@ function StepShopInfo() {
       <Form.Item name="accountType" label="Loại tài khoản" rules={[{ required: true }]}>
         <Select options={[{ value: 'INDIVIDUAL', label: 'Cá nhân' }, { value: 'BUSINESS', label: 'Doanh nghiệp' }]} />
       </Form.Item>
-      <Form.Item name="fullName" label="Họ và tên (theo CCCD)" rules={[{ required: true }]}>
-        <Input placeholder="Nguyễn Văn A" />
+      <Form.Item
+        name="warehouseAddress"
+        label="Địa chỉ lấy hàng"
+        rules={[{ required: true, message: 'Nhập địa chỉ để đơn vị vận chuyển đến lấy hàng' }]}
+        extra="Địa chỉ chính xác để đơn vị vận chuyển đến lấy hàng"
+      >
+        <Input placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" />
       </Form.Item>
-      <Form.Item name="idNumber" label="Số CCCD" rules={[{ required: true }, { len: 12, message: 'CCCD phải có 12 số' }]}>
-        <Input placeholder="012345678901" maxLength={12} />
+      <Form.Item
+        name="taxCode"
+        label="Mã số thuế cá nhân (nếu có)"
+        extra="Để hoàn thiện hồ sơ thuế của bạn"
+      >
+        <Input placeholder="Nhập mã số thuế cá nhân" maxLength={20} />
       </Form.Item>
     </>
   );
@@ -390,8 +401,8 @@ function StepReview({ form, idFrontUrl, idBackUrl, selfieUrl, ocrResult }: StepR
       <Descriptions bordered column={1} size="small">
         <Descriptions.Item label="Tên shop">{v.shopName}</Descriptions.Item>
         <Descriptions.Item label="Loại TK">{v.accountType}</Descriptions.Item>
-        <Descriptions.Item label="Họ tên">{v.fullName}</Descriptions.Item>
-        <Descriptions.Item label="Số CCCD">{v.idNumber}</Descriptions.Item>
+        <Descriptions.Item label="Địa chỉ lấy hàng">{v.warehouseAddress}</Descriptions.Item>
+        {v.taxCode && <Descriptions.Item label="Mã số thuế">{v.taxCode}</Descriptions.Item>}
         <Descriptions.Item label="Ảnh CCCD">
           <Space>
             {idFrontUrl && <img src={idFrontUrl} alt="front" style={{ height: 60 }} />}

@@ -3,6 +3,8 @@ import api from '@/lib/axios';
 export interface SellerApplicationRequest {
   shopName: string;
   accountType: 'INDIVIDUAL' | 'BUSINESS';
+  warehouseAddress: string;
+  taxCode?: string;
   fullName: string;
   idNumber: string;
   idFrontUrl: string;
@@ -23,6 +25,7 @@ export interface SellerApplicationResponse {
   shopDescription?: string;
   mainCategory?: string;
   warehouseAddress?: string;
+  taxCode?: string;
   accountType: string;
   fullName: string;
   idNumber: string;
