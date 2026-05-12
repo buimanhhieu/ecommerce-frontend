@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import ProductFilters from '@/features/product/components/ProductFilters';
+import FilterSidebar from '@/features/product/components/FilterSidebar';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 import EmptyState from '@/components/common/EmptyState';
 import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
@@ -13,7 +14,13 @@ import type { Product } from '@/types/api.types';
 export default function ProductListPage() {
   const [searchParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const [filters, setFilters] = useState<{ keyword?: string; categoryId?: string; sort?: string; minPrice?: number; maxPrice?: number }>({
+  const [filters, setFilters] = useState<{
+    keyword?: string;
+    categoryId?: string;
+    sort?: string;
+    minPrice?: number;
+    maxPrice?: number;
+  }>({
     categoryId: searchParams.get('categoryId') || undefined,
     sort: searchParams.get('sort') || undefined,
     keyword: searchParams.get('keyword') || undefined,
@@ -50,8 +57,21 @@ export default function ProductListPage() {
     [isAuthenticated, serverAddToCart, navigate]
   );
 
-  const handleFilter = useCallback((params: { keyword?: string; categoryId?: string; sort?: string; minPrice?: number; maxPrice?: number }) => {
-    setFilters(params);
+  const handleFilter = useCallback(
+    (params: { keyword?: string; sort?: string }) => {
+      setFilters((prev) => ({ ...prev, keyword: params.keyword, sort: params.sort }));
+      setPage(0);
+    },
+    []
+  );
+
+  const handleCategoryChange = useCallback((id: string) => {
+    setFilters((prev) => ({ ...prev, categoryId: id || undefined }));
+    setPage(0);
+  }, []);
+
+  const handlePriceChange = useCallback((min?: number, max?: number) => {
+    setFilters((prev) => ({ ...prev, minPrice: min, maxPrice: max }));
     setPage(0);
   }, []);
 
@@ -71,52 +91,68 @@ export default function ProductListPage() {
     <div className="container mx-auto px-4 py-6">
       <h1 className="mb-6 text-2xl font-bold text-foreground">Sản phẩm</h1>
 
-      {/* Filters */}
-      <div className="mb-6">
-        <ProductFilters onFilter={handleFilter} />
-      </div>
+      <div className="flex gap-6">
+        {/* Filter Sidebar */}
+        <aside className="hidden w-52 flex-shrink-0 lg:block">
+          <FilterSidebar
+            categoryId={filters.categoryId}
+            onCategoryChange={handleCategoryChange}
+            minPrice={filters.minPrice}
+            maxPrice={filters.maxPrice}
+            onPriceChange={handlePriceChange}
+          />
+        </aside>
 
-      {/* Product Grid */}
-      {isLoading ? (
-        <ProductGridSkeleton count={8} />
-      ) : !data || data.content.length === 0 ? (
-        <EmptyState
-          icon={<Package className="h-12 w-12" />}
-          title="Không tìm thấy sản phẩm"
-          description="Hãy thử thay đổi bộ lọc hoặc từ khóa tìm kiếm."
-        />
-      ) : (
-        <>
-          <ProductGrid products={data.content} onAddToCart={handleAddToCart} />
+        {/* Main content */}
+        <div className="min-w-0 flex-1">
+          {/* Search + Sort bar */}
+          <div className="mb-6">
+            <ProductFilters onFilter={handleFilter} />
+          </div>
 
-          {/* Pagination */}
-          {data.totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-4">
-              <button
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-                className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Trước
-              </button>
+          {/* Product Grid */}
+          {isLoading ? (
+            <ProductGridSkeleton count={8} />
+          ) : !data || data.content.length === 0 ? (
+            <EmptyState
+              icon={<Package className="h-12 w-12" />}
+              title="Không tìm thấy sản phẩm"
+              description="Hãy thử thay đổi bộ lọc hoặc từ khóa tìm kiếm."
+            />
+          ) : (
+            <>
+              <ProductGrid products={data.content} onAddToCart={handleAddToCart} />
 
-              <span className="text-sm text-muted-foreground">
-                Trang {page + 1} / {data.totalPages}
-              </span>
+              {/* Pagination */}
+              {data.totalPages > 1 && (
+                <div className="mt-8 flex items-center justify-center gap-4">
+                  <button
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                    className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Trước
+                  </button>
 
-              <button
-                onClick={() => setPage((p) => p + 1)}
-                disabled={data.last}
-                className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Sau
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+                  <span className="text-sm text-muted-foreground">
+                    Trang {page + 1} / {data.totalPages}
+                  </span>
+
+                  <button
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={data.last}
+                    className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Sau
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
