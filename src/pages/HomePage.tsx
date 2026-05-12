@@ -110,8 +110,12 @@ export default function HomePage() {
                   to={`/products?categoryId=${cat.id}`}
                   className="group relative flex flex-col items-center justify-center p-4 h-36 border-r border-b border-gray-100 bg-white hover:z-10 hover:shadow-[0_0_20px_rgba(0,0,0,0.08)] transition-all duration-300"
                 >
-                  <div className="h-16 w-16 mb-3 rounded-full flex items-center justify-center bg-primary/10 group-hover:-translate-y-1 transition-transform duration-300">
-                    <Tag className="h-7 w-7 text-primary" />
+                  <div className="h-16 w-16 mb-3 rounded-full overflow-hidden flex items-center justify-center bg-primary/10 group-hover:-translate-y-1 transition-transform duration-300">
+                    {cat.imageUrl ? (
+                      <img src={cat.imageUrl} alt={cat.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <Tag className="h-7 w-7 text-primary" />
+                    )}
                   </div>
                   <span className="text-xs text-center font-medium text-secondary/80 group-hover:text-primary transition-colors line-clamp-2 px-1">
                     {cat.name}
@@ -143,6 +147,15 @@ export default function HomePage() {
                 Chưa có sản phẩm gợi ý nào.
               </div>
             )}
+          </div>
+
+          <div className="mt-8 flex justify-center border-t border-border pt-6">
+            <Link
+              to="/products"
+              className="flex items-center gap-2 rounded-sm border border-primary/40 bg-white px-16 py-2.5 text-sm font-medium text-primary/80 transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary"
+            >
+              Xem Thêm
+            </Link>
           </div>
         </div>
       </section>

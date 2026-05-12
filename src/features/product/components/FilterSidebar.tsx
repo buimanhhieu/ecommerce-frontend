@@ -68,10 +68,8 @@ export default function FilterSidebar({
                   ? <Check className="h-4 w-4 flex-shrink-0 text-primary" />
                   : <span className="h-4 w-4 flex-shrink-0" />
                 }
-                {cat.imageUrl ? (
+                {cat.imageUrl && (
                   <img src={cat.imageUrl} alt={cat.name} className="h-5 w-5 flex-shrink-0 rounded object-cover" />
-                ) : (
-                  <span className="h-5 w-5 flex-shrink-0 rounded bg-muted" />
                 )}
                 {cat.name}
               </button>
