@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Heart } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import type { Product } from '@/types/api.types';
 import { formatPrice } from '@/utils/format';
 import RatingStars from '@/components/common/RatingStars';
@@ -31,11 +31,6 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
           </div>
         )}
       </Link>
-
-      {/* Favorite Icon (Top Right) */}
-      <button className="absolute right-6 top-6 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-secondary shadow-sm opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:scale-110 hover:text-red-500 z-10">
-        <Heart className="h-4 w-4 stroke-[1.5]" />
-      </button>
 
       {/* Quick Add to Cart (Bottom Center of Image) */}
       {onAddToCart && product.status === 'ACTIVE' && product.stock > 0 && (
@@ -76,13 +71,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
           
           <div className="flex items-center justify-between opacity-70 group-hover:opacity-100 transition-opacity">
             <RatingStars rating={product.ratingAvg ?? 0} reviewCount={product.ratingCount ?? 0} />
-            {(product.soldCount ?? 0) > 0 && (
-              <span className="text-[11px] text-gray-400">
-                Đã bán {product.soldCount! >= 1000
-                  ? `${(product.soldCount! / 1000).toFixed(1)}k`
-                  : product.soldCount}
-              </span>
-            )}
+            <span className="text-[11px] text-gray-400">
+              Đã bán {(product.soldCount ?? 0) >= 1000
+                ? `${((product.soldCount ?? 0) / 1000).toFixed(1)}k`
+                : (product.soldCount ?? 0)}
+            </span>
           </div>
         </div>
       </div>
