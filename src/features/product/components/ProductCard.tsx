@@ -44,7 +44,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
             e.preventDefault();
             onAddToCart(product);
           }}
-          className="absolute bottom-[calc(40%+1rem)] left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg opacity-0 transition-all duration-300 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 hover:bg-orange-600 hover:scale-105 z-10"
+          className="absolute bottom-[calc(40%+1rem)] left-1/2 -translate-x-1/2 flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg opacity-0 transition-all duration-300 translate-y-4 group-hover:opacity-100 group-hover:translate-y-0 hover:bg-orange-600 hover:scale-105 z-10"
         >
           <ShoppingCart className="h-4 w-4 stroke-[2]" />
           Thêm vào giỏ
