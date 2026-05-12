@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Truck, Wallet, Flame, ShieldCheck, Ticket, Gift, Clock, CreditCard, Tag } from 'lucide-react';
+import { ArrowRight, Truck, Wallet, Flame, ShieldCheck, Ticket, Gift, Clock, CreditCard, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useCategories } from '@/features/product/hooks/useCategories';
@@ -19,9 +20,15 @@ const UTILITIES = [
   { icon: CreditCard, label: 'Mua Trước Trả Sau', color: 'text-purple-500', bg: 'bg-purple-100' },
 ];
 
+const CATS_PER_PAGE = 12;
+
 export default function HomePage() {
   const { data: newProducts, isLoading } = useProducts({ size: 8, sort: 'newest' });
   const { data: categories } = useCategories();
+  const [catPage, setCatPage] = useState(0);
+
+  const totalCatPages = categories ? Math.ceil(categories.length / CATS_PER_PAGE) : 1;
+  const visibleCats = categories?.slice(catPage * CATS_PER_PAGE, (catPage + 1) * CATS_PER_PAGE) ?? [];
 
   return (
     <div className="flex flex-col pb-24 bg-[#FAFAFA]">
@@ -98,30 +105,55 @@ export default function HomePage() {
       {/* Popular Categories Grid */}
       {categories && categories.length > 0 && (
         <section className="px-4 sm:px-6 lg:px-8 mt-10">
-          <div className="mx-auto max-w-7xl bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="flex items-center p-5 border-b border-gray-100 bg-white">
-              <h2 className="text-lg font-bold text-secondary uppercase tracking-tight">Danh mục phổ biến</h2>
-            </div>
+          <div className="mx-auto max-w-7xl">
+            <div className="relative flex items-center gap-2">
+              {/* Prev button */}
+              <button
+                onClick={() => setCatPage((p) => p - 1)}
+                disabled={catPage === 0}
+                className="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm transition-all hover:border-primary hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 border-l border-t border-gray-100 bg-gray-50/50">
-              {categories.map((cat) => (
-                <Link
-                  key={cat.id}
-                  to={`/products?categoryId=${cat.id}`}
-                  className="group relative flex flex-col items-center justify-center p-4 h-36 border-r border-b border-gray-100 bg-white hover:z-10 hover:shadow-[0_0_20px_rgba(0,0,0,0.08)] transition-all duration-300"
-                >
-                  <div className="h-16 w-16 mb-3 rounded-full overflow-hidden flex items-center justify-center bg-primary/10 group-hover:-translate-y-1 transition-transform duration-300">
-                    {cat.imageUrl ? (
-                      <img src={cat.imageUrl} alt={cat.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <Tag className="h-7 w-7 text-primary" />
-                    )}
-                  </div>
-                  <span className="text-xs text-center font-medium text-secondary/80 group-hover:text-primary transition-colors line-clamp-2 px-1">
-                    {cat.name}
-                  </span>
-                </Link>
-              ))}
+              {/* Grid */}
+              <div className="flex-1 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="flex items-center p-5 border-b border-gray-100">
+                  <h2 className="text-lg font-bold text-secondary uppercase tracking-tight">Danh mục phổ biến</h2>
+                  {totalCatPages > 1 && (
+                    <span className="ml-auto text-xs text-gray-400">{catPage + 1} / {totalCatPages}</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 border-l border-t border-gray-100">
+                  {visibleCats.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      to={`/products?categoryId=${cat.id}`}
+                      className="group relative flex flex-col items-center justify-center p-4 h-36 border-r border-b border-gray-100 bg-white hover:z-10 hover:shadow-[0_0_20px_rgba(0,0,0,0.08)] transition-all duration-300"
+                    >
+                      <div className="h-16 w-16 mb-3 rounded-full overflow-hidden flex items-center justify-center bg-primary/10 group-hover:-translate-y-1 transition-transform duration-300">
+                        {cat.imageUrl ? (
+                          <img src={cat.imageUrl} alt={cat.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <Tag className="h-7 w-7 text-primary" />
+                        )}
+                      </div>
+                      <span className="text-xs text-center font-medium text-secondary/80 group-hover:text-primary transition-colors line-clamp-2 px-1">
+                        {cat.name}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              {/* Next button */}
+              <button
+                onClick={() => setCatPage((p) => p + 1)}
+                disabled={catPage >= totalCatPages - 1}
+                className="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm transition-all hover:border-primary hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
             </div>
           </div>
         </section>
