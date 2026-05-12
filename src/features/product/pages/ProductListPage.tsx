@@ -1,14 +1,15 @@
 import { useState, useCallback } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
+import { useSellerSearch } from '@/features/user/hooks/useSellerSearch';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import ProductFilters from '@/features/product/components/ProductFilters';
 import FilterSidebar from '@/features/product/components/FilterSidebar';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 import EmptyState from '@/components/common/EmptyState';
-import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, Store, ChevronRight as ArrowRight } from 'lucide-react';
 import type { Product } from '@/types/api.types';
 
 export default function ProductListPage() {
@@ -35,6 +36,8 @@ export default function ProductListPage() {
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
   });
+
+  const { data: sellerResults } = useSellerSearch(filters.keyword);
 
   const { isAuthenticated } = useAuthStore();
   const serverAddToCart = useAddToCart();
@@ -87,9 +90,63 @@ export default function ProductListPage() {
     );
   }
 
+  const hasSellerResults = sellerResults && sellerResults.content.length > 0 && filters.keyword;
+
   return (
     <div className="container mx-auto px-4 py-6">
-      <h1 className="mb-6 text-2xl font-bold text-foreground">Sản phẩm</h1>
+      {filters.keyword ? (
+        <h1 className="mb-6 text-base text-gray-500">
+          Kết quả tìm kiếm cho <span className="font-semibold text-secondary">"{filters.keyword}"</span>
+        </h1>
+      ) : (
+        <h1 className="mb-6 text-2xl font-bold text-foreground">Sản phẩm</h1>
+      )}
+
+      {/* Shop results section */}
+      {hasSellerResults && (
+        <div className="mb-6 rounded-lg border border-border bg-white overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+              Shop liên quan đến "{filters.keyword}"
+            </span>
+            <Link
+              to={`/products?keyword=${encodeURIComponent(filters.keyword!)}`}
+              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
+            >
+              Thêm kết quả <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="divide-y divide-border">
+            {sellerResults.content.map((seller) => (
+              <div key={seller.id} className="flex items-center gap-4 px-4 py-3">
+                {/* Shop avatar */}
+                <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-border bg-gray-100 flex items-center justify-center">
+                  {seller.avatarUrl ? (
+                    <img src={seller.avatarUrl} alt={seller.fullName} className="h-full w-full object-cover" />
+                  ) : (
+                    <Store className="h-6 w-6 text-gray-400" />
+                  )}
+                </div>
+
+                {/* Shop info */}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-secondary truncate">{seller.fullName}</p>
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">{seller.email}</p>
+                </div>
+
+                {/* View shop button */}
+                <Link
+                  to={`/products?sellerId=${seller.id}&keyword=${encodeURIComponent(filters.keyword!)}`}
+                  className="flex-shrink-0 rounded border border-primary px-4 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
+                >
+                  Xem Shop
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex gap-6">
         {/* Filter Sidebar */}
@@ -105,12 +162,10 @@ export default function ProductListPage() {
 
         {/* Main content */}
         <div className="min-w-0 flex-1">
-          {/* Search + Sort bar */}
           <div className="mb-6">
             <ProductFilters onFilter={handleFilter} />
           </div>
 
-          {/* Product Grid */}
           {isLoading ? (
             <ProductGridSkeleton count={8} />
           ) : !data || data.content.length === 0 ? (
@@ -123,7 +178,6 @@ export default function ProductListPage() {
             <>
               <ProductGrid products={data.content} onAddToCart={handleAddToCart} />
 
-              {/* Pagination */}
               {data.totalPages > 1 && (
                 <div className="mt-8 flex items-center justify-center gap-4">
                   <button

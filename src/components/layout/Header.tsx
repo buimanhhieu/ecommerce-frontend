@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package, MessageCircle, X } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
@@ -17,19 +17,22 @@ export default function Header() {
   const { data: serverCart } = useCart();
   const { mutate: logout } = useLogout();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const totalUnreadChat = useChatStore((s) => s.totalUnreadChat);
   const totalGroupUnread = useGroupStore((s) => s.totalGroupUnread);
   const totalUnread = totalUnreadChat + totalGroupUnread;
 
-  // Fetch notifications (only when authenticated)
   useNotifications(isAuthenticated ? user?.id : undefined);
 
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchValue, setSearchValue] = useState('');
+  const [searchValue, setSearchValue] = useState(searchParams.get('keyword') || '');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync search input when URL keyword changes
+  useEffect(() => {
+    setSearchValue(searchParams.get('keyword') || '');
+  }, [searchParams]);
 
   const handleMenuEnter = () => {
     if (menuTimeout.current) clearTimeout(menuTimeout.current);
@@ -41,8 +44,8 @@ export default function Header() {
   };
 
   const { scrollY } = useScroll();
-  const headerHeight = useTransform(scrollY, [0, 100], ['80px', '64px']);
-  const headerBg = useTransform(scrollY, [0, 100], ['rgba(255, 255, 255, 1)', 'rgba(255, 255, 255, 0.85)']);
+  const headerHeight = useTransform(scrollY, [0, 100], ['72px', '60px']);
+  const headerBg = useTransform(scrollY, [0, 100], ['rgba(255, 255, 255, 1)', 'rgba(255, 255, 255, 0.95)']);
   const headerShadow = useTransform(scrollY, [0, 100], ['none', '0 4px 20px -2px rgba(0, 0, 0, 0.05)']);
 
   const handleLogout = () => {
@@ -54,30 +57,14 @@ export default function Header() {
     e?.preventDefault();
     if (searchValue.trim()) {
       navigate(`/products?keyword=${encodeURIComponent(searchValue.trim())}`);
-      setIsSearchOpen(false);
-      setSearchValue('');
     }
   };
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleSearchSubmit();
-    if (e.key === 'Escape') {
-      setIsSearchOpen(false);
-      setSearchValue('');
-    }
-  };
-
-  // Focus input when search opens
-  useEffect(() => {
-    if (isSearchOpen) searchInputRef.current?.focus();
-  }, [isSearchOpen]);
 
   const cartItemCount =
     isAuthenticated && serverCart?.data?.items
       ? serverCart.data.items.reduce((sum, item) => sum + item.quantity, 0)
       : items.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Only USER can see cart/chat/notifications (not SELLER/ADMIN)
   const isUserRole = !user || user.role === 'USER';
 
   return (
@@ -85,10 +72,10 @@ export default function Header() {
       style={{ height: headerHeight, backgroundColor: headerBg, boxShadow: headerShadow }}
       className="sticky top-0 z-50 w-full border-b border-gray-100/50 backdrop-blur-md transition-shadow"
     >
-      <div className="container mx-auto h-full px-6 flex items-center justify-between">
+      <div className="container mx-auto h-full px-6 flex items-center gap-4">
 
-        {/* Left: Logo & Mobile Menu */}
-        <div className="flex items-center gap-6">
+        {/* Left: Logo */}
+        <div className="flex items-center gap-4 flex-shrink-0">
           <button className="md:hidden p-2 text-secondary hover:text-primary transition-colors">
             <Menu className="h-5 w-5" />
           </button>
@@ -97,58 +84,47 @@ export default function Header() {
           </Link>
         </div>
 
-        {/* Middle: Search */}
-        <div className="hidden flex-1 items-center justify-center px-8 md:flex">
-          <div className="relative flex items-center justify-center">
-            {isSearchOpen ? (
-              <motion.form
-                initial={{ width: 0, opacity: 0 }}
-                animate={{ width: 320, opacity: 1 }}
-                exit={{ width: 0, opacity: 0 }}
-                className="relative flex items-center"
-                onSubmit={handleSearchSubmit}
-              >
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchValue}
-                  onChange={(e) => setSearchValue(e.target.value)}
-                  onKeyDown={handleSearchKeyDown}
-                  onBlur={() => {
-                    if (!searchValue.trim()) {
-                      setIsSearchOpen(false);
-                    }
-                  }}
-                  placeholder="Tìm kiếm sản phẩm..."
-                  className="h-10 w-full border-b border-secondary/20 bg-transparent pr-8 text-sm text-secondary placeholder:text-secondary/40 focus:border-primary focus:outline-none transition-colors"
-                />
-                {searchValue ? (
-                  <button
-                    type="button"
-                    onClick={() => { setSearchValue(''); searchInputRef.current?.focus(); }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-secondary/40 hover:text-secondary/60"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : (
-                  <Search className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/40" />
-                )}
-              </motion.form>
-            ) : (
-              <button
-                onClick={() => setIsSearchOpen(true)}
-                className="p-2 text-secondary/60 hover:text-secondary transition-colors"
-              >
-                <Search className="h-5 w-5 stroke-[1.5]" />
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Center: Search bar (always visible on md+) */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="hidden md:flex flex-1 items-center rounded-sm border border-gray-300 bg-white overflow-hidden focus-within:border-primary transition-colors"
+        >
+          <input
+            type="text"
+            value={searchValue}
+            onChange={(e) => setSearchValue(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
+            placeholder="Tìm kiếm sản phẩm, thương hiệu..."
+            className="flex-1 px-4 py-2 text-sm text-secondary placeholder:text-gray-400 focus:outline-none bg-transparent"
+          />
+          {searchValue && (
+            <button
+              type="button"
+              onClick={() => setSearchValue('')}
+              className="px-2 text-gray-400 hover:text-gray-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="submit"
+            className="flex items-center justify-center px-5 py-2 bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+        </form>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-4 flex-shrink-0">
 
-          {/* Cart — only for USER/guest */}
+          {/* Mobile search icon */}
+          <button
+            className="md:hidden p-2 text-secondary/60 hover:text-secondary transition-colors"
+            onClick={() => navigate(`/products${searchValue ? `?keyword=${encodeURIComponent(searchValue)}` : ''}`)}
+          >
+            <Search className="h-5 w-5 stroke-[1.5]" />
+          </button>
+
           {isUserRole && (
             <Link to="/cart" className="relative p-2 text-secondary/80 hover:text-primary transition-colors group">
               <ShoppingCart className="h-5 w-5 stroke-[1.5]" />
@@ -162,7 +138,6 @@ export default function Header() {
 
           {isAuthenticated ? (
             <>
-              {/* Chat icon — for USER and SELLER */}
               {(isUserRole || user?.role === 'SELLER') && (
                 <Link to="/chat" className="relative p-2 text-secondary/80 hover:text-primary transition-colors">
                   <MessageCircle className="h-5 w-5 stroke-[1.5]" />
@@ -174,10 +149,8 @@ export default function Header() {
                 </Link>
               )}
 
-              {/* Notification bell */}
               <NotificationDropdown />
 
-              {/* User menu */}
               <div className="relative flex items-center" onMouseEnter={handleMenuEnter} onMouseLeave={handleMenuLeave}>
                 <button className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary/5 text-secondary transition-colors hover:bg-secondary/10 overflow-hidden">
                   {user?.avatarUrl ? (
@@ -192,52 +165,30 @@ export default function Header() {
                       {user?.fullName || user?.email?.split('@')[0]}
                     </div>
 
-                    {/* USER routes */}
                     {user?.role === 'USER' && (
                       <>
-                        <Link
-                          to="/profile"
-                          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors"
-                          onClick={() => setIsMenuOpen(false)}
-                        >
+                        <Link to="/profile" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
                           <UserIcon className="h-4 w-4 stroke-[2]" /> Tài khoản
                         </Link>
-                        <Link
-                          to="/orders"
-                          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors"
-                          onClick={() => setIsMenuOpen(false)}
-                        >
+                        <Link to="/orders" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
                           <Package className="h-4 w-4 stroke-[2]" /> Đơn hàng
                         </Link>
                       </>
                     )}
 
-                    {/* SELLER routes */}
                     {user?.role === 'SELLER' && (
-                      <Link
-                        to="/seller"
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors"
-                        onClick={() => setIsMenuOpen(false)}
-                      >
+                      <Link to="/seller" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
                         <Package className="h-4 w-4 stroke-[2]" /> Kênh bán hàng
                       </Link>
                     )}
 
-                    {/* ADMIN routes */}
                     {user?.role === 'ADMIN' && (
-                      <Link
-                        to="/admin"
-                        className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors"
-                        onClick={() => setIsMenuOpen(false)}
-                      >
+                      <Link to="/admin" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
                         <Package className="h-4 w-4 stroke-[2]" /> Quản trị
                       </Link>
                     )}
 
-                    <button
-                      onClick={handleLogout}
-                      className="flex mt-1 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
-                    >
+                    <button onClick={handleLogout} className="flex mt-1 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors">
                       <LogOut className="h-4 w-4 stroke-[2]" /> Đăng xuất
                     </button>
                   </div>
@@ -245,17 +196,11 @@ export default function Header() {
               </div>
             </>
           ) : (
-            <div className="hidden items-center gap-6 sm:flex">
-              <Link
-                to="/login"
-                className="text-sm font-semibold tracking-wide text-secondary/80 hover:text-secondary transition-colors"
-              >
+            <div className="hidden items-center gap-4 sm:flex">
+              <Link to="/login" className="text-sm font-semibold tracking-wide text-secondary/80 hover:text-secondary transition-colors">
                 Đăng nhập
               </Link>
-              <Link
-                to="/register"
-                className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold tracking-wide text-white shadow-sm hover:bg-primary/90 hover:shadow-minimal transition-all"
-              >
+              <Link to="/register" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold tracking-wide text-white shadow-sm hover:bg-primary/90 transition-all">
                 Đăng ký
               </Link>
             </div>
