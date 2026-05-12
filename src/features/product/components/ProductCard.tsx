@@ -71,11 +71,13 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
           
           <div className="flex items-center justify-between opacity-70 group-hover:opacity-100 transition-opacity">
             <RatingStars rating={product.ratingAvg ?? 0} reviewCount={product.ratingCount ?? 0} />
-            <span className="text-[11px] text-gray-400">
-              Đã bán {(product.soldCount ?? 0) >= 1000
-                ? `${((product.soldCount ?? 0) / 1000).toFixed(1)}k`
-                : (product.soldCount ?? 0)}
-            </span>
+            {(product.soldCount ?? 0) > 0 && (
+              <span className="text-[11px] text-gray-400">
+                Đã bán {product.soldCount! >= 1000
+                  ? `${(product.soldCount! / 1000).toFixed(1)}k`
+                  : product.soldCount}
+              </span>
+            )}
           </div>
         </div>
       </div>
