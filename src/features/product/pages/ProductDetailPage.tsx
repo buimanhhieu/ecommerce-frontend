@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useProductDetail, useProductReviews } from '@/features/product/hooks/useProducts';
+import { useCategoryAttributes } from '@/features/product/hooks/useCategories';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
@@ -13,6 +14,7 @@ export default function ProductDetailPage() {
   const navigate = useNavigate();
   const { data: product, isLoading, isError } = useProductDetail(id!);
   const { data: reviews } = useProductReviews(id!);
+  const { data: categoryAttributes } = useCategoryAttributes(product?.categoryId);
 const { isAuthenticated } = useAuthStore();
   const location = useLocation();
   const serverAddToCart = useAddToCart();
@@ -127,6 +129,31 @@ if (isLoading) {
           {product.description && (
             <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
           )}
+
+          {/* Thông tin chi tiết theo danh mục (admin cấu hình, seller nhập) */}
+          {categoryAttributes && categoryAttributes.length > 0 && product.attributes && (() => {
+            const rows = categoryAttributes
+              .filter((attr) => {
+                const v = (product.attributes as Record<string, unknown>)[attr.name];
+                return v != null && String(v).trim() !== '';
+              });
+            if (rows.length === 0) return null;
+            return (
+              <div className="rounded-lg border border-border bg-muted/20 p-3">
+                <p className="mb-2 text-sm font-semibold">Thông tin chi tiết</p>
+                <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
+                  {rows.map((attr) => (
+                    <div key={attr.id} className="contents">
+                      <dt className="text-muted-foreground">{attr.label}</dt>
+                      <dd className="font-medium">
+                        {String((product.attributes as Record<string, unknown>)[attr.name])}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            );
+          })()}
 
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Kho:</span>
