@@ -25,14 +25,14 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
   const items = products?.content ?? [];
 
   return (
-    <div className="flex items-stretch gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <div className="grid grid-cols-[200px_1fr_140px] items-stretch gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       {/* Shop info */}
-      <div className="flex w-56 flex-shrink-0 flex-col items-center gap-2 px-2 text-center">
-        <div className="h-24 w-24 overflow-hidden rounded-full border border-gray-200 bg-white flex items-center justify-center">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <div className="h-20 w-20 overflow-hidden rounded-full border border-gray-200 bg-white flex items-center justify-center">
           {avatarUrl ? (
             <img src={avatarUrl} alt={fullName} className="h-full w-full object-cover" />
           ) : (
-            <Store className="h-10 w-10 text-gray-400" />
+            <Store className="h-8 w-8 text-gray-400" />
           )}
         </div>
         <h3 className="text-sm font-semibold text-secondary line-clamp-2">
@@ -52,20 +52,24 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
         </Link>
       </div>
 
-      {/* Products */}
-      <div className="flex flex-1 gap-3 overflow-hidden">
+      {/* Products — fixed 3-column grid for uniform sizes */}
+      <div className="grid grid-cols-3 gap-2">
         {items.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg bg-white text-xs text-gray-400">
+          <div className="col-span-3 flex items-center justify-center rounded-lg bg-gray-50 text-xs text-gray-400">
             Chưa có sản phẩm
           </div>
         ) : (
-          items.slice(0, 3).map((product) => {
+          Array.from({ length: 3 }).map((_, i) => {
+            const product = items[i];
+            if (!product) {
+              return <div key={i} className="rounded-lg bg-gray-50" />;
+            }
             const discount = product.discountPercent ?? 0;
             return (
               <Link
                 key={product.id}
                 to={`/products/${product.id}`}
-                className="relative flex w-40 flex-shrink-0 flex-col overflow-hidden rounded-lg border border-gray-100 bg-white hover:shadow-md transition-shadow"
+                className="relative flex flex-col overflow-hidden rounded-lg border border-gray-100 bg-white hover:shadow-md transition-shadow"
               >
                 {discount > 0 && (
                   <span className="absolute right-0 top-0 z-10 rounded-bl-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-500">
@@ -81,18 +85,16 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
                     </div>
                   )}
                 </div>
-                <div className="flex flex-col gap-1 p-2">
-                  <p className="line-clamp-2 text-xs font-medium text-secondary uppercase">
-                    {product.name}
-                  </p>
-                  <div className="flex items-baseline justify-between gap-1">
+                <div className="flex flex-1 flex-col gap-1 p-2">
+                  <p className="line-clamp-2 text-xs font-medium text-secondary uppercase">{product.name}</p>
+                  <div className="mt-auto flex items-baseline justify-between gap-1">
                     <span className="text-sm font-bold text-primary">{formatPrice(product.price)}</span>
+                    {(product.soldCount ?? 0) > 0 && (
+                      <span className="text-[10px] text-gray-400 whitespace-nowrap">
+                        Đã bán {product.soldCount! >= 1000 ? `${(product.soldCount! / 1000).toFixed(1)}k` : product.soldCount}
+                      </span>
+                    )}
                   </div>
-                  {(product.soldCount ?? 0) > 0 && (
-                    <span className="text-[10px] text-gray-400">
-                      Đã bán {product.soldCount! >= 1000 ? `${(product.soldCount! / 1000).toFixed(1)}k` : product.soldCount}
-                    </span>
-                  )}
                 </div>
               </Link>
             );
@@ -101,26 +103,30 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
       </div>
 
       {/* Voucher (if any) */}
-      {topVoucher && (
-        <div className="relative flex w-36 flex-shrink-0 flex-col items-center justify-center rounded-lg border-2 border-dashed border-orange-300 bg-orange-50 p-3 text-center">
-          <p className="text-xs font-medium text-secondary">Giảm</p>
-          <p className="my-1 text-2xl font-bold text-primary">
-            {topVoucher.discountType === 'PERCENT'
-              ? `${topVoucher.discountValue}%`
-              : formatPrice(topVoucher.discountValue).replace(/[^\d]/g, '') + 'đ'}
-          </p>
-          {topVoucher.minOrderAmount > 0 && (
-            <p className="mb-2 text-[10px] text-gray-500">
-              Đơn tối thiểu {formatPrice(topVoucher.minOrderAmount)}
+      {topVoucher ? (
+        <div className="relative flex flex-col items-center justify-between rounded-lg border-2 border-dashed border-orange-300 bg-orange-50 p-3 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <p className="text-xs font-medium text-secondary">Giảm</p>
+            <p className="my-1 text-2xl font-bold text-primary">
+              {topVoucher.discountType === 'PERCENT'
+                ? `${topVoucher.discountValue}%`
+                : formatPrice(topVoucher.discountValue).replace(/[^\d]/g, '') + 'đ'}
             </p>
-          )}
+            {topVoucher.minOrderAmount > 0 && (
+              <p className="text-[10px] text-gray-500">
+                Đơn tối thiểu {formatPrice(topVoucher.minOrderAmount)}
+              </p>
+            )}
+          </div>
           <Link
             to={`/shop/${sellerId}`}
-            className="mt-auto w-full rounded bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
+            className="mt-2 w-full rounded bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary/90"
           >
             Lưu
           </Link>
         </div>
+      ) : (
+        <div />
       )}
     </div>
   );
