@@ -58,6 +58,12 @@ if (isLoading) {
   const effectivePrice = product.price + (selectedVariant?.additionalPrice ?? 0);
   const effectiveStock = selectedVariant ? selectedVariant.stock : product.stock;
 
+  // Khi chưa chọn variant: tính khoảng giá min-max từ các variant để hiển thị (kiểu "9.000₫ - 10.000₫")
+  const variantPrices = (product.variants ?? []).map((v) => product.price + (v.additionalPrice ?? 0));
+  const minPrice = variantPrices.length > 0 ? Math.min(product.price, ...variantPrices) : product.price;
+  const maxPrice = variantPrices.length > 0 ? Math.max(product.price, ...variantPrices) : product.price;
+  const showPriceRange = !selectedVariant && variantPrices.length > 0 && minPrice !== maxPrice;
+
   const handleAddToCart = () => {
     if (isAuthenticated) {
       serverAddToCart.mutate({
@@ -124,7 +130,11 @@ if (isLoading) {
 
           <RatingStars rating={avgRating} reviewCount={totalReviewCount} size="md" />
 
-          <p className="text-3xl font-bold text-orange-500">{formatPrice(effectivePrice)}</p>
+          <p className="text-3xl font-bold text-orange-500">
+            {showPriceRange
+              ? `${formatPrice(minPrice)} - ${formatPrice(maxPrice)}`
+              : formatPrice(effectivePrice)}
+          </p>
 
           {product.description && (
             <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
