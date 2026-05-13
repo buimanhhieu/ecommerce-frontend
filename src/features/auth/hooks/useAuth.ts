@@ -25,6 +25,8 @@ export const useLogin = () => {
             await cartService.mergeCart(
               localItems.map((item) => ({
                 productId: item.productId,
+                variantId: item.variantId,
+                variantName: item.variantName,
                 name: item.name,
                 image: item.image || null,
                 sellerId: item.sellerId || null,

@@ -55,8 +55,8 @@ export default function CheckoutPage() {
       qc.invalidateQueries({ queryKey: ['cart'] });
     } else {
       cartItems.forEach(item => {
-        if ('productId' in item && !('id' in item)) {
-          useCartStore.getState().removeItem((item as LocalCartItem).productId);
+        if ('productId' in item) {
+          useCartStore.getState().removeItem((item as LocalCartItem).id);
         }
       });
     }
