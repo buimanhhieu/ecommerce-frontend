@@ -174,15 +174,15 @@ if (isLoading) {
 
           {/* Variants */}
           {product.variants && product.variants.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">Phân loại:</span>
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-3">
+              <span className="text-base font-medium">Phân loại:</span>
+              <div className="flex flex-wrap gap-3">
                 {product.variants.map((variant, i) => (
                   <button
                     key={i}
                     onClick={() => setSelectedVariantIndex(selectedVariantIndex === i ? null : i)}
                     disabled={variant.stock === 0}
-                    className={`rounded-full border px-3 py-1 text-xs transition-colors
+                    className={`min-w-[80px] rounded-sm border px-4 py-2.5 text-sm transition-colors
                       ${selectedVariantIndex === i
                         ? 'border-primary bg-primary/10 text-primary font-semibold'
                         : variant.stock === 0
