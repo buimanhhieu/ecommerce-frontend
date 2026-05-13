@@ -191,7 +191,6 @@ if (isLoading) {
                       }`}
                   >
                     {variant.color || variant.size || `Loại ${i + 1}`}
-                    {variant.additionalPrice > 0 && ` (+${formatPrice(variant.additionalPrice)})`}
                   </button>
                 ))}
               </div>
