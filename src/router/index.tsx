@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './ProtectedRoute';
 import MainLayout from '@/components/layout/MainLayout';
 import PageSkeleton from '@/components/common/PageSkeleton';
+import ScrollToTop from '@/components/common/ScrollToTop';
 import { useAuthStore } from '@/stores/authStore';
 
 const SellerLayout = lazy(() => import('@/features/seller/layouts/SellerLayout'));
@@ -55,6 +56,7 @@ function HomeRoute() {
 export default function AppRoutes() {
   return (
     <Suspense fallback={<PageSkeleton />}>
+      <ScrollToTop />
       <Routes>
         <Route element={<MainLayout />}>
           {/* Public Routes */}
