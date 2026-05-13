@@ -29,16 +29,24 @@ function formatPrice(v: number) {
 type AnyItem = CartItemResponse | LocalCartItem;
 
 function getItemId(item: AnyItem): string {
-  return 'id' in item ? (item as CartItemResponse).id : (item as LocalCartItem).productId;
+  return (item as { id?: string }).id ?? (item as LocalCartItem).productId;
 }
 function getItemName(item: AnyItem): string {
   return item.name || '—';
+}
+function getItemVariantName(item: AnyItem): string | undefined {
+  const raw = (item as CartItemResponse).variantName ?? (item as LocalCartItem).variantName;
+  return raw && raw.trim() !== '' ? raw : undefined;
 }
 function getItemImage(item: AnyItem): string | undefined {
   return 'image' in item ? (item as CartItemResponse).image ?? undefined : (item as LocalCartItem).image;
 }
 function getItemSellerId(item: AnyItem): string {
   return (item as CartItemResponse).sellerId ?? (item as LocalCartItem).sellerId ?? 'unknown';
+}
+// Server cart item dùng id row, local cart item cũng có id từ store
+function isServerItem(item: AnyItem): item is CartItemResponse {
+  return 'subtotal' in item;
 }
 
 interface SellerGroup {
@@ -111,20 +119,28 @@ export default function CartPage() {
   const selectedTotal = selectedItems.reduce((s, i) => s + i.price * i.quantity, 0);
   const selectedCount = selectedItems.reduce((s, i) => s + i.quantity, 0);
 
+  const updateLocalQty = useCartStore((s) => s.updateQuantity);
+  const removeLocal = useCartStore((s) => s.removeItem);
+
   const handleQuantityChange = useCallback(
-    (id: string, qty: number) => {
+    (id: string, qty: number, server: boolean) => {
       if (qty < 1) return;
-      updateItem.mutate({ itemId: id, quantity: qty });
+      if (server) {
+        updateItem.mutate({ itemId: id, quantity: qty });
+      } else {
+        updateLocalQty(id, qty);
+      }
     },
-    [updateItem]
+    [updateItem, updateLocalQty]
   );
 
   const handleRemove = useCallback(
-    (id: string) => {
-      removeItem.mutate(id);
+    (id: string, server: boolean) => {
+      if (server) removeItem.mutate(id);
+      else removeLocal(id);
       setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
     },
-    [removeItem]
+    [removeItem, removeLocal]
   );
 
   const handleCheckout = () => {
@@ -205,10 +221,12 @@ export default function CartPage() {
             {group.items.map((item) => {
               const id = getItemId(item);
               const name = getItemName(item);
+              const variantName = getItemVariantName(item);
               const image = getItemImage(item);
               const price = item.price;
               const qty = item.quantity;
               const checked = selectedIds.has(id);
+              const isServer = isServerItem(item);
 
               return (
                 <div
@@ -236,13 +254,16 @@ export default function CartPage() {
                         )}
                       </div>
                     </Link>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex flex-col gap-0.5">
                       <Link
                         to={`/products/${(item as CartItemResponse).productId ?? id}`}
                         className="text-sm text-gray-800 hover:text-orange-500 line-clamp-2 transition-colors"
                       >
                         {name}
                       </Link>
+                      {variantName && (
+                        <span className="text-xs text-gray-500">Phân loại: {variantName}</span>
+                      )}
                     </div>
                   </div>
 
@@ -253,29 +274,25 @@ export default function CartPage() {
 
                   {/* Qty controls */}
                   <div className="w-32 flex items-center justify-center shrink-0">
-                    {isAuthenticated ? (
-                      <div className="flex items-center border border-gray-300 rounded">
-                        <button
-                          onClick={() => handleQuantityChange(id, qty - 1)}
-                          disabled={qty <= 1 || updateItem.isPending}
-                          className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 text-gray-600"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="w-9 text-center text-sm font-medium border-x border-gray-300 h-8 flex items-center justify-center">
-                          {qty}
-                        </span>
-                        <button
-                          onClick={() => handleQuantityChange(id, qty + 1)}
-                          disabled={updateItem.isPending}
-                          className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 text-gray-600"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-sm text-gray-500">{qty}</span>
-                    )}
+                    <div className="flex items-center border border-gray-300 rounded">
+                      <button
+                        onClick={() => handleQuantityChange(id, qty - 1, isServer)}
+                        disabled={qty <= 1 || updateItem.isPending}
+                        className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 text-gray-600"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-9 text-center text-sm font-medium border-x border-gray-300 h-8 flex items-center justify-center">
+                        {qty}
+                      </span>
+                      <button
+                        onClick={() => handleQuantityChange(id, qty + 1, isServer)}
+                        disabled={updateItem.isPending}
+                        className="w-8 h-8 flex items-center justify-center hover:bg-gray-100 disabled:opacity-40 text-gray-600"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
 
                   {/* Subtotal */}
@@ -286,7 +303,7 @@ export default function CartPage() {
                   {/* Delete */}
                   <div className="w-16 flex items-center justify-center shrink-0">
                     <button
-                      onClick={() => handleRemove(id)}
+                      onClick={() => handleRemove(id, isServer)}
                       disabled={removeItem.isPending}
                       className="text-gray-400 hover:text-red-500 transition-colors text-sm"
                     >
