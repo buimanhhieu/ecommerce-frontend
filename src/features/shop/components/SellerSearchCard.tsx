@@ -58,7 +58,11 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
         {Array.from({ length: PRODUCT_SLOTS }).map((_, i) => {
           const product = items[i];
           if (!product) {
-            return <div key={i} className="rounded-lg bg-gray-50" />;
+            return (
+              <div key={i} className="flex flex-col rounded-lg bg-gray-50">
+                <div className="aspect-square w-full" />
+              </div>
+            );
           }
           const discount = product.discountPercent ?? 0;
           return (
@@ -72,9 +76,13 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
                   -{discount}%
                 </span>
               )}
-              <div className="aspect-square w-full bg-gray-50">
+              <div className="relative aspect-square w-full overflow-hidden bg-gray-50">
                 {product.images?.[0] ? (
-                  <img src={product.images[0]} alt={product.name} className="h-full w-full object-cover" />
+                  <img
+                    src={product.images[0]}
+                    alt={product.name}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
+                  />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
                     <Store className="h-4 w-4 text-gray-300" />
