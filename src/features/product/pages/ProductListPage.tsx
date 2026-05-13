@@ -9,7 +9,8 @@ import ProductFilters from '@/features/product/components/ProductFilters';
 import FilterSidebar from '@/features/product/components/FilterSidebar';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 import EmptyState from '@/components/common/EmptyState';
-import { ChevronLeft, ChevronRight, Package, Store, ChevronRight as ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, ChevronRight as ArrowRight } from 'lucide-react';
+import SellerSearchCard from '@/features/shop/components/SellerSearchCard';
 import type { Product } from '@/types/api.types';
 
 export default function ProductListPage() {
@@ -114,45 +115,27 @@ export default function ProductListPage() {
 
       {/* Shop results section */}
       {hasSellerResults && (
-        <div className="mb-6 rounded-lg border border-border bg-white overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+        <div className="mb-6">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-sm font-bold uppercase tracking-wider text-gray-500">
               Shop liên quan đến "{filters.keyword}"
             </span>
             <Link
               to={`/products?keyword=${encodeURIComponent(filters.keyword!)}`}
               className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
             >
-              Thêm kết quả <ArrowRight className="h-3.5 w-3.5" />
+              Thêm Kết Quả <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="divide-y divide-border">
+          <div className="space-y-3">
             {sellerResults.content.map((seller) => (
-              <div key={seller.id} className="flex items-center gap-4 px-4 py-3">
-                {/* Shop avatar */}
-                <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-border bg-gray-100 flex items-center justify-center">
-                  {seller.avatarUrl ? (
-                    <img src={seller.avatarUrl} alt={seller.fullName} className="h-full w-full object-cover" />
-                  ) : (
-                    <Store className="h-6 w-6 text-gray-400" />
-                  )}
-                </div>
-
-                {/* Shop info */}
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-secondary truncate">{seller.fullName}</p>
-                  <p className="text-xs text-gray-400 mt-0.5 truncate">{seller.email}</p>
-                </div>
-
-                {/* View shop button */}
-                <Link
-                  to={`/shop/${seller.id}`}
-                  className="flex-shrink-0 rounded border border-primary px-4 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors"
-                >
-                  Xem Shop
-                </Link>
-              </div>
+              <SellerSearchCard
+                key={seller.id}
+                sellerId={seller.id}
+                fullName={seller.fullName}
+                avatarUrl={seller.avatarUrl}
+              />
             ))}
           </div>
         </div>
