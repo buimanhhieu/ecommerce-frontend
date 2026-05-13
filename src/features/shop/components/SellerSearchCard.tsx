@@ -25,7 +25,7 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
   const items = products?.content ?? [];
 
   return (
-    <div className="flex items-stretch gap-3 rounded-lg bg-gray-50/50 p-4">
+    <div className="flex items-stretch gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       {/* Shop info */}
       <div className="flex w-56 flex-shrink-0 flex-col items-center gap-2 px-2 text-center">
         <div className="h-24 w-24 overflow-hidden rounded-full border border-gray-200 bg-white flex items-center justify-center">

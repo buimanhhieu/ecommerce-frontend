@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
@@ -9,7 +9,7 @@ import ProductFilters from '@/features/product/components/ProductFilters';
 import FilterSidebar from '@/features/product/components/FilterSidebar';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
 import EmptyState from '@/components/common/EmptyState';
-import { ChevronLeft, ChevronRight, Package, ChevronRight as ArrowRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import SellerSearchCard from '@/features/shop/components/SellerSearchCard';
 import type { Product } from '@/types/api.types';
 
@@ -116,16 +116,10 @@ export default function ProductListPage() {
       {/* Shop results section */}
       {hasSellerResults && (
         <div className="mb-6">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3">
             <span className="text-sm font-bold uppercase tracking-wider text-gray-500">
               Shop liên quan đến "{filters.keyword}"
             </span>
-            <Link
-              to={`/products?keyword=${encodeURIComponent(filters.keyword!)}`}
-              className="flex items-center gap-0.5 text-xs font-semibold text-primary hover:underline"
-            >
-              Thêm Kết Quả <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
           </div>
 
           <div className="space-y-3">
