@@ -18,11 +18,12 @@ function formatFollowers(n: number): string {
 
 export default function SellerSearchCard({ sellerId, fullName, avatarUrl, description }: SellerSearchCardProps) {
   const { data: shop } = useShop(sellerId);
-  const { data: products } = useProducts({ page: 0, size: 3, sellerId, sort: 'top_sold' });
+  const { data: products } = useProducts({ page: 0, size: 6, sellerId, sort: 'top_sold' });
   const { data: vouchers = [] } = useShopVouchers(sellerId);
 
   const topVoucher = vouchers[0];
   const items = products?.content ?? [];
+  const PRODUCT_SLOTS = 6;
 
   return (
     <div className="flex items-stretch gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
@@ -52,52 +53,42 @@ export default function SellerSearchCard({ sellerId, fullName, avatarUrl, descri
         </Link>
       </div>
 
-      {/* Products — 3 fixed-width cards so the box doesn't stretch */}
-      <div className="flex gap-2">
-        {Array.from({ length: 3 }).map((_, i) => {
+      {/* Products — grid 6 cột, fills available space evenly */}
+      <div className="grid flex-1 grid-cols-6 gap-2">
+        {Array.from({ length: PRODUCT_SLOTS }).map((_, i) => {
           const product = items[i];
           if (!product) {
-            return <div key={i} className="w-32 rounded-lg bg-gray-50" />;
+            return <div key={i} className="rounded-lg bg-gray-50" />;
           }
           const discount = product.discountPercent ?? 0;
           return (
             <Link
               key={product.id}
               to={`/products/${product.id}`}
-              className="relative flex w-32 flex-col overflow-hidden rounded-lg border border-gray-100 bg-white hover:shadow-md transition-shadow"
+              className="relative flex flex-col overflow-hidden rounded-lg border border-gray-100 bg-white hover:shadow-md transition-shadow"
             >
               {discount > 0 && (
-                <span className="absolute right-0 top-0 z-10 rounded-bl-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-500">
+                <span className="absolute right-0 top-0 z-10 rounded-bl-md bg-red-50 px-1 py-0.5 text-[9px] font-semibold text-red-500">
                   -{discount}%
                 </span>
               )}
-              <div className="h-32 w-full bg-gray-50">
+              <div className="aspect-square w-full bg-gray-50">
                 {product.images?.[0] ? (
                   <img src={product.images[0]} alt={product.name} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
-                    <Store className="h-5 w-5 text-gray-300" />
+                    <Store className="h-4 w-4 text-gray-300" />
                   </div>
                 )}
               </div>
-              <div className="flex flex-1 flex-col gap-1 p-1.5">
-                <p className="line-clamp-2 text-[11px] font-medium text-secondary uppercase leading-tight">{product.name}</p>
-                <div className="mt-auto flex items-baseline justify-between gap-1">
-                  <span className="text-xs font-bold text-primary">{formatPrice(product.price)}</span>
-                  {(product.soldCount ?? 0) > 0 && (
-                    <span className="text-[9px] text-gray-400 whitespace-nowrap">
-                      {product.soldCount! >= 1000 ? `${(product.soldCount! / 1000).toFixed(1)}k` : product.soldCount} đã bán
-                    </span>
-                  )}
-                </div>
+              <div className="flex flex-1 flex-col gap-0.5 p-1.5">
+                <p className="line-clamp-2 text-[10px] font-medium text-secondary leading-tight">{product.name}</p>
+                <span className="mt-auto text-[11px] font-bold text-primary">{formatPrice(product.price)}</span>
               </div>
             </Link>
           );
         })}
       </div>
-
-      {/* Spacer pushes voucher to the right */}
-      <div className="flex-1" />
 
       {/* Voucher (if any) */}
       {topVoucher && (
