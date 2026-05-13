@@ -32,6 +32,28 @@ export interface CategoryItem {
   imageUrl?: string;
 }
 
+export type AttributeType = 'TEXT' | 'TEXTAREA' | 'NUMBER';
+
+export interface CategoryAttributeItem {
+  id: string;
+  categoryId: string;
+  name: string;
+  label: string;
+  type: AttributeType;
+  required: boolean;
+  displayOrder: number;
+  placeholder?: string;
+}
+
+export interface CategoryAttributePayload {
+  name: string;
+  label: string;
+  type: AttributeType;
+  required: boolean;
+  displayOrder: number;
+  placeholder?: string;
+}
+
 export interface AdminRevenuePoint {
   label: string;
   revenue: number;
@@ -199,4 +221,17 @@ export const adminService = {
       })
       .then((r) => r.data);
   },
+
+  // Category attribute schema (admin cấu hình)
+  getCategoryAttributes: (categoryId: string): Promise<CategoryAttributeItem[]> =>
+    api.get<CategoryAttributeItem[]>(`/api/products/categories/${categoryId}/attributes`).then((r) => r.data),
+
+  createCategoryAttribute: (categoryId: string, payload: CategoryAttributePayload) =>
+    api.post<CategoryAttributeItem>(`/api/products/categories/${categoryId}/attributes`, payload).then((r) => r.data),
+
+  updateCategoryAttribute: (categoryId: string, attributeId: string, payload: CategoryAttributePayload) =>
+    api.put<CategoryAttributeItem>(`/api/products/categories/${categoryId}/attributes/${attributeId}`, payload).then((r) => r.data),
+
+  deleteCategoryAttribute: (categoryId: string, attributeId: string) =>
+    api.delete(`/api/products/categories/${categoryId}/attributes/${attributeId}`).then((r) => r.data),
 };

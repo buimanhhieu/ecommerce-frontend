@@ -21,9 +21,11 @@ import {
   AppstoreOutlined,
   UploadOutlined,
   PictureOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminService, type CategoryItem } from '../services/adminService';
+import CategoryAttributesDrawer from '../components/CategoryAttributesDrawer';
 
 const { Option } = Select;
 const { Title } = Typography;
@@ -35,6 +37,7 @@ export default function AdminCategoriesPage() {
   const [editing, setEditing] = useState<CategoryItem | null>(null);
   const [imageUrl, setImageUrl] = useState<string>('');
   const [imageUploading, setImageUploading] = useState(false);
+  const [attrCategory, setAttrCategory] = useState<CategoryItem | null>(null);
 
   const { data: categories, isLoading } = useQuery({
     queryKey: ['admin-categories'],
@@ -177,6 +180,9 @@ export default function AdminCategoriesPage() {
       key: 'actions',
       render: (_: unknown, r: CategoryItem) => (
         <Space size="small">
+          <Button size="small" icon={<SettingOutlined />} onClick={() => setAttrCategory(r)}>
+            Trường thông tin
+          </Button>
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
             Sửa
           </Button>
@@ -212,7 +218,14 @@ export default function AdminCategoriesPage() {
         loading={isLoading}
         pagination={{ pageSize: 20, showSizeChanger: false }}
         size="small"
-        style={{ maxWidth: 900 }}
+        style={{ maxWidth: 1000 }}
+      />
+
+      <CategoryAttributesDrawer
+        open={!!attrCategory}
+        categoryId={attrCategory?.id ?? null}
+        categoryName={attrCategory?.name ?? ''}
+        onClose={() => setAttrCategory(null)}
       />
 
       <Modal
