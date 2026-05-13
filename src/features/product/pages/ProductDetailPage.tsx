@@ -64,20 +64,30 @@ if (isLoading) {
   const maxPrice = variantPrices.length > 0 ? Math.max(product.price, ...variantPrices) : product.price;
   const showPriceRange = !selectedVariant && variantPrices.length > 0 && minPrice !== maxPrice;
 
+  const hasVariants = (product?.variants?.length ?? 0) > 0;
+
   const handleAddToCart = () => {
-    if (isAuthenticated) {
-      serverAddToCart.mutate({
-        productId: product.id,
-        name: product.name,
-        image: product.images?.[0] || null,
-        price: effectivePrice,
-        quantity,
-        variantId: selectedVariant?.id,
-        sellerId: product.sellerId,
-      });
-    } else {
+    if (!isAuthenticated) {
       navigate('/login', { state: { from: location.pathname } });
+      return;
     }
+    if (hasVariants && !selectedVariant) {
+      toast.error('Vui lòng chọn phân loại sản phẩm trước khi thêm vào giỏ hàng');
+      return;
+    }
+    const variantLabel = selectedVariant
+      ? [selectedVariant.color, selectedVariant.size].filter(Boolean).join(' ').trim()
+      : undefined;
+    serverAddToCart.mutate({
+      productId: product.id,
+      name: product.name,
+      image: product.images?.[0] || null,
+      price: effectivePrice,
+      quantity,
+      variantId: selectedVariant?.id,
+      variantName: variantLabel || undefined,
+      sellerId: product.sellerId,
+    });
   };
 
   const avgRating = product?.ratingAvg ?? (reviews && reviews.length > 0
@@ -218,7 +228,9 @@ if (isLoading) {
 
               <button
                 onClick={handleAddToCart}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 text-sm font-medium text-white shadow-sm hover:bg-orange-600 transition-colors"
+                disabled={hasVariants && !selectedVariant}
+                title={hasVariants && !selectedVariant ? 'Vui lòng chọn phân loại' : undefined}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 text-sm font-medium text-white shadow-sm hover:bg-orange-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
               >
                 <ShoppingCart className="h-4 w-4" />
                 Thêm vào giỏ hàng

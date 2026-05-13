@@ -56,17 +56,23 @@ export default function ProductListPage() {
 
   const handleAddToCart = useCallback(
     (product: Product) => {
-      if (isAuthenticated) {
-        serverAddToCart.mutate({
-          productId: product.id,
-          name: product.name,
-          image: product.images?.[0] || null,
-          price: product.price,
-          quantity: 1,
-        });
-      } else {
+      if (!isAuthenticated) {
         navigate('/login', { state: { from: '/products' } });
+        return;
       }
+      // Sản phẩm có biến thể bắt buộc chọn phân loại → chuyển sang trang chi tiết
+      if ((product.variants?.length ?? 0) > 0) {
+        navigate(`/products/${product.id}`);
+        return;
+      }
+      serverAddToCart.mutate({
+        productId: product.id,
+        name: product.name,
+        image: product.images?.[0] || null,
+        price: product.price,
+        quantity: 1,
+        sellerId: product.sellerId,
+      });
     },
     [isAuthenticated, serverAddToCart, navigate]
   );

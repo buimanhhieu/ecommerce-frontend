@@ -62,12 +62,18 @@ export default function ShopPage() {
         navigate('/login');
         return;
       }
+      // Sản phẩm có biến thể bắt buộc chọn phân loại → chuyển sang trang chi tiết
+      if ((product.variants?.length ?? 0) > 0) {
+        navigate(`/products/${product.id}`);
+        return;
+      }
       addToCartMut.mutate({
         productId: product.id,
         name: product.name,
         image: product.images?.[0] || null,
         price: product.price,
         quantity: 1,
+        sellerId: product.sellerId,
       });
     },
     [isAuthenticated, addToCartMut, navigate]
