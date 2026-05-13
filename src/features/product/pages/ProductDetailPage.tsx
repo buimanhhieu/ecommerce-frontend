@@ -1,13 +1,30 @@
 import { useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useProductDetail, useProductReviews } from '@/features/product/hooks/useProducts';
-import { useCategoryAttributes } from '@/features/product/hooks/useCategories';
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useProductDetail, useProductReviews, useProducts } from '@/features/product/hooks/useProducts';
+import { useCategories, useCategoryAttributes } from '@/features/product/hooks/useCategories';
+import { useShop, useShopVouchers, useSaveVoucher, useUnsaveVoucher } from '@/features/shop/hooks/useShop';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
+import VoucherCard from '@/features/shop/components/VoucherCard';
 import { formatPrice, formatDate } from '@/utils/format';
-import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft, Store } from 'lucide-react';
 import { toast } from 'sonner';
+import type { Category } from '@/types/api.types';
+
+/** Dò ngược danh mục cha → con để dựng breadcrumb (vd: "Điện thoại › Smartphone"). */
+function buildCategoryPath(leafId: string, all: Category[]): Category[] {
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const chain: Category[] = [];
+  let current = byId.get(leafId);
+  const seen = new Set<string>();
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    chain.unshift(current);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return chain;
+}
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -15,7 +32,13 @@ export default function ProductDetailPage() {
   const { data: product, isLoading, isError } = useProductDetail(id!);
   const { data: reviews } = useProductReviews(id!);
   const { data: categoryAttributes } = useCategoryAttributes(product?.categoryId);
-const { isAuthenticated } = useAuthStore();
+  const { data: shop } = useShop(product?.sellerId);
+  const { data: shopVouchers } = useShopVouchers(product?.sellerId);
+  const { data: categories } = useCategories();
+  const { data: sellerProducts } = useProducts({ sellerId: product?.sellerId, size: 1 });
+  const saveVoucher = useSaveVoucher(product?.sellerId);
+  const unsaveVoucher = useUnsaveVoucher(product?.sellerId);
+  const { isAuthenticated } = useAuthStore();
   const location = useLocation();
   const serverAddToCart = useAddToCart();
 
@@ -146,35 +169,6 @@ if (isLoading) {
               : formatPrice(effectivePrice)}
           </p>
 
-          {product.description && (
-            <p className="text-sm text-muted-foreground leading-relaxed">{product.description}</p>
-          )}
-
-          {/* Thông tin chi tiết theo danh mục (admin cấu hình, seller nhập) */}
-          {categoryAttributes && categoryAttributes.length > 0 && product.attributes && (() => {
-            const rows = categoryAttributes
-              .filter((attr) => {
-                const v = (product.attributes as Record<string, unknown>)[attr.name];
-                return v != null && String(v).trim() !== '';
-              });
-            if (rows.length === 0) return null;
-            return (
-              <div className="rounded-lg border border-border bg-muted/20 p-3">
-                <p className="mb-2 text-sm font-semibold">Thông tin chi tiết</p>
-                <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-sm">
-                  {rows.map((attr) => (
-                    <div key={attr.id} className="contents">
-                      <dt className="text-muted-foreground">{attr.label}</dt>
-                      <dd className="font-medium">
-                        {String((product.attributes as Record<string, unknown>)[attr.name])}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            );
-          })()}
-
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Kho:</span>
             <span className={effectiveStock > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-medium'}>
@@ -254,6 +248,174 @@ if (isLoading) {
             Chat với người bán
           </button>
         </div>
+      </div>
+
+      {/* Shop info card */}
+      {product.sellerId && (
+        <div className="mt-8 rounded-xl border border-border bg-card p-5">
+          <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
+            {/* Avatar + name + actions */}
+            <div className="flex items-center gap-4 md:w-[360px] md:shrink-0">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+                {shop?.avatarUrl ? (
+                  <img src={shop.avatarUrl} alt={shop.shopName} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Store className="h-8 w-8 text-muted-foreground" />
+                  </div>
+                )}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="truncate text-base font-semibold uppercase">
+                  {shop?.shopName || 'Cửa hàng'}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      if (!isAuthenticated) { navigate('/login'); return; }
+                      navigate(`/chat?sellerId=${product.sellerId}&productId=${product.id}`);
+                    }}
+                    className="flex items-center gap-1.5 rounded border border-orange-500 bg-orange-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-600"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    Chat Ngay
+                  </button>
+                  <button
+                    onClick={() => navigate(`/shop/${product.sellerId}`)}
+                    className="flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                  >
+                    <Store className="h-3.5 w-3.5" />
+                    Xem Shop
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Stats — chỉ hiển thị các số đang có */}
+            <div className="grid flex-1 grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+              <div className="flex justify-between md:justify-start md:gap-2">
+                <span className="text-muted-foreground">Đánh giá</span>
+                <span className="font-medium text-orange-500">{(avgRating ?? 0).toFixed(1)}</span>
+              </div>
+              <div className="flex justify-between md:justify-start md:gap-2">
+                <span className="text-muted-foreground">Sản phẩm</span>
+                <span className="font-medium text-orange-500">
+                  {sellerProducts?.totalElements ?? 0}
+                </span>
+              </div>
+              <div className="flex justify-between md:justify-start md:gap-2">
+                <span className="text-muted-foreground">Người theo dõi</span>
+                <span className="font-medium text-orange-500">{shop?.followerCount ?? 0}</span>
+              </div>
+              <div className="flex justify-between md:justify-start md:gap-2 md:col-span-3">
+                <span className="text-muted-foreground">Tham gia</span>
+                <span className="font-medium text-orange-500">
+                  {shop?.joinedAt ? formatDate(shop.joinedAt) : '—'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Chi tiết + Mô tả + Voucher */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_320px]">
+        {/* Left: chi tiết + mô tả */}
+        <div className="flex flex-col gap-6">
+          {/* CHI TIẾT SẢN PHẨM */}
+          <section className="rounded-xl border border-border bg-card">
+            <h2 className="bg-muted/40 px-5 py-3 text-base font-semibold uppercase">
+              Chi tiết sản phẩm
+            </h2>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 p-5 text-sm">
+              {/* Danh mục — breadcrumb từ root */}
+              {product.categoryId && (
+                <div className="contents">
+                  <dt className="text-muted-foreground">Danh mục</dt>
+                  <dd className="flex flex-wrap items-center gap-1">
+                    {buildCategoryPath(product.categoryId, categories ?? []).map((c, i, arr) => (
+                      <span key={c.id} className="flex items-center gap-1">
+                        <Link to={`/products?categoryId=${c.id}`} className="text-blue-600 hover:underline">
+                          {c.name}
+                        </Link>
+                        {i < arr.length - 1 && <span className="text-muted-foreground">›</span>}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+
+              <div className="contents">
+                <dt className="text-muted-foreground">Kho</dt>
+                <dd className={`font-medium ${product.stock > 0 ? 'text-green-600' : 'text-red-500'}`}>
+                  {product.stock > 0 ? `Còn ${product.stock} sản phẩm` : 'Hết hàng'}
+                </dd>
+              </div>
+
+              <div className="contents">
+                <dt className="text-muted-foreground">Đã bán</dt>
+                <dd className="font-medium">{product.soldCount ?? 0}</dd>
+              </div>
+
+              {/* Các trường do admin cấu hình cho danh mục */}
+              {categoryAttributes && product.attributes &&
+                categoryAttributes
+                  .filter((attr) => {
+                    const v = (product.attributes as Record<string, unknown>)[attr.name];
+                    return v != null && String(v).trim() !== '';
+                  })
+                  .map((attr) => (
+                    <div key={attr.id} className="contents">
+                      <dt className="text-muted-foreground">{attr.label}</dt>
+                      <dd className="font-medium">
+                        {String((product.attributes as Record<string, unknown>)[attr.name])}
+                      </dd>
+                    </div>
+                  ))}
+            </dl>
+          </section>
+
+          {/* MÔ TẢ SẢN PHẨM */}
+          <section className="rounded-xl border border-border bg-card">
+            <h2 className="bg-muted/40 px-5 py-3 text-base font-semibold uppercase">
+              Mô tả sản phẩm
+            </h2>
+            <div className="p-5">
+              {product.description ? (
+                <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
+                  {product.description}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Sản phẩm chưa có mô tả.</p>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Right: voucher */}
+        <aside className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold">Mã giảm giá của Shop</h3>
+          {shopVouchers && shopVouchers.length > 0 ? (
+            <div className="flex flex-col gap-3">
+              {shopVouchers.filter((v) => v.active).map((v) => (
+                <VoucherCard
+                  key={v.id}
+                  voucher={v}
+                  onSave={() => {
+                    if (!isAuthenticated) { navigate('/login'); return; }
+                    saveVoucher.mutate(v.id);
+                  }}
+                  onUnsave={() => unsaveVoucher.mutate(v.id)}
+                  loading={saveVoucher.isPending || unsaveVoucher.isPending}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+              Shop chưa có mã giảm giá
+            </p>
+          )}
+        </aside>
       </div>
 
       {/* Reviews */}
