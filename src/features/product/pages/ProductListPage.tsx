@@ -113,28 +113,6 @@ export default function ProductListPage() {
         <h1 className="mb-6 text-2xl font-bold text-foreground">Sản phẩm</h1>
       )}
 
-      {/* Shop results section */}
-      {hasSellerResults && (
-        <div className="mb-6">
-          <div className="mb-3">
-            <span className="text-sm font-bold uppercase tracking-wider text-gray-500">
-              Shop liên quan đến "{filters.keyword}"
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {sellerResults.content.map((seller) => (
-              <SellerSearchCard
-                key={seller.id}
-                sellerId={seller.id}
-                fullName={seller.fullName}
-                avatarUrl={seller.avatarUrl}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="flex gap-6">
         {/* Filter Sidebar */}
         <aside className="hidden w-52 flex-shrink-0 lg:block">
@@ -149,6 +127,28 @@ export default function ProductListPage() {
 
         {/* Main content */}
         <div className="min-w-0 flex-1">
+          {/* Shop results section */}
+          {hasSellerResults && (
+            <div className="mb-6">
+              <div className="mb-3">
+                <span className="text-sm font-bold uppercase tracking-wider text-gray-500">
+                  Shop liên quan đến "{filters.keyword}"
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {sellerResults.content.map((seller) => (
+                  <SellerSearchCard
+                    key={seller.id}
+                    sellerId={seller.id}
+                    fullName={seller.fullName}
+                    avatarUrl={seller.avatarUrl}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mb-6">
             <ProductFilters onFilter={handleFilter} />
           </div>
