@@ -1,4 +1,4 @@
-import { Store, MessageCircle, Plus, Check } from 'lucide-react';
+import { Store, MessageCircle, Plus, Check, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { ShopInfo } from '../types';
 import { useAuthStore } from '@/stores/authStore';
@@ -71,11 +71,19 @@ export default function ShopHeader({ shop, productCount }: Props) {
                 <button
                   onClick={handleFollow}
                   disabled={followMut.isPending || unfollowMut.isPending}
-                  className="flex items-center gap-1 rounded-md border border-white/40 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase backdrop-blur-sm transition hover:bg-white/20 disabled:opacity-50"
+                  title={shop.following ? 'Nhấn để hủy theo dõi' : 'Theo dõi shop'}
+                  className={`group flex items-center gap-1 rounded-md border px-4 py-1.5 text-xs font-semibold uppercase backdrop-blur-sm transition disabled:opacity-50 ${
+                    shop.following
+                      ? 'border-white/30 bg-transparent text-white/80 hover:border-red-300 hover:bg-red-500/20 hover:text-white'
+                      : 'border-white/40 bg-white/10 text-white hover:bg-white/20'
+                  }`}
                 >
                   {shop.following ? (
                     <>
-                      <Check className="h-3.5 w-3.5" /> Đang theo dõi
+                      <Check className="h-3.5 w-3.5 group-hover:hidden" />
+                      <X className="hidden h-3.5 w-3.5 group-hover:block" />
+                      <span className="group-hover:hidden">Đang theo</span>
+                      <span className="hidden group-hover:inline">Bỏ theo dõi</span>
                     </>
                   ) : (
                     <>
