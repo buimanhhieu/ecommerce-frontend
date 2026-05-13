@@ -1,5 +1,5 @@
 import api from '@/lib/axios';
-import type { Category } from '@/types/api.types';
+import type { Category, CategoryAttribute } from '@/types/api.types';
 
 const BASE = '/api/products/categories';
 
@@ -9,4 +9,7 @@ export const categoryService = {
 
   getById: (id: string) =>
     api.get<Category>(`${BASE}/${id}`).then((r) => r.data),
+
+  getAttributes: (categoryId: string) =>
+    api.get<CategoryAttribute[]>(`${BASE}/${categoryId}/attributes`).then((r) => r.data),
 };

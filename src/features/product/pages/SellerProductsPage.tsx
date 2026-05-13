@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useProducts, useCreateProduct, useUpdateProduct, useDeleteProduct, useUploadProductImages } from '@/features/product/hooks/useProducts';
-import { useCategories } from '@/features/product/hooks/useCategories';
+import { useCategories, useCategoryAttributes } from '@/features/product/hooks/useCategories';
 import { useAuthStore } from '@/stores/authStore';
 import { formatPrice } from '@/utils/format';
 import { Plus, Pencil, Trash2, Upload, X, Package, Search, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -47,12 +47,19 @@ export default function SellerProductsPage() {
   });
   const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [attributeValues, setAttributeValues] = useState<Record<string, string>>({});
+
+  // Schema attribute của category đang chọn trong form (chỉ fetch khi modal mở)
+  const { data: categoryAttributes } = useCategoryAttributes(
+    showModal && form.categoryId ? form.categoryId : undefined,
+  );
 
   const openCreate = () => {
     setEditingProduct(null);
     setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '', status: 'ACTIVE' });
     setVariants([]);
     setImageFiles([]);
+    setAttributeValues({});
     setShowModal(true);
   };
 
@@ -68,6 +75,12 @@ export default function SellerProductsPage() {
     });
     setVariants(product.variants?.map((v) => ({ ...v })) ?? []);
     setImageFiles([]);
+    // Hydrate giá trị attribute hiện có sang dạng string để gán vào input
+    const initial: Record<string, string> = {};
+    Object.entries(product.attributes ?? {}).forEach(([k, v]) => {
+      initial[k] = v == null ? '' : String(v);
+    });
+    setAttributeValues(initial);
     setShowModal(true);
   };
 
@@ -76,11 +89,42 @@ export default function SellerProductsPage() {
   const updateVariant = (i: number, field: keyof VariantDraft, value: string | number) =>
     setVariants((vs) => vs.map((v, idx) => (idx === i ? { ...v, [field]: value } : v)));
 
+  // Chuẩn hóa giá trị attribute theo schema (NUMBER → Number, còn lại → string)
+  const buildAttributePayload = (): Record<string, unknown> => {
+    if (!categoryAttributes || categoryAttributes.length === 0) return {};
+    const out: Record<string, unknown> = {};
+    for (const attr of categoryAttributes) {
+      const raw = (attributeValues[attr.name] ?? '').trim();
+      if (raw === '') continue;
+      if (attr.type === 'NUMBER') {
+        const num = Number(raw);
+        out[attr.name] = Number.isNaN(num) ? raw : num;
+      } else {
+        out[attr.name] = raw;
+      }
+    }
+    return out;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate required attributes ở client để báo lỗi sớm
+    if (categoryAttributes) {
+      const missing = categoryAttributes
+        .filter((a) => a.required && !((attributeValues[a.name] ?? '').trim()))
+        .map((a) => a.label);
+      if (missing.length > 0) {
+        toast.error(`Vui lòng nhập: ${missing.join(', ')}`);
+        return;
+      }
+    }
+
     const cleanVariants = variants.filter((v) => v.color || v.size);
+    const attributes = buildAttributePayload();
+
     if (editingProduct) {
-      const payload: UpdateProductPayload = { ...form, variants: cleanVariants };
+      const payload: UpdateProductPayload = { ...form, variants: cleanVariants, attributes };
       updateProduct(
         { id: editingProduct.id, payload },
         {
@@ -95,7 +139,7 @@ export default function SellerProductsPage() {
         }
       );
     } else {
-      createProduct({ ...form, variants: cleanVariants }, {
+      createProduct({ ...form, variants: cleanVariants, attributes }, {
         onSuccess: (newProduct) => {
           toast.success('Tạo sản phẩm thành công!');
           if (imageFiles.length > 0 && newProduct?.id) {
@@ -388,6 +432,43 @@ export default function SellerProductsPage() {
                   ))}
                 </select>
               </div>
+
+              {/* Trường thông tin chi tiết theo danh mục (do admin cấu hình) */}
+              {form.categoryId && categoryAttributes && categoryAttributes.length > 0 && (
+                <div className="rounded-lg border border-input p-3 space-y-3 bg-muted/20">
+                  <p className="text-sm font-medium">Thông tin chi tiết của danh mục</p>
+                  {categoryAttributes.map((attr) => (
+                    <div key={attr.id}>
+                      <label className="mb-1 block text-sm font-medium">
+                        {attr.label}
+                        {attr.required && <span className="text-red-500 ml-0.5">*</span>}
+                      </label>
+                      {attr.type === 'TEXTAREA' ? (
+                        <textarea
+                          value={attributeValues[attr.name] ?? ''}
+                          onChange={(e) =>
+                            setAttributeValues((s) => ({ ...s, [attr.name]: e.target.value }))
+                          }
+                          placeholder={attr.placeholder}
+                          rows={3}
+                          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      ) : (
+                        <input
+                          type={attr.type === 'NUMBER' ? 'number' : 'text'}
+                          value={attributeValues[attr.name] ?? ''}
+                          onChange={(e) =>
+                            setAttributeValues((s) => ({ ...s, [attr.name]: e.target.value }))
+                          }
+                          placeholder={attr.placeholder}
+                          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-sm font-medium">Trạng thái</label>
                 <select

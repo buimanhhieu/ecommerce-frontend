@@ -60,6 +60,7 @@ export interface Product {
   verified?: boolean;
   createdAt?: string;
   status: 'ACTIVE' | 'INACTIVE' | 'DISABLED';
+  attributes?: Record<string, unknown>;
 }
 
 export interface ProductsResponse {
@@ -81,6 +82,7 @@ export interface CreateProductPayload {
   categoryId: string;
   status: 'ACTIVE' | 'INACTIVE';
   variants?: Omit<ProductVariant, 'id'>[];
+  attributes?: Record<string, unknown>;
 }
 
 export interface UpdateProductPayload {
@@ -90,6 +92,20 @@ export interface UpdateProductPayload {
   stock?: number;
   categoryId?: string;
   variants?: ProductVariant[];
+  attributes?: Record<string, unknown>;
+}
+
+export type CategoryAttributeType = 'TEXT' | 'TEXTAREA' | 'NUMBER';
+
+export interface CategoryAttribute {
+  id: string;
+  categoryId: string;
+  name: string;
+  label: string;
+  type: CategoryAttributeType;
+  required: boolean;
+  displayOrder: number;
+  placeholder?: string;
 }
 
 // ─── Product Review ─────────────────────────────────────────────
