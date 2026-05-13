@@ -256,7 +256,10 @@ if (isLoading) {
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
             {/* Avatar + name + actions */}
             <div className="flex items-center gap-4 md:w-[360px] md:shrink-0">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+              <Link
+                to={`/shop/${product.sellerId}`}
+                className="h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-muted hover:border-orange-500 transition-colors"
+              >
                 {shop?.avatarUrl ? (
                   <img src={shop.avatarUrl} alt={shop.shopName} className="h-full w-full object-cover" />
                 ) : (
@@ -264,11 +267,14 @@ if (isLoading) {
                     <Store className="h-8 w-8 text-muted-foreground" />
                   </div>
                 )}
-              </div>
+              </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="truncate text-base font-semibold uppercase">
+                <Link
+                  to={`/shop/${product.sellerId}`}
+                  className="truncate text-base font-semibold uppercase hover:text-orange-500 transition-colors"
+                >
                   {shop?.shopName || 'Cửa hàng'}
-                </div>
+                </Link>
                 <div className="flex gap-2">
                   <button
                     onClick={() => {
