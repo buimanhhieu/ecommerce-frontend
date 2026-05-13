@@ -10,6 +10,7 @@ import {
 import { Plus, Pencil, Trash2, X, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/common/EmptyState';
+import NumberInput from '@/components/common/NumberInput';
 import type { ShopCategory } from '../types';
 
 export default function SellerShopCategoriesPage() {
@@ -179,10 +180,10 @@ export default function SellerShopCategoriesPage() {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">Vị trí (số nhỏ hơn hiển thị trước)</label>
-                <input
-                  type="number"
+                <NumberInput
                   value={position}
-                  onChange={(e) => setPosition(Number(e.target.value))}
+                  onChange={(v) => setPosition(v ?? 0)}
+                  min={0}
                   className="w-32 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 />
               </div>

@@ -8,6 +8,7 @@ import {
 import { Plus, Pencil, Trash2, X, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/common/EmptyState';
+import NumberInput from '@/components/common/NumberInput';
 import { formatPrice } from '@/utils/format';
 import type { Voucher, VoucherRequest, VoucherDiscountType } from '../types';
 
@@ -233,10 +234,11 @@ export default function SellerVouchersPage() {
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Giá trị giảm {form.discountType === 'PERCENT' ? '(%)' : '(VND)'}
                 </label>
-                <input
-                  type="number"
+                <NumberInput
                   value={form.discountValue}
-                  onChange={(e) => setForm({ ...form, discountValue: Number(e.target.value) })}
+                  onChange={(v) => setForm({ ...form, discountValue: v ?? 0 })}
+                  min={0}
+                  max={form.discountType === 'PERCENT' ? 100 : undefined}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 />
               </div>
@@ -245,10 +247,10 @@ export default function SellerVouchersPage() {
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Đơn tối thiểu (VND)
                 </label>
-                <input
-                  type="number"
+                <NumberInput
                   value={form.minOrderAmount ?? 0}
-                  onChange={(e) => setForm({ ...form, minOrderAmount: Number(e.target.value) })}
+                  onChange={(v) => setForm({ ...form, minOrderAmount: v ?? 0 })}
+                  min={0}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 />
               </div>
@@ -258,12 +260,11 @@ export default function SellerVouchersPage() {
                   <label className="mb-1 block text-sm font-medium text-gray-700">
                     Giảm tối đa (VND, tùy chọn)
                   </label>
-                  <input
-                    type="number"
-                    value={form.maxDiscount ?? ''}
-                    onChange={(e) =>
-                      setForm({ ...form, maxDiscount: e.target.value ? Number(e.target.value) : undefined })
-                    }
+                  <NumberInput
+                    nullable
+                    value={form.maxDiscount}
+                    onChange={(v) => setForm({ ...form, maxDiscount: v })}
+                    min={0}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                   />
                 </div>
@@ -273,12 +274,11 @@ export default function SellerVouchersPage() {
                 <label className="mb-1 block text-sm font-medium text-gray-700">
                   Giới hạn sử dụng (tùy chọn)
                 </label>
-                <input
-                  type="number"
-                  value={form.usageLimit ?? ''}
-                  onChange={(e) =>
-                    setForm({ ...form, usageLimit: e.target.value ? Number(e.target.value) : undefined })
-                  }
+                <NumberInput
+                  nullable
+                  value={form.usageLimit}
+                  onChange={(v) => setForm({ ...form, usageLimit: v })}
+                  min={0}
                   placeholder="Không giới hạn"
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 />

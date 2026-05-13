@@ -6,6 +6,7 @@ import { formatPrice } from '@/utils/format';
 import { Plus, Pencil, Trash2, Upload, X, Package, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/common/EmptyState';
+import NumberInput from '@/components/common/NumberInput';
 import type { Product, CreateProductPayload, UpdateProductPayload, ProductVariant } from '@/types/api.types';
 
 type VariantDraft = Omit<ProductVariant, 'id'> & { id?: string };
@@ -397,10 +398,9 @@ export default function SellerProductsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="mb-1 block text-sm font-medium">Giá (VNĐ)</label>
-                  <input
-                    type="number"
+                  <NumberInput
                     value={form.price}
-                    onChange={(e) => setForm((f) => ({ ...f, price: Number(e.target.value) }))}
+                    onChange={(v) => setForm((f) => ({ ...f, price: v ?? 0 }))}
                     className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     required
                     min={0}
@@ -408,10 +408,9 @@ export default function SellerProductsPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium">Số lượng kho</label>
-                  <input
-                    type="number"
+                  <NumberInput
                     value={form.stock}
-                    onChange={(e) => setForm((f) => ({ ...f, stock: Number(e.target.value) }))}
+                    onChange={(v) => setForm((f) => ({ ...f, stock: v ?? 0 }))}
                     className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     required
                     min={0}
@@ -453,9 +452,26 @@ export default function SellerProductsPage() {
                           rows={3}
                           className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                         />
+                      ) : attr.type === 'NUMBER' ? (
+                        <NumberInput
+                          nullable
+                          value={
+                            attributeValues[attr.name] !== undefined && attributeValues[attr.name] !== ''
+                              ? Number(attributeValues[attr.name])
+                              : undefined
+                          }
+                          onChange={(val) =>
+                            setAttributeValues((s) => ({
+                              ...s,
+                              [attr.name]: val == null ? '' : String(val),
+                            }))
+                          }
+                          placeholder={attr.placeholder}
+                          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
                       ) : (
                         <input
-                          type={attr.type === 'NUMBER' ? 'number' : 'text'}
+                          type="text"
                           value={attributeValues[attr.name] ?? ''}
                           onChange={(e) =>
                             setAttributeValues((s) => ({ ...s, [attr.name]: e.target.value }))
@@ -523,20 +539,18 @@ export default function SellerProductsPage() {
                           </div>
                           <div>
                             <label className="mb-0.5 block text-xs text-muted-foreground">Giá thêm (VNĐ)</label>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={v.additionalPrice}
-                              onChange={(e) => updateVariant(i, 'additionalPrice', Number(e.target.value))}
+                              onChange={(val) => updateVariant(i, 'additionalPrice', val ?? 0)}
                               min={0}
                               className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
                             />
                           </div>
                           <div>
                             <label className="mb-0.5 block text-xs text-muted-foreground">Kho</label>
-                            <input
-                              type="number"
+                            <NumberInput
                               value={v.stock}
-                              onChange={(e) => updateVariant(i, 'stock', Number(e.target.value))}
+                              onChange={(val) => updateVariant(i, 'stock', val ?? 0)}
                               min={0}
                               className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/30"
                             />
