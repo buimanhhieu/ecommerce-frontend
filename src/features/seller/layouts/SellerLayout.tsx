@@ -22,6 +22,8 @@ import { useNotificationStore } from '@/stores/notificationStore';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
 import { useUnreadTitle } from '@/hooks/useUnreadTitle';
+import { useChatStore } from '@/stores/chatStore';
+import { useGroupStore } from '@/stores/groupStore';
 
 const NAV_ITEMS = [
   { label: 'Tổng quan', icon: LayoutDashboard, to: '/seller' },
@@ -44,6 +46,9 @@ function SocketMounts() {
 export default function SellerLayout() {
   useUnreadTitle();
   const { user, logout } = useAuthStore();
+  const totalUnreadChat = useChatStore((s) => s.totalUnreadChat);
+  const totalGroupUnread = useGroupStore((s) => s.totalGroupUnread);
+  const chatUnread = (totalUnreadChat || 0) + (totalGroupUnread || 0);
   const navigate = useNavigate();
   const location = useLocation();
   const unreadCount = useNotificationStore((s) => s.unreadCount);
@@ -94,6 +99,7 @@ export default function SellerLayout() {
             const active = to === '/seller'
               ? location.pathname === '/seller'
               : location.pathname.startsWith(to);
+            const badge = to === '/chat' && chatUnread > 0 ? chatUnread : 0;
             return (
               <Link
                 key={to}
@@ -108,9 +114,21 @@ export default function SellerLayout() {
                 {active && (
                   <span className="absolute left-0 top-1 bottom-1 w-[3px] bg-orange-500 rounded-r-full" />
                 )}
-                <Icon className="w-4 h-4 shrink-0" />
+                <div className="relative shrink-0">
+                  <Icon className="w-4 h-4" />
+                  {badge > 0 && !sidebarOpen && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-[16px] text-center">
+                      {badge > 9 ? '9+' : badge}
+                    </span>
+                  )}
+                </div>
                 {sidebarOpen && <span className="truncate">{label}</span>}
-                {sidebarOpen && active && <ChevronRight className="w-3.5 h-3.5 ml-auto text-orange-400" />}
+                {sidebarOpen && badge > 0 && (
+                  <span className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold leading-5 text-center">
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                )}
+                {sidebarOpen && active && badge === 0 && <ChevronRight className="w-3.5 h-3.5 ml-auto text-orange-400" />}
               </Link>
             );
           })}
