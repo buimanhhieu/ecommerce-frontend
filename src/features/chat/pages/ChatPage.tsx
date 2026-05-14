@@ -279,6 +279,18 @@ export default function ChatPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
 
+  // Reset active conversation khi rời trang /chat. Trước đây activeConversationId
+  // còn lưu trong store sau khi user navigate đi, khiến handleNewNotification
+  // bên ngoài /chat hiểu nhầm "đang xem conv đó" → tự đánh dấu là đã đọc, user
+  // không thấy badge và không nhận browser notification cho conv đó.
+  useEffect(() => {
+    return () => {
+      setActiveConversation(null);
+      setActiveGroup(null);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Mark as read instantly when a new message arrives from someone else while viewing the conversation
   const lastSocketMessageRef = useRef<string | null>(null);
   useEffect(() => {

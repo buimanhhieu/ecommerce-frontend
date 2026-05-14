@@ -63,8 +63,28 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
       if (!message.conversationId) return; // malformed, skip
       // addMessage deduplicates by id, safe to call always
       addMessage(message.conversationId, message);
-      // Invalidate both conversations list AND messages for this conversation
-      qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+
+      // Nếu đang mở chính conv này trên /chat: KHÔNG invalidate conv list, vì
+      // refetch sẽ trả unread count từ DB chưa kịp reset → badge nhảy lên.
+      // Thay vào đó patch lastMessage/lastMessageAt vào cache trực tiếp.
+      const state = useChatStore.getState();
+      const isOnChatPage = typeof window !== 'undefined' && window.location.pathname === '/chat';
+      const isActiveOpen = isOnChatPage && state.activeConversationId === message.conversationId;
+
+      if (isActiveOpen) {
+        type ConvList = Array<{ id: string; lastMessage?: string; lastMessageAt?: string | number }>;
+        qc.setQueryData<ConvList>(['chat', 'conversations'], (old) => {
+          if (!old) return old;
+          const preview = typeof message.content === 'string'
+            ? message.content.substring(0, 100)
+            : '';
+          return old.map((c) => c.id === message.conversationId
+            ? { ...c, lastMessage: preview, lastMessageAt: message.createdAt }
+            : c);
+        });
+      } else {
+        qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+      }
       qc.invalidateQueries({ queryKey: ['chat', 'messages', message.conversationId] });
     };
 
@@ -86,16 +106,22 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
     const socket = socketRef.current;
 
     const handleNewNotification = (data: ChatNewNotification) => {
-      const isActive = data.conversationId === activeConversationId;
+      // Chỉ coi là "đang xem" khi vừa ở /chat VỪA conv khớp activeConversationId.
+      // activeConversationId trong store có thể stale sau khi user rời /chat;
+      // pathname check tránh việc tự mark_read khi user đã sang trang khác.
+      const isOnChatPage = typeof window !== 'undefined' && window.location.pathname === '/chat';
+      const isActive = isOnChatPage && data.conversationId === activeConversationId;
 
       if (isActive) {
         // Đang mở chính hội thoại này → báo backend đánh dấu đã đọc luôn
         // để unreadUser/unreadSeller không lên 1 rồi nhảy về 0
         socket.emit('mark_read', { conversationId: data.conversationId });
+        // KHÔNG invalidate conversations ở đây — handleNewMessage sẽ patch
+        // lastMessage trực tiếp, tránh refetch bị unread stale.
       } else {
         incrementUnreadChat();
+        qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
       }
-      qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
 
       // Hiện browser notification khi tab ẩn hoặc không focus, và tin nhắn
       // không thuộc conv đang xem. Tránh đẩy notification cho chính user đang
