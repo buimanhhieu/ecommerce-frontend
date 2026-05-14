@@ -64,12 +64,15 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
       // addMessage deduplicates by id, safe to call always
       addMessage(message.conversationId, message);
 
-      // Nếu đang mở chính conv này trên /chat: KHÔNG invalidate conv list, vì
-      // refetch sẽ trả unread count từ DB chưa kịp reset → badge nhảy lên.
-      // Thay vào đó patch lastMessage/lastMessageAt vào cache trực tiếp.
+      // Nếu đang mở chính conv này trên /chat VÀ tab đang focus: KHÔNG invalidate
+      // conv list, vì refetch sẽ trả unread count từ DB chưa kịp reset → badge nhảy.
+      // Patch lastMessage/lastMessageAt vào cache trực tiếp.
+      // Nếu tab ẩn (user sang YouTube...) → coi như không active, refetch bình thường
+      // để badge unread cập nhật được.
       const state = useChatStore.getState();
       const isOnChatPage = typeof window !== 'undefined' && window.location.pathname === '/chat';
-      const isActiveOpen = isOnChatPage && state.activeConversationId === message.conversationId;
+      const isTabFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
+      const isActiveOpen = isOnChatPage && isTabFocused && state.activeConversationId === message.conversationId;
 
       if (isActiveOpen) {
         type ConvList = Array<{ id: string; lastMessage?: string; lastMessageAt?: string | number }>;
@@ -106,11 +109,13 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
     const socket = socketRef.current;
 
     const handleNewNotification = (data: ChatNewNotification) => {
-      // Chỉ coi là "đang xem" khi vừa ở /chat VỪA conv khớp activeConversationId.
-      // activeConversationId trong store có thể stale sau khi user rời /chat;
-      // pathname check tránh việc tự mark_read khi user đã sang trang khác.
+      // Chỉ coi là "đang xem" khi vừa ở /chat VỪA conv khớp activeConversationId
+      // VỪA tab đang focus (không hidden). Nếu user chuyển sang tab YouTube
+      // hoặc minimize window, tab ZORA ẩn → cần coi là "không xem" để increment
+      // unread badge và hiện browser notification.
       const isOnChatPage = typeof window !== 'undefined' && window.location.pathname === '/chat';
-      const isActive = isOnChatPage && data.conversationId === activeConversationId;
+      const isTabFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
+      const isActive = isOnChatPage && isTabFocused && data.conversationId === activeConversationId;
 
       if (isActive) {
         // Đang mở chính hội thoại này → báo backend đánh dấu đã đọc luôn
