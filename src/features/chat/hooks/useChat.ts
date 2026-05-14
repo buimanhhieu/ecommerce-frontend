@@ -108,7 +108,10 @@ export function useMarkAsRead() {
   const setTotalUnreadChat = useChatStore((s) => s.setTotalUnreadChat);
   return useMutation({
     mutationFn: (conversationId: string) => chatService.markAsRead(conversationId),
-    onMutate: (conversationId) => {
+    onMutate: async (conversationId) => {
+      // Hủy mọi refetch đang chạy để optimistic update không bị overwrite
+      // bởi response cũ (vd: invalidate từ handleNewMessage vừa được trigger)
+      await qc.cancelQueries({ queryKey: CONVERSATIONS_KEY });
       const isSeller = user?.role?.toUpperCase() === 'SELLER';
       qc.setQueryData<Conversation[]>(CONVERSATIONS_KEY, (old) => {
         if (!old) return old;

@@ -81,7 +81,11 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
     const socket = socketRef.current;
 
     const handleNewNotification = (data: ChatNewNotification) => {
-      if (data.conversationId !== activeConversationId) {
+      if (data.conversationId === activeConversationId) {
+        // Đang mở chính hội thoại này → báo backend đánh dấu đã đọc luôn
+        // để unreadUser/unreadSeller không lên 1 rồi nhảy về 0
+        socket.emit('mark_read', { conversationId: data.conversationId });
+      } else {
         incrementUnreadChat();
       }
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
