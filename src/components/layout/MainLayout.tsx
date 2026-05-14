@@ -12,6 +12,7 @@ import IncomingCallNotification from '@/features/chat/components/IncomingCallNot
 import { useVideoCall } from '@/features/chat/hooks/useVideoCall';
 import VideoCallModal from '@/features/chat/components/VideoCallModal';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
+import { useUnreadTitle } from '@/hooks/useUnreadTitle';
 
 function SocketMounts() {
   const user = useAuthStore((s) => s.user);
@@ -111,6 +112,7 @@ export default function MainLayout() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const location = useLocation();
   const isChatPage = location.pathname === '/chat';
+  useUnreadTitle();
 
   return (
     <div className={`flex flex-col bg-[#FAFAFA] text-secondary ${isChatPage ? 'h-screen overflow-hidden' : 'min-h-screen'}`}>

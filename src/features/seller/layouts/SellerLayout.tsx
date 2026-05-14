@@ -21,6 +21,7 @@ import { useNotificationSocket } from '@/features/notification/hooks/useNotifica
 import { useNotificationStore } from '@/stores/notificationStore';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
+import { useUnreadTitle } from '@/hooks/useUnreadTitle';
 
 const NAV_ITEMS = [
   { label: 'Tổng quan', icon: LayoutDashboard, to: '/seller' },
@@ -41,6 +42,7 @@ function SocketMounts() {
 }
 
 export default function SellerLayout() {
+  useUnreadTitle();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
