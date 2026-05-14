@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '@/lib/socket';
 import { useChatStore } from '@/stores/chatStore';
+import { showBrowserNotification, isTabHidden, ensurePermission } from '@/lib/browserNotification';
 import type { Message, MessageType } from '../types';
 import type { ChatNewNotification } from '@/types/api.types';
 
@@ -76,12 +77,18 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── GLOBAL: new_notification — unread badge ───────────────────────────────
+  // ── GLOBAL: new_notification — unread badge + browser notification ─────────
   useEffect(() => {
+    // Request quyền 1 lần khi user đăng nhập và socket sẵn sàng. Browser sẽ
+    // hỏi user — nếu họ deny thì các lần sau bỏ qua, không spam.
+    ensurePermission();
+
     const socket = socketRef.current;
 
     const handleNewNotification = (data: ChatNewNotification) => {
-      if (data.conversationId === activeConversationId) {
+      const isActive = data.conversationId === activeConversationId;
+
+      if (isActive) {
         // Đang mở chính hội thoại này → báo backend đánh dấu đã đọc luôn
         // để unreadUser/unreadSeller không lên 1 rồi nhảy về 0
         socket.emit('mark_read', { conversationId: data.conversationId });
@@ -89,6 +96,21 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
         incrementUnreadChat();
       }
       qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+
+      // Hiện browser notification khi tab ẩn hoặc không focus, và tin nhắn
+      // không thuộc conv đang xem. Tránh đẩy notification cho chính user đang
+      // theo dõi chat. Trùng conversationId chia sẻ `tag` → notification mới
+      // thay thế cái cũ thay vì xếp chồng.
+      if (!isActive && isTabHidden()) {
+        const preview = data.preview || 'Bạn có tin nhắn mới';
+        showBrowserNotification('Tin nhắn mới', {
+          body: preview,
+          tag: `chat-${data.conversationId}`,
+          onClick: () => {
+            window.location.href = `/chat?conversationId=${data.conversationId}`;
+          },
+        });
+      }
     };
 
     socket.on('new_notification', handleNewNotification);
