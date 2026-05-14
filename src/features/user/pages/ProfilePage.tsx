@@ -13,6 +13,7 @@ import {
 } from '../hooks/useUser';
 import { Address, AddressPayload } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
+import LocationSelector from '../components/LocationSelector';
 
 type Tab = 'profile' | 'addresses' | 'password';
 
@@ -307,36 +308,13 @@ export default function ProfilePage() {
                           className={inputCls}
                         />
                       </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố *</label>
-                        <input
-                          required
-                          placeholder="VD: TP. Hồ Chí Minh"
-                          value={newAddress.province}
-                          onChange={(e) => setNewAddress((p) => ({ ...p, province: e.target.value }))}
-                          className={inputCls}
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện *</label>
-                        <input
-                          required
-                          placeholder="VD: Quận 1"
-                          value={newAddress.district}
-                          onChange={(e) => setNewAddress((p) => ({ ...p, district: e.target.value }))}
-                          className={inputCls}
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-gray-600">Phường / Xã *</label>
-                        <input
-                          required
-                          placeholder="VD: Phường Bến Nghé"
-                          value={newAddress.ward}
-                          onChange={(e) => setNewAddress((p) => ({ ...p, ward: e.target.value }))}
-                          className={inputCls}
-                        />
-                      </div>
+                      <LocationSelector
+                        required
+                        province={newAddress.province}
+                        district={newAddress.district}
+                        ward={newAddress.ward}
+                        onChange={(loc) => setNewAddress((p) => ({ ...p, ...loc }))}
+                      />
                       <div>
                         <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường *</label>
                         <input
@@ -401,30 +379,12 @@ export default function ProfilePage() {
                                   className={inputCls}
                                 />
                               </div>
-                              <div>
-                                <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố</label>
-                                <input
-                                  value={editingAddr.province}
-                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, province: e.target.value } : p)}
-                                  className={inputCls}
-                                />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện</label>
-                                <input
-                                  value={editingAddr.district}
-                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, district: e.target.value } : p)}
-                                  className={inputCls}
-                                />
-                              </div>
-                              <div>
-                                <label className="mb-1 block text-xs font-medium text-gray-600">Phường / Xã</label>
-                                <input
-                                  value={editingAddr.ward}
-                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, ward: e.target.value } : p)}
-                                  className={inputCls}
-                                />
-                              </div>
+                              <LocationSelector
+                                province={editingAddr.province}
+                                district={editingAddr.district}
+                                ward={editingAddr.ward}
+                                onChange={(loc) => setEditingAddr((p) => p ? { ...p, ...loc } : p)}
+                              />
                               <div>
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường</label>
                                 <input
