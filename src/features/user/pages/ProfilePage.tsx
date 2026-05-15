@@ -1,4 +1,4 @@
-import { useState, useRef, ChangeEvent } from 'react';
+import { useState, useRef, useEffect, ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff } from 'lucide-react';
 import {
@@ -46,6 +46,12 @@ export default function ProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ fullName: '', phone: '' });
   const [profileDirty, setProfileDirty] = useState(false);
+
+  useEffect(() => {
+    if (profile && !profileDirty) {
+      setProfileForm({ fullName: profile.fullName ?? '', phone: profile.phone ?? '' });
+    }
+  }, [profile, profileDirty]);
 
   const handleProfileFormChange = (field: string, value: string) => {
     setProfileForm((f) => ({ ...f, [field]: value }));
@@ -231,7 +237,7 @@ export default function ProfilePage() {
                           id="fullName"
                           type="text"
                           placeholder={profile?.fullName || 'Nhập họ tên...'}
-                          value={profileForm.fullName || profile?.fullName || ''}
+                          value={profileForm.fullName}
                           onChange={(e) => handleProfileFormChange('fullName', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -244,7 +250,7 @@ export default function ProfilePage() {
                           id="phone"
                           type="tel"
                           placeholder={profile?.phone || 'Nhập số điện thoại...'}
-                          value={profileForm.phone || profile?.phone || ''}
+                          value={profileForm.phone}
                           onChange={(e) => handleProfileFormChange('phone', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
