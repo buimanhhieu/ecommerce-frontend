@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff } from 'lucide-react';
+import { useState, useRef, ChangeEvent, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard } from 'lucide-react';
+import PaymentMethodsPage from './PaymentMethodsPage';
 import {
   useProfile,
   useUpdateProfile,
@@ -13,12 +14,12 @@ import {
 } from '../hooks/useUser';
 import { Address, AddressPayload } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
-import LocationSelector from '../components/LocationSelector';
 
-type Tab = 'profile' | 'addresses' | 'password';
+type Tab = 'profile' | 'payment' | 'addresses' | 'password';
 
-const TABS: { id: Tab; label: string; icon: typeof User }[] = [
+const TABS: { id: Tab; label: string; icon: any }[] = [
   { id: 'profile', label: 'Thông tin cá nhân', icon: User },
+  { id: 'payment', label: 'Ngân hàng/Thẻ', icon: CreditCard },
   { id: 'addresses', label: 'Địa chỉ của tôi', icon: MapPin },
   { id: 'password', label: 'Đổi mật khẩu', icon: Lock },
 ];
@@ -34,9 +35,18 @@ const EMPTY_ADDRESS: AddressPayload = {
 };
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState<Tab>('profile');
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState<Tab>((location.state as any)?.tab || 'profile');
   const { user } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if ((location.state as any)?.tab) {
+      setActiveTab((location.state as any).tab);
+      // Clean up state so refresh doesn't keep forcing it if not wanted, though not strictly necessary
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   // ─── Profile ────────────────────────────────────────────────────
   const { data: profile, isLoading: profileLoading } = useProfile();
@@ -46,12 +56,6 @@ export default function ProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ fullName: '', phone: '' });
   const [profileDirty, setProfileDirty] = useState(false);
-
-  useEffect(() => {
-    if (profile && !profileDirty) {
-      setProfileForm({ fullName: profile.fullName ?? '', phone: profile.phone ?? '' });
-    }
-  }, [profile, profileDirty]);
 
   const handleProfileFormChange = (field: string, value: string) => {
     setProfileForm((f) => ({ ...f, [field]: value }));
@@ -237,7 +241,7 @@ export default function ProfilePage() {
                           id="fullName"
                           type="text"
                           placeholder={profile?.fullName || 'Nhập họ tên...'}
-                          value={profileForm.fullName}
+                          value={profileForm.fullName || profile?.fullName || ''}
                           onChange={(e) => handleProfileFormChange('fullName', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -250,7 +254,7 @@ export default function ProfilePage() {
                           id="phone"
                           type="tel"
                           placeholder={profile?.phone || 'Nhập số điện thoại...'}
-                          value={profileForm.phone}
+                          value={profileForm.phone || profile?.phone || ''}
                           onChange={(e) => handleProfileFormChange('phone', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -314,13 +318,36 @@ export default function ProfilePage() {
                           className={inputCls}
                         />
                       </div>
-                      <LocationSelector
-                        required
-                        province={newAddress.province}
-                        district={newAddress.district}
-                        ward={newAddress.ward}
-                        onChange={(loc) => setNewAddress((p) => ({ ...p, ...loc }))}
-                      />
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố *</label>
+                        <input
+                          required
+                          placeholder="VD: TP. Hồ Chí Minh"
+                          value={newAddress.province}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, province: e.target.value }))}
+                          className={inputCls}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện *</label>
+                        <input
+                          required
+                          placeholder="VD: Quận 1"
+                          value={newAddress.district}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, district: e.target.value }))}
+                          className={inputCls}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-gray-600">Phường / Xã *</label>
+                        <input
+                          required
+                          placeholder="VD: Phường Bến Nghé"
+                          value={newAddress.ward}
+                          onChange={(e) => setNewAddress((p) => ({ ...p, ward: e.target.value }))}
+                          className={inputCls}
+                        />
+                      </div>
                       <div>
                         <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường *</label>
                         <input
@@ -385,12 +412,30 @@ export default function ProfilePage() {
                                   className={inputCls}
                                 />
                               </div>
-                              <LocationSelector
-                                province={editingAddr.province}
-                                district={editingAddr.district}
-                                ward={editingAddr.ward}
-                                onChange={(loc) => setEditingAddr((p) => p ? { ...p, ...loc } : p)}
-                              />
+                              <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Tỉnh / Thành phố</label>
+                                <input
+                                  value={editingAddr.province}
+                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, province: e.target.value } : p)}
+                                  className={inputCls}
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Quận / Huyện</label>
+                                <input
+                                  value={editingAddr.district}
+                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, district: e.target.value } : p)}
+                                  className={inputCls}
+                                />
+                              </div>
+                              <div>
+                                <label className="mb-1 block text-xs font-medium text-gray-600">Phường / Xã</label>
+                                <input
+                                  value={editingAddr.ward}
+                                  onChange={(e) => setEditingAddr((p) => p ? { ...p, ward: e.target.value } : p)}
+                                  className={inputCls}
+                                />
+                              </div>
                               <div>
                                 <label className="mb-1 block text-xs font-medium text-gray-600">Số nhà, tên đường</label>
                                 <input
@@ -500,6 +545,12 @@ export default function ProfilePage() {
                     )}
                   </button>
                 </form>
+              </div>
+            )}
+            {/* ── Tab 4: Payment ── */}
+            {activeTab === 'payment' && (
+              <div className="w-full">
+                <PaymentMethodsPage />
               </div>
             )}
           </div>

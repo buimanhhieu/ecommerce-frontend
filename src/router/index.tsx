@@ -29,10 +29,14 @@ const OrderDetailPage = lazy(() => import('@/features/order/pages/OrderDetailPag
 const SellerOrdersPage = lazy(() => import('@/features/order/pages/SellerOrdersPage'));
 
 const ProfilePage = lazy(() => import('@/features/user/pages/ProfilePage'));
+const PaymentMethodsPage = lazy(() => import('@/features/user/pages/PaymentMethodsPage'));
 const SellerProfilePage = lazy(() => import('@/features/user/pages/SellerProfilePage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
+
+const AddCreditCardPage = lazy(() => import('@/features/user/pages/AddCreditCardPage'));
+const AddBankAccountPage = lazy(() => import('@/features/user/pages/AddBankAccountPage'));
 
 const AdminLayout = lazy(() => import('@/features/admin/layouts/AdminLayout'));
 const AdminOverviewPage = lazy(() => import('@/features/admin/pages/AdminOverviewPage'));
@@ -76,6 +80,9 @@ export default function AppRoutes() {
             <Route path="/orders" element={<OrderListPage />} />
             <Route path="/orders/:id" element={<OrderDetailPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/payment-methods" element={<PaymentMethodsPage />} />
+            <Route path="/payment/add-card" element={<AddCreditCardPage />} />
+            <Route path="/payment/add-bank" element={<AddBankAccountPage />} />
             <Route path="/become-seller" element={<SellerApplicationPage />} />
           </Route>
 

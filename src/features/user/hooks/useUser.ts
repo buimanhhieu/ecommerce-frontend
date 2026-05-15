@@ -123,3 +123,106 @@ export function useChangePassword() {
     onError: () => toast.error('Mật khẩu cũ không đúng hoặc có lỗi xảy ra.'),
   });
 }
+
+const BANK_ACCOUNTS_KEY = ['user', 'bankAccounts'];
+const CREDIT_CARDS_KEY = ['user', 'creditCards'];
+
+export function useBankAccounts() {
+  const { isAuthenticated } = useAuthStore();
+  return useQuery({
+    queryKey: BANK_ACCOUNTS_KEY,
+    queryFn: () => userService.getBankAccounts(),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useSendBankOtp() {
+  return useMutation({
+    mutationFn: () => userService.sendBankOtp(),
+    onSuccess: () => {
+      toast.success('Mã OTP đã được gửi đến email của bạn.');
+    },
+    onError: () => toast.error('Không thể gửi mã OTP, vui lòng thử lại.'),
+  });
+}
+
+export function useAddBankAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: import('../services/userService').BankAccountPayload) => userService.addBankAccount(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: BANK_ACCOUNTS_KEY });
+      toast.success('Đã thêm tài khoản ngân hàng mới!');
+    },
+    onError: (error: any) => {
+      if (error?.response?.data?.message === 'OTP_EXPIRED' || error?.response?.data?.message === 'INVALID_OTP' || 
+          error?.response?.data === 'OTP_EXPIRED' || error?.response?.data === 'INVALID_OTP') {
+        toast.error('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      } else {
+        toast.error('Không thể thêm tài khoản ngân hàng.');
+      }
+    },
+  });
+}
+
+export function useDeleteBankAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => userService.deleteBankAccount(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: BANK_ACCOUNTS_KEY });
+      toast.success('Đã xóa tài khoản ngân hàng!');
+    },
+    onError: () => toast.error('Không thể xóa tài khoản ngân hàng.'),
+  });
+}
+
+export function useCreditCards() {
+  const { isAuthenticated } = useAuthStore();
+  return useQuery({
+    queryKey: CREDIT_CARDS_KEY,
+    queryFn: () => userService.getCreditCards(),
+    enabled: isAuthenticated,
+  });
+}
+
+export function useSendCreditCardOtp() {
+  return useMutation({
+    mutationFn: () => userService.sendCreditCardOtp(),
+    onSuccess: () => {
+      toast.success('Mã OTP đã được gửi đến email của bạn.');
+    },
+    onError: () => toast.error('Không thể gửi mã OTP, vui lòng thử lại.'),
+  });
+}
+
+export function useAddCreditCard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: import('../services/userService').CreditCardPayload) => userService.addCreditCard(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CREDIT_CARDS_KEY });
+      toast.success('Đã thêm thẻ mới!');
+    },
+    onError: (error: any) => {
+      if (error?.response?.data?.message === 'OTP_EXPIRED' || error?.response?.data?.message === 'INVALID_OTP' || 
+          error?.response?.data === 'OTP_EXPIRED' || error?.response?.data === 'INVALID_OTP') {
+        toast.error('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      } else {
+        toast.error('Không thể thêm thẻ.');
+      }
+    },
+  });
+}
+
+export function useDeleteCreditCard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => userService.deleteCreditCard(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: CREDIT_CARDS_KEY });
+      toast.success('Đã xóa thẻ!');
+    },
+    onError: () => toast.error('Không thể xóa thẻ.'),
+  });
+}
