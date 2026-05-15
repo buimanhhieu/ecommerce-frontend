@@ -61,6 +61,10 @@ export interface Product {
   createdAt?: string;
   status: 'ACTIVE' | 'INACTIVE' | 'DISABLED';
   attributes?: Record<string, unknown>;
+  weightG?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
 }
 
 export interface ProductsResponse {
@@ -83,6 +87,10 @@ export interface CreateProductPayload {
   status: 'ACTIVE' | 'INACTIVE';
   variants?: Omit<ProductVariant, 'id'>[];
   attributes?: Record<string, unknown>;
+  weightG?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
 }
 
 export interface UpdateProductPayload {
@@ -93,6 +101,10 @@ export interface UpdateProductPayload {
   categoryId?: string;
   variants?: ProductVariant[];
   attributes?: Record<string, unknown>;
+  weightG?: number;
+  lengthCm?: number;
+  widthCm?: number;
+  heightCm?: number;
 }
 
 export type CategoryAttributeType = 'TEXT' | 'TEXTAREA' | 'NUMBER';
@@ -182,6 +194,10 @@ export interface CreateOrderPayload {
   }[];
   shippingAddress: ShippingAddress;
   paymentMethod: string;
+  voucherId?: string;
+  toGhnDistrictId?: number;
+  toGhnWardCode?: string;
+  clientShippingFee?: number;
 }
 
 // ─── Chat Unread ─────────────────────────────────────────────────

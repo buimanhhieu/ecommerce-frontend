@@ -6,6 +6,7 @@ import {
   UpdateProfilePayload,
   AddressPayload,
   ChangePasswordPayload,
+  WarehousePayload,
 } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -121,5 +122,28 @@ export function useChangePassword() {
     mutationFn: (payload: ChangePasswordPayload) => userService.changePassword(payload),
     onSuccess: () => toast.success('Đổi mật khẩu thành công!'),
     onError: () => toast.error('Mật khẩu cũ không đúng hoặc có lỗi xảy ra.'),
+  });
+}
+
+const WAREHOUSE_KEY = ['user', 'warehouse'];
+
+export function useMyWarehouse() {
+  const { isAuthenticated, user } = useAuthStore();
+  return useQuery({
+    queryKey: WAREHOUSE_KEY,
+    queryFn: () => userService.getMyWarehouse(),
+    enabled: isAuthenticated && user?.role === 'SELLER',
+  });
+}
+
+export function useUpdateMyWarehouse() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: WarehousePayload) => userService.updateMyWarehouse(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: WAREHOUSE_KEY });
+      toast.success('Đã lưu thông tin kho hàng!');
+    },
+    onError: () => toast.error('Không thể lưu kho hàng.'),
   });
 }

@@ -45,6 +45,10 @@ export default function SellerProductsPage() {
     stock: 0,
     categoryId: '',
     status: 'ACTIVE',
+    weightG: 500,
+    lengthCm: 20,
+    widthCm: 15,
+    heightCm: 10,
   });
   const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -57,7 +61,7 @@ export default function SellerProductsPage() {
 
   const openCreate = () => {
     setEditingProduct(null);
-    setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '', status: 'ACTIVE' });
+    setForm({ name: '', description: '', price: 0, stock: 0, categoryId: '', status: 'ACTIVE', weightG: 500, lengthCm: 20, widthCm: 15, heightCm: 10 });
     setVariants([]);
     setImageFiles([]);
     setAttributeValues({});
@@ -73,6 +77,10 @@ export default function SellerProductsPage() {
       stock: product.stock,
       categoryId: product.categoryId ?? '',
       status: product.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+      weightG: product.weightG ?? 500,
+      lengthCm: product.lengthCm ?? 20,
+      widthCm: product.widthCm ?? 15,
+      heightCm: product.heightCm ?? 10,
     });
     setVariants(product.variants?.map((v) => ({ ...v })) ?? []);
     setImageFiles([]);
@@ -415,6 +423,47 @@ export default function SellerProductsPage() {
                     required
                     min={0}
                   />
+                </div>
+              </div>
+              <div className="rounded-lg border border-dashed border-gray-200 p-3">
+                <p className="mb-2 text-xs font-semibold text-gray-700">Kích thước & cân nặng (dùng tính phí ship GHN)</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs text-gray-600">Cân nặng (g)</label>
+                    <NumberInput
+                      value={form.weightG ?? 500}
+                      onChange={(v) => setForm((f) => ({ ...f, weightG: v ?? 500 }))}
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      min={1}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-gray-600">Dài (cm)</label>
+                    <NumberInput
+                      value={form.lengthCm ?? 20}
+                      onChange={(v) => setForm((f) => ({ ...f, lengthCm: v ?? 20 }))}
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      min={1}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-gray-600">Rộng (cm)</label>
+                    <NumberInput
+                      value={form.widthCm ?? 15}
+                      onChange={(v) => setForm((f) => ({ ...f, widthCm: v ?? 15 }))}
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      min={1}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-gray-600">Cao (cm)</label>
+                    <NumberInput
+                      value={form.heightCm ?? 10}
+                      onChange={(v) => setForm((f) => ({ ...f, heightCm: v ?? 10 }))}
+                      className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      min={1}
+                    />
+                  </div>
                 </div>
               </div>
               <div>

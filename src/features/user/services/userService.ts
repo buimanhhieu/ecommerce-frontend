@@ -26,6 +26,9 @@ export interface Address {
   ward: string;
   street: string;
   default: boolean;
+  ghnProvinceId?: number;
+  ghnDistrictId?: number;
+  ghnWardCode?: string;
 }
 
 export interface AddressPayload {
@@ -36,11 +39,38 @@ export interface AddressPayload {
   ward: string;
   street: string;
   default?: boolean;
+  ghnProvinceId?: number;
+  ghnDistrictId?: number;
+  ghnWardCode?: string;
 }
 
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
+}
+
+export interface WarehousePayload {
+  warehouseProvince: string;
+  warehouseDistrict: string;
+  warehouseWard: string;
+  warehouseStreet: string;
+  warehousePhone: string;
+  warehouseGhnProvinceId?: number;
+  warehouseGhnDistrictId?: number;
+  warehouseGhnWardCode?: string;
+}
+
+export interface Warehouse {
+  sellerId: string;
+  warehouseProvince: string | null;
+  warehouseDistrict: string | null;
+  warehouseWard: string | null;
+  warehouseStreet: string | null;
+  warehousePhone: string | null;
+  warehouseGhnProvinceId: number | null;
+  warehouseGhnDistrictId: number | null;
+  warehouseGhnWardCode: string | null;
+  configured: boolean;
 }
 
 export const userService = {
@@ -78,4 +108,10 @@ export const userService = {
 
   changePassword: (payload: ChangePasswordPayload) =>
     api.put('/api/auth/password', payload).then((r) => r.data),
+
+  getMyWarehouse: () =>
+    api.get<Warehouse>('/api/users/me/warehouse').then((r) => r.data),
+
+  updateMyWarehouse: (payload: WarehousePayload) =>
+    api.put<Warehouse>('/api/users/me/warehouse', payload).then((r) => r.data),
 };

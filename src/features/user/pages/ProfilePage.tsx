@@ -319,6 +319,9 @@ export default function ProfilePage() {
                         province={newAddress.province}
                         district={newAddress.district}
                         ward={newAddress.ward}
+                        ghnProvinceId={newAddress.ghnProvinceId}
+                        ghnDistrictId={newAddress.ghnDistrictId}
+                        ghnWardCode={newAddress.ghnWardCode}
                         onChange={(loc) => setNewAddress((p) => ({ ...p, ...loc }))}
                       />
                       <div>
@@ -389,6 +392,9 @@ export default function ProfilePage() {
                                 province={editingAddr.province}
                                 district={editingAddr.district}
                                 ward={editingAddr.ward}
+                                ghnProvinceId={editingAddr.ghnProvinceId}
+                                ghnDistrictId={editingAddr.ghnDistrictId}
+                                ghnWardCode={editingAddr.ghnWardCode}
                                 onChange={(loc) => setEditingAddr((p) => p ? { ...p, ...loc } : p)}
                               />
                               <div>
