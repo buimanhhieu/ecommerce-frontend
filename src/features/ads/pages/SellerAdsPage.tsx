@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, Upload, X, Check, AlertCircle, Image as ImageIcon, Trash2, Megaphone } from 'lucide-react';
+import { Plus, Upload, X, Check, AlertCircle, Image as ImageIcon, Trash2, Megaphone, Eye, ChevronRight } from 'lucide-react';
 import {
   useMyCampaigns,
   useCreateCampaign,
@@ -39,11 +39,27 @@ export default function SellerAdsPage() {
     endDate: '',
   });
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // hôm nay theo timezone local, format YYYY-MM-DD để so sánh string với input date
+  const todayStr = new Date().toLocaleDateString('en-CA');
+
+  const validate = (): string | null => {
+    if (!form.title.trim()) return 'Vui lòng nhập tiêu đề chiến dịch';
+    if (!form.bannerUrl) return 'Vui lòng upload ảnh banner';
+    if (!form.startDate) return 'Vui lòng chọn ngày bắt đầu';
+    if (!form.endDate) return 'Vui lòng chọn ngày kết thúc';
+    if (form.startDate < todayStr) return 'Ngày bắt đầu không được ở quá khứ';
+    if (form.endDate < form.startDate) return 'Ngày kết thúc phải sau hoặc bằng ngày bắt đầu';
+    return null;
+  };
 
   const resetForm = () => {
     setForm({ title: '', description: '', bannerUrl: '', startDate: '', endDate: '' });
     setPreviewUrl(null);
+    setFormError(null);
     setShowForm(false);
   };
 
@@ -59,8 +75,21 @@ export default function SellerAdsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title || !form.bannerUrl || !form.startDate || !form.endDate) return;
-    createMutation.mutate(form, { onSuccess: resetForm });
+    const err = validate();
+    if (err) {
+      setFormError(err);
+      return;
+    }
+    setFormError(null);
+    createMutation.mutate(form, {
+      onSuccess: resetForm,
+      onError: (e: any) => {
+        const raw = e?.response?.data?.message || e?.response?.data?.error || '';
+        // Bóc prefix kiểu `400 BAD_REQUEST "..."` nếu backend cũ còn trả về
+        const m = String(raw).match(/"([^"]+)"/);
+        setFormError(m ? m[1] : (raw || 'Không tạo được chiến dịch'));
+      },
+    });
   };
 
   return (
@@ -123,7 +152,7 @@ export default function SellerAdsPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
                   Ảnh banner <span className="text-red-500">*</span>
                 </label>
-                <p className="text-xs text-gray-500 mb-2">Khuyến nghị 1600×600px, &lt;1MB</p>
+                <p className="text-xs text-gray-500 mb-2">Khuyến nghị 1600×600px, tối đa 10MB</p>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -172,8 +201,9 @@ export default function SellerAdsPage() {
                   <input
                     required
                     type="date"
+                    min={todayStr}
                     value={form.startDate}
-                    onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
+                    onChange={(e) => { setForm((f) => ({ ...f, startDate: e.target.value })); setFormError(null); }}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50"
                   />
                 </div>
@@ -184,12 +214,20 @@ export default function SellerAdsPage() {
                   <input
                     required
                     type="date"
+                    min={form.startDate || todayStr}
                     value={form.endDate}
-                    onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
+                    onChange={(e) => { setForm((f) => ({ ...f, endDate: e.target.value })); setFormError(null); }}
                     className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50"
                   />
                 </div>
               </div>
+
+              {formError && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                  <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
+                  <p className="text-sm text-red-700">{formError}</p>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
                 <button
@@ -198,6 +236,14 @@ export default function SellerAdsPage() {
                   className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50"
                 >
                   Huỷ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPreview(true)}
+                  disabled={!form.bannerUrl || !form.title}
+                  className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-5 py-2.5 text-sm font-semibold text-orange-600 hover:bg-orange-100 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <Eye className="w-4 h-4" /> Xem preview
                 </button>
                 <button
                   type="submit"
@@ -264,6 +310,48 @@ export default function SellerAdsPage() {
           )}
         </div>
       </div>
+
+      {/* Preview modal — render giống banner trên trang chủ */}
+      {showPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+          <div className="w-full max-w-5xl rounded-2xl bg-white shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+              <div>
+                <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-orange-500" /> Xem trước banner
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">Đây là cách banner sẽ hiển thị trên trang chủ ZORA</p>
+              </div>
+              <button onClick={() => setShowPreview(false)} className="p-1 hover:bg-gray-100 rounded">
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+
+            <div className="p-6 bg-gradient-to-br from-orange-50/30 via-white to-amber-50/20">
+              <div className="relative overflow-hidden rounded-2xl bg-white min-h-[400px] shadow-sm border border-gray-100">
+                <img
+                  src={form.bannerUrl}
+                  alt={form.title || 'Banner preview'}
+                  className="w-full h-full min-h-[400px] object-cover"
+                />
+              </div>
+
+              <p className="text-xs text-gray-400 text-center mt-4">
+                💡 Banner sẽ hiển thị nguyên ảnh trên trang chủ. Click vào banner sẽ dẫn về trang shop của bạn. Chu kỳ xoay 5 giây/banner.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-100 bg-gray-50">
+              <button
+                onClick={() => setShowPreview(false)}
+                className="rounded-xl border border-gray-200 bg-white px-5 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+              >
+                Quay lại chỉnh sửa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

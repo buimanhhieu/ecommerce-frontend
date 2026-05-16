@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
@@ -13,6 +13,7 @@ import { useVideoCall } from '../hooks/useVideoCall';
 import { useGroupCall } from '../hooks/useGroupCall';
 import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
+import AiChatPanel from '@/features/ai/components/AiChatPanel';
 import ConversationItem from '../components/ConversationItem';
 import GroupConversationItem from '../components/GroupConversationItem';
 import GroupChatWindow from '../components/GroupChatWindow';
@@ -104,6 +105,7 @@ export default function ChatPage() {
   const handleSelectGroup = useCallback((groupId: string) => {
     setActiveGroup(groupId);
     setActiveConversation(null);
+    setAiActive(false);
   }, [setActiveGroup, setActiveConversation]);
 
   // Message search within active conversation
@@ -305,8 +307,17 @@ export default function ChatPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, activeConversationId, user?.id]);
 
+  const [aiActive, setAiActive] = useState(false);
+
   const handleSelectConversation = useCallback((id: string) => {
     setActiveConversation(id);
+    setActiveGroup(null);
+    setAiActive(false);
+  }, [setActiveConversation, setActiveGroup]);
+
+  const handleSelectAi = useCallback(() => {
+    setAiActive(true);
+    setActiveConversation(null);
     setActiveGroup(null);
   }, [setActiveConversation, setActiveGroup]);
 
@@ -498,6 +509,22 @@ export default function ChatPage() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {/* ── Chat với AI ── (render trong main panel) */}
+          <button
+            onClick={handleSelectAi}
+            className={`w-full flex items-center gap-3 px-4 py-3 border-b border-gray-100 transition-colors text-left ${
+              aiActive ? 'bg-orange-50' : 'hover:bg-orange-50/50'
+            }`}
+          >
+            <div className="relative w-12 h-12 rounded-full bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center shrink-0 shadow-sm shadow-orange-200">
+              <Sparkles className="w-6 h-6 text-white" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className={`font-semibold text-sm ${aiActive ? 'text-orange-600' : 'text-gray-900'}`}>ZORA AI</p>
+              <p className="text-xs text-gray-500 truncate">Trợ lý AI — hỏi gì cũng được</p>
+            </div>
+          </button>
+
           {convsLoading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />
@@ -544,9 +571,12 @@ export default function ChatPage() {
       </div>
 
       {/* ── Right: Chat window ── */}
-      <div className={`flex-1 flex flex-col min-w-0 relative ${!activeConversationId && !activeGroupId ? 'hidden md:flex' : 'flex'}`}>
+      <div className={`flex-1 flex flex-col min-w-0 relative ${!activeConversationId && !activeGroupId && !aiActive ? 'hidden md:flex' : 'flex'}`}>
+        {/* AI chat panel */}
+        {aiActive && <AiChatPanel />}
+
         {/* Group chat window */}
-        {activeGroupId && !activeConversationId && (() => {
+        {!aiActive && activeGroupId && !activeConversationId && (() => {
           const activeGroup = groups.find((g) => g.groupId === activeGroupId);
           if (!activeGroup) return null;
           return (
@@ -566,7 +596,7 @@ export default function ChatPage() {
         })()}
 
         {/* 1-1 chat window */}
-        {activeConversationId ? (
+        {!aiActive && activeConversationId ? (
           <>
             {/* Chat Header */}
             <div className="flex items-center gap-3 px-5 py-4 bg-white border-b border-gray-200 shadow-sm">
@@ -795,7 +825,7 @@ export default function ChatPage() {
             />
           </>
         ) : (
-          !activeGroupId && (
+          !activeGroupId && !aiActive && (
             <div className="flex-1 flex flex-col items-center justify-center text-center px-8 bg-gray-50">
               <div className="w-20 h-20 rounded-2xl bg-orange-50 flex items-center justify-center mb-4">
                 <MessageCircle className="w-10 h-10 text-orange-400" />

@@ -85,32 +85,17 @@ export default function HeroCarousel() {
             transition={{ duration: 0.5 }}
             className="absolute inset-0"
           >
-            <Link to={`/shop/${cur.sellerId}`} className="block w-full h-full group">
-              <div
-                className="absolute inset-0 bg-cover bg-center"
-                style={{ backgroundImage: `url(${cur.bannerUrl})` }}
+            <Link
+              to={`/shop/${cur.sellerId}`}
+              aria-label={cur.title}
+              className="block w-full h-full"
+            >
+              <img
+                src={cur.bannerUrl}
+                alt={cur.title}
+                className="w-full h-full object-cover"
+                loading="eager"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/20 to-transparent" />
-
-              <div className="relative h-full min-h-[400px] flex items-center px-8 md:px-16">
-                <div className="max-w-2xl text-white">
-                  <div className="mb-3 inline-block rounded-full bg-white/20 backdrop-blur-sm px-4 py-1.5 text-xs font-semibold uppercase tracking-wider">
-                    Quảng cáo
-                  </div>
-                  <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight drop-shadow-lg">
-                    {cur.title}
-                  </h1>
-                  {cur.description && (
-                    <p className="mt-4 text-lg font-medium opacity-90 max-w-xl line-clamp-3 drop-shadow">
-                      {cur.description}
-                    </p>
-                  )}
-                  <div className="mt-8 inline-flex items-center gap-2 rounded-full bg-orange-500 px-8 py-3.5 text-sm font-bold tracking-wide shadow-lg shadow-orange-500/30 group-hover:bg-orange-600 group-hover:-translate-y-1 transition-all duration-300">
-                    Xem cửa hàng
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
             </Link>
           </motion.div>
         </AnimatePresence>

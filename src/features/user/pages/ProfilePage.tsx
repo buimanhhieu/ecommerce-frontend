@@ -14,6 +14,7 @@ import {
 } from '../hooks/useUser';
 import { Address, AddressPayload } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
+import LocationSelector from '../components/LocationSelector';
 
 type Tab = 'profile' | 'payment' | 'addresses' | 'password';
 

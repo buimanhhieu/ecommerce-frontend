@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bot, X, Send, RotateCcw, ChevronLeft, Clock, Trash2, MessageSquarePlus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAiChat } from '../hooks/useAiChat';
@@ -238,6 +239,8 @@ export default function AiChatWidget() {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'chat' | 'history'>('chat');
   const [input, setInput] = useState('');
+  const location = useLocation();
+  const isChatPage = location.pathname.startsWith('/chat');
   const {
     messages, loading,
     conversations, historyLoading,
@@ -265,6 +268,13 @@ export default function AiChatWidget() {
     window.addEventListener('ai-quick-prompt', handler);
     return () => window.removeEventListener('ai-quick-prompt', handler);
   }, [sendMessage]);
+
+  // Mở widget từ nơi khác (vd: nút "Chat với AI" trong ChatPage sidebar)
+  useEffect(() => {
+    const openHandler = () => setOpen(true);
+    window.addEventListener('ai-widget-open', openHandler);
+    return () => window.removeEventListener('ai-widget-open', openHandler);
+  }, []);
 
   const handleSend = () => {
     if (!input.trim() || loading) return;
@@ -331,8 +341,8 @@ export default function AiChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* Floating button */}
-      <motion.button
+      {/* Floating button — ẩn ở trang /chat (đã có entry trong sidebar) */}
+      {!isChatPage && <motion.button
         onClick={() => setOpen((o) => !o)}
         whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.93 }}
         className="w-14 h-14 rounded-full shadow-lg flex items-center justify-center"
@@ -345,7 +355,7 @@ export default function AiChatWidget() {
             : <motion.div key="bot" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.15 }}><Bot size={24} color="#fff" /></motion.div>
           }
         </AnimatePresence>
-      </motion.button>
+      </motion.button>}
     </div>
   );
 }

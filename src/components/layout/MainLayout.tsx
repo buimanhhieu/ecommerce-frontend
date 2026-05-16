@@ -123,7 +123,7 @@ export default function MainLayout() {
         <Outlet />
       </main>
       {!isChatPage && <Footer />}
-      {isAuthenticated && !isChatPage && <AiChatWidget />}
+      {isAuthenticated && <AiChatWidget />}
       <Toaster position="top-right" richColors />
     </div>
   );
