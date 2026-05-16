@@ -30,6 +30,8 @@ const SellerOrdersPage = lazy(() => import('@/features/order/pages/SellerOrdersP
 
 const ProfilePage = lazy(() => import('@/features/user/pages/ProfilePage'));
 const SellerProfilePage = lazy(() => import('@/features/user/pages/SellerProfilePage'));
+const SellerAdsPage = lazy(() => import('@/features/ads/pages/SellerAdsPage'));
+const AdminAdsPage = lazy(() => import('@/features/ads/pages/AdminAdsPage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
@@ -95,6 +97,7 @@ export default function AppRoutes() {
             <Route path="/seller/orders" element={<SellerOrdersPage />} />
             <Route path="/seller/shop-categories" element={<SellerShopCategoriesPage />} />
             <Route path="/seller/vouchers" element={<SellerVouchersPage />} />
+            <Route path="/seller/ads" element={<SellerAdsPage />} />
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
         </Route>
@@ -111,6 +114,7 @@ export default function AppRoutes() {
             <Route path="/admin/categories" element={<AdminCategoriesPage />} />
             <Route path="/admin/revenue" element={<AdminRevenuePage />} />
             <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
+            <Route path="/admin/ads" element={<AdminAdsPage />} />
           </Route>
         </Route>
 
