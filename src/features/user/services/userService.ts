@@ -49,6 +49,38 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+// ─── Payment: Bank Accounts ───────────────────────────────────────────────────
+
+export interface BankAccountPayload {
+  bankName: string;
+  accountNumber: string;
+  accountHolderName: string;
+  branchName?: string;
+  isDefault?: boolean;
+  otp?: string;
+}
+
+export interface BankAccount extends BankAccountPayload {
+  id: string;
+}
+
+// ─── Payment: Credit Cards ────────────────────────────────────────────────────
+
+export interface CreditCardPayload {
+  cardBrand: string;
+  last4Digits: string;
+  expiryDate: string;
+  cardHolderName: string;
+  isDefault?: boolean;
+  otp?: string;
+}
+
+export interface CreditCard extends CreditCardPayload {
+  id: string;
+}
+
+// ─── Seller: Warehouse ────────────────────────────────────────────────────────
+
 export interface WarehousePayload {
   warehouseProvince: string;
   warehouseDistrict: string;
@@ -108,6 +140,32 @@ export const userService = {
 
   changePassword: (payload: ChangePasswordPayload) =>
     api.put('/api/auth/password', payload).then((r) => r.data),
+
+  // ─── Payment: Bank Accounts ─────────────────────────────────────
+
+  getBankAccounts: () => api.get<BankAccount[]>('/api/users/bank-accounts').then((r) => r.data),
+
+  sendBankOtp: () => api.post<void>('/api/users/bank-accounts/send-otp').then((r) => r.data),
+
+  addBankAccount: (payload: BankAccountPayload) =>
+    api.post<BankAccount>('/api/users/bank-accounts', payload).then((r) => r.data),
+
+  deleteBankAccount: (id: string) =>
+    api.delete<void>(`/api/users/bank-accounts/${id}`).then((r) => r.data),
+
+  // ─── Payment: Credit Cards ──────────────────────────────────────
+
+  getCreditCards: () => api.get<CreditCard[]>('/api/users/credit-cards').then((r) => r.data),
+
+  sendCreditCardOtp: () => api.post<void>('/api/users/credit-cards/send-otp').then((r) => r.data),
+
+  addCreditCard: (payload: CreditCardPayload) =>
+    api.post<CreditCard>('/api/users/credit-cards', payload).then((r) => r.data),
+
+  deleteCreditCard: (id: string) =>
+    api.delete<void>(`/api/users/credit-cards/${id}`).then((r) => r.data),
+
+  // ─── Seller: Warehouse ──────────────────────────────────────────
 
   getMyWarehouse: () =>
     api.get<Warehouse>('/api/users/me/warehouse').then((r) => r.data),

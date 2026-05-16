@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff } from 'lucide-react';
+import { useState, useRef, ChangeEvent, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard } from 'lucide-react';
+import PaymentMethodsPage from './PaymentMethodsPage';
 import {
   useProfile,
   useUpdateProfile,
@@ -13,12 +14,12 @@ import {
 } from '../hooks/useUser';
 import { Address, AddressPayload } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
-import LocationSelector from '../components/LocationSelector';
 
-type Tab = 'profile' | 'addresses' | 'password';
+type Tab = 'profile' | 'payment' | 'addresses' | 'password';
 
-const TABS: { id: Tab; label: string; icon: typeof User }[] = [
+const TABS: { id: Tab; label: string; icon: any }[] = [
   { id: 'profile', label: 'Thông tin cá nhân', icon: User },
+  { id: 'payment', label: 'Ngân hàng/Thẻ', icon: CreditCard },
   { id: 'addresses', label: 'Địa chỉ của tôi', icon: MapPin },
   { id: 'password', label: 'Đổi mật khẩu', icon: Lock },
 ];
@@ -34,9 +35,17 @@ const EMPTY_ADDRESS: AddressPayload = {
 };
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState<Tab>('profile');
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState<Tab>((location.state as any)?.tab || 'profile');
   const { user } = useAuthStore();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if ((location.state as any)?.tab) {
+      setActiveTab((location.state as any).tab);
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
   // ─── Profile ────────────────────────────────────────────────────
   const { data: profile, isLoading: profileLoading } = useProfile();
@@ -46,12 +55,6 @@ export default function ProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ fullName: '', phone: '' });
   const [profileDirty, setProfileDirty] = useState(false);
-
-  useEffect(() => {
-    if (profile && !profileDirty) {
-      setProfileForm({ fullName: profile.fullName ?? '', phone: profile.phone ?? '' });
-    }
-  }, [profile, profileDirty]);
 
   const handleProfileFormChange = (field: string, value: string) => {
     setProfileForm((f) => ({ ...f, [field]: value }));
@@ -237,7 +240,7 @@ export default function ProfilePage() {
                           id="fullName"
                           type="text"
                           placeholder={profile?.fullName || 'Nhập họ tên...'}
-                          value={profileForm.fullName}
+                          value={profileForm.fullName || profile?.fullName || ''}
                           onChange={(e) => handleProfileFormChange('fullName', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -250,7 +253,7 @@ export default function ProfilePage() {
                           id="phone"
                           type="tel"
                           placeholder={profile?.phone || 'Nhập số điện thoại...'}
-                          value={profileForm.phone}
+                          value={profileForm.phone || profile?.phone || ''}
                           onChange={(e) => handleProfileFormChange('phone', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -506,6 +509,13 @@ export default function ProfilePage() {
                     )}
                   </button>
                 </form>
+              </div>
+            )}
+
+            {/* ── Tab 4: Payment ── */}
+            {activeTab === 'payment' && (
+              <div className="w-full">
+                <PaymentMethodsPage />
               </div>
             )}
           </div>
