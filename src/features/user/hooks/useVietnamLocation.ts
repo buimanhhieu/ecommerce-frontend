@@ -3,28 +3,28 @@ import { vietnamLocationService } from '../services/vietnamLocationService';
 
 export function useProvinces() {
   return useQuery({
-    queryKey: ['vn-provinces'],
+    queryKey: ['ghn-provinces'],
     queryFn: () => vietnamLocationService.getProvinces(),
     staleTime: Infinity,
     gcTime: Infinity,
   });
 }
 
-export function useDistricts(provinceCode?: number) {
+export function useDistricts(provinceId?: number) {
   return useQuery({
-    queryKey: ['vn-districts', provinceCode],
-    queryFn: () => vietnamLocationService.getDistricts(provinceCode!),
-    enabled: provinceCode != null,
+    queryKey: ['ghn-districts', provinceId],
+    queryFn: () => vietnamLocationService.getDistricts(provinceId!),
+    enabled: provinceId != null,
     staleTime: Infinity,
     gcTime: Infinity,
   });
 }
 
-export function useWards(districtCode?: number) {
+export function useWards(districtId?: number) {
   return useQuery({
-    queryKey: ['vn-wards', districtCode],
-    queryFn: () => vietnamLocationService.getWards(districtCode!),
-    enabled: districtCode != null,
+    queryKey: ['ghn-wards', districtId],
+    queryFn: () => vietnamLocationService.getWards(districtId!),
+    enabled: districtId != null,
     staleTime: Infinity,
     gcTime: Infinity,
   });

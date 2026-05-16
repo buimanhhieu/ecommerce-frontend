@@ -1,40 +1,31 @@
-const BASE = 'https://provinces.open-api.vn/api';
+import api from '@/lib/axios';
 
-export interface VnProvince {
-  code: number;
-  name: string;
-  division_type: string;
-  codename: string;
-  phone_code: number;
+export interface GhnProvince {
+  provinceId: number;
+  provinceName: string;
+  code: string | null;
 }
 
-export interface VnDistrict {
-  code: number;
-  name: string;
-  division_type: string;
-  codename: string;
-  province_code: number;
+export interface GhnDistrict {
+  districtId: number;
+  provinceId: number;
+  districtName: string;
+  code: string | null;
 }
 
-export interface VnWard {
-  code: number;
-  name: string;
-  division_type: string;
-  codename: string;
-  district_code: number;
+export interface GhnWard {
+  wardCode: string;
+  districtId: number;
+  wardName: string;
 }
 
 export const vietnamLocationService = {
   getProvinces: () =>
-    fetch(`${BASE}/p/`).then((r) => r.json() as Promise<VnProvince[]>),
+    api.get<GhnProvince[]>('/api/shipping/provinces').then((r) => r.data),
 
-  getDistricts: (provinceCode: number) =>
-    fetch(`${BASE}/p/${provinceCode}?depth=2`)
-      .then((r) => r.json())
-      .then((data: { districts: VnDistrict[] }) => data.districts),
+  getDistricts: (provinceId: number) =>
+    api.get<GhnDistrict[]>(`/api/shipping/districts/${provinceId}`).then((r) => r.data),
 
-  getWards: (districtCode: number) =>
-    fetch(`${BASE}/d/${districtCode}?depth=2`)
-      .then((r) => r.json())
-      .then((data: { wards: VnWard[] }) => data.wards),
+  getWards: (districtId: number) =>
+    api.get<GhnWard[]>(`/api/shipping/wards/${districtId}`).then((r) => r.data),
 };

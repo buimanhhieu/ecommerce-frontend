@@ -6,6 +6,7 @@ import {
   UpdateProfilePayload,
   AddressPayload,
   ChangePasswordPayload,
+  WarehousePayload,
 } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -124,8 +125,9 @@ export function useChangePassword() {
   });
 }
 
+// ─── Payment: Bank Accounts ───────────────────────────────────────────────────
+
 const BANK_ACCOUNTS_KEY = ['user', 'bankAccounts'];
-const CREDIT_CARDS_KEY = ['user', 'creditCards'];
 
 export function useBankAccounts() {
   const { isAuthenticated } = useAuthStore();
@@ -149,14 +151,15 @@ export function useSendBankOtp() {
 export function useAddBankAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: import('../services/userService').BankAccountPayload) => userService.addBankAccount(payload),
+    mutationFn: (payload: import('../services/userService').BankAccountPayload) =>
+      userService.addBankAccount(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: BANK_ACCOUNTS_KEY });
       toast.success('Đã thêm tài khoản ngân hàng mới!');
     },
     onError: (error: any) => {
-      if (error?.response?.data?.message === 'OTP_EXPIRED' || error?.response?.data?.message === 'INVALID_OTP' || 
-          error?.response?.data === 'OTP_EXPIRED' || error?.response?.data === 'INVALID_OTP') {
+      const msg = error?.response?.data?.message ?? error?.response?.data;
+      if (msg === 'OTP_EXPIRED' || msg === 'INVALID_OTP') {
         toast.error('Mã OTP không hợp lệ hoặc đã hết hạn.');
       } else {
         toast.error('Không thể thêm tài khoản ngân hàng.');
@@ -176,6 +179,10 @@ export function useDeleteBankAccount() {
     onError: () => toast.error('Không thể xóa tài khoản ngân hàng.'),
   });
 }
+
+// ─── Payment: Credit Cards ────────────────────────────────────────────────────
+
+const CREDIT_CARDS_KEY = ['user', 'creditCards'];
 
 export function useCreditCards() {
   const { isAuthenticated } = useAuthStore();
@@ -199,14 +206,15 @@ export function useSendCreditCardOtp() {
 export function useAddCreditCard() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: import('../services/userService').CreditCardPayload) => userService.addCreditCard(payload),
+    mutationFn: (payload: import('../services/userService').CreditCardPayload) =>
+      userService.addCreditCard(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CREDIT_CARDS_KEY });
       toast.success('Đã thêm thẻ mới!');
     },
     onError: (error: any) => {
-      if (error?.response?.data?.message === 'OTP_EXPIRED' || error?.response?.data?.message === 'INVALID_OTP' || 
-          error?.response?.data === 'OTP_EXPIRED' || error?.response?.data === 'INVALID_OTP') {
+      const msg = error?.response?.data?.message ?? error?.response?.data;
+      if (msg === 'OTP_EXPIRED' || msg === 'INVALID_OTP') {
         toast.error('Mã OTP không hợp lệ hoặc đã hết hạn.');
       } else {
         toast.error('Không thể thêm thẻ.');
@@ -224,5 +232,30 @@ export function useDeleteCreditCard() {
       toast.success('Đã xóa thẻ!');
     },
     onError: () => toast.error('Không thể xóa thẻ.'),
+  });
+}
+
+// ─── Seller: Warehouse ────────────────────────────────────────────────────────
+
+const WAREHOUSE_KEY = ['user', 'warehouse'];
+
+export function useMyWarehouse() {
+  const { isAuthenticated, user } = useAuthStore();
+  return useQuery({
+    queryKey: WAREHOUSE_KEY,
+    queryFn: () => userService.getMyWarehouse(),
+    enabled: isAuthenticated && user?.role === 'SELLER',
+  });
+}
+
+export function useUpdateMyWarehouse() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: WarehousePayload) => userService.updateMyWarehouse(payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: WAREHOUSE_KEY });
+      toast.success('Đã lưu thông tin kho hàng!');
+    },
+    onError: () => toast.error('Không thể lưu kho hàng.'),
   });
 }

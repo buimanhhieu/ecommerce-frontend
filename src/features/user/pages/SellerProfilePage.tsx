@@ -1,18 +1,22 @@
-import { useState, useRef, ChangeEvent } from 'react';
-import { User, Lock, Camera, Check, Eye, EyeOff, ArrowLeft, Store, Phone } from 'lucide-react';
+import { useState, useRef, useEffect, ChangeEvent } from 'react';
+import { User, Lock, Camera, Check, Eye, EyeOff, ArrowLeft, Store, Phone, Warehouse as WarehouseIcon, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   useProfile,
   useUpdateProfile,
   useUploadAvatar,
   useChangePassword,
+  useMyWarehouse,
+  useUpdateMyWarehouse,
 } from '../hooks/useUser';
 import { useAuthStore } from '@/stores/authStore';
+import LocationSelector from '../components/LocationSelector';
 
-type Tab = 'profile' | 'password';
+type Tab = 'profile' | 'warehouse' | 'password';
 
 const TABS: { id: Tab; label: string; icon: typeof User }[] = [
   { id: 'profile', label: 'Thông tin cá nhân', icon: User },
+  { id: 'warehouse', label: 'Kho hàng', icon: WarehouseIcon },
   { id: 'password', label: 'Đổi mật khẩu', icon: Lock },
 ];
 
@@ -28,6 +32,12 @@ export default function SellerProfilePage() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ fullName: '', phone: '' });
   const [profileDirty, setProfileDirty] = useState(false);
+
+  useEffect(() => {
+    if (profile && !profileDirty) {
+      setProfileForm({ fullName: profile.fullName ?? '', phone: profile.phone ?? '' });
+    }
+  }, [profile, profileDirty]);
 
   const handleProfileFormChange = (field: string, value: string) => {
     setProfileForm((f) => ({ ...f, [field]: value }));
@@ -48,6 +58,46 @@ export default function SellerProfilePage() {
       onError: () => setAvatarPreview(null),
     });
     e.target.value = '';
+  };
+
+  // ─── Warehouse ──────────────────────────────────────────────────
+  const { data: warehouse } = useMyWarehouse();
+  const updateWarehouse = useUpdateMyWarehouse();
+  const [whForm, setWhForm] = useState({
+    warehouseProvince: '',
+    warehouseDistrict: '',
+    warehouseWard: '',
+    warehouseStreet: '',
+    warehousePhone: '',
+    warehouseGhnProvinceId: undefined as number | undefined,
+    warehouseGhnDistrictId: undefined as number | undefined,
+    warehouseGhnWardCode: undefined as string | undefined,
+  });
+  const [whDirty, setWhDirty] = useState(false);
+
+  useEffect(() => {
+    if (warehouse && !whDirty) {
+      setWhForm({
+        warehouseProvince: warehouse.warehouseProvince ?? '',
+        warehouseDistrict: warehouse.warehouseDistrict ?? '',
+        warehouseWard: warehouse.warehouseWard ?? '',
+        warehouseStreet: warehouse.warehouseStreet ?? '',
+        warehousePhone: warehouse.warehousePhone ?? '',
+        warehouseGhnProvinceId: warehouse.warehouseGhnProvinceId ?? undefined,
+        warehouseGhnDistrictId: warehouse.warehouseGhnDistrictId ?? undefined,
+        warehouseGhnWardCode: warehouse.warehouseGhnWardCode ?? undefined,
+      });
+    }
+  }, [warehouse, whDirty]);
+
+  const handleWarehouseSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!whForm.warehouseGhnDistrictId || !whForm.warehouseGhnWardCode) {
+      return;
+    }
+    updateWarehouse.mutate(whForm as any, {
+      onSuccess: () => setWhDirty(false),
+    });
   };
 
   // ─── Password ───────────────────────────────────────────────────
@@ -192,7 +242,7 @@ export default function SellerProfilePage() {
                           id="seller-fullName"
                           type="text"
                           placeholder={profile?.fullName || 'Nhập tên...'}
-                          value={profileForm.fullName || profile?.fullName || ''}
+                          value={profileForm.fullName}
                           onChange={(e) => handleProfileFormChange('fullName', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -205,7 +255,7 @@ export default function SellerProfilePage() {
                           id="seller-phone"
                           type="tel"
                           placeholder={profile?.phone || 'Nhập số điện thoại...'}
-                          value={profileForm.phone || profile?.phone || ''}
+                          value={profileForm.phone}
                           onChange={(e) => handleProfileFormChange('phone', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -235,7 +285,86 @@ export default function SellerProfilePage() {
               </div>
             )}
 
-            {/* ── Tab 2: Password ── */}
+            {/* ── Tab 2: Warehouse ── */}
+            {activeTab === 'warehouse' && (
+              <div>
+                <h2 className="text-lg font-bold text-gray-900 mb-2">Kho hàng / Địa chỉ lấy hàng</h2>
+                <p className="text-sm text-gray-500 mb-6">
+                  Địa chỉ kho sẽ được dùng để tính phí vận chuyển từ shop đến người mua. Bắt buộc khai báo để có thể bán hàng.
+                </p>
+
+                {warehouse && !warehouse.configured && (
+                  <div className="mb-5 flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+                    <AlertCircle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
+                    <p className="text-sm text-orange-700">
+                      Bạn chưa cấu hình kho hàng. Đơn hàng có sản phẩm của shop sẽ không tính được phí ship.
+                    </p>
+                  </div>
+                )}
+
+                <form onSubmit={handleWarehouseSubmit} className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Số điện thoại kho</label>
+                    <input
+                      type="tel"
+                      placeholder="0901234567"
+                      value={whForm.warehousePhone}
+                      onChange={(e) => { setWhForm((f) => ({ ...f, warehousePhone: e.target.value })); setWhDirty(true); }}
+                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <LocationSelector
+                      required
+                      province={whForm.warehouseProvince}
+                      district={whForm.warehouseDistrict}
+                      ward={whForm.warehouseWard}
+                      ghnProvinceId={whForm.warehouseGhnProvinceId}
+                      ghnDistrictId={whForm.warehouseGhnDistrictId}
+                      ghnWardCode={whForm.warehouseGhnWardCode}
+                      onChange={(loc) => {
+                        setWhForm((f) => ({
+                          ...f,
+                          warehouseProvince: loc.province,
+                          warehouseDistrict: loc.district,
+                          warehouseWard: loc.ward,
+                          warehouseGhnProvinceId: loc.ghnProvinceId,
+                          warehouseGhnDistrictId: loc.ghnDistrictId,
+                          warehouseGhnWardCode: loc.ghnWardCode,
+                        }));
+                        setWhDirty(true);
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Số nhà, tên đường</label>
+                    <input
+                      type="text"
+                      placeholder="VD: 100 Lê Lợi"
+                      value={whForm.warehouseStreet}
+                      onChange={(e) => { setWhForm((f) => ({ ...f, warehouseStreet: e.target.value })); setWhDirty(true); }}
+                      className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={updateWarehouse.isPending || !whDirty || !whForm.warehouseGhnDistrictId || !whForm.warehouseGhnWardCode}
+                    className="flex items-center gap-2 rounded-xl bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-200 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                    {updateWarehouse.isPending ? (
+                      <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Đang lưu...</>
+                    ) : (
+                      <><Check className="w-4 h-4" /> Lưu kho hàng</>
+                    )}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* ── Tab 3: Password ── */}
             {activeTab === 'password' && (
               <div className="max-w-md">
                 <h2 className="text-lg font-bold text-gray-900 mb-6">Đổi mật khẩu</h2>

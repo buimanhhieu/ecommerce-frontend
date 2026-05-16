@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Truck, Wallet, Flame, ShieldCheck, Ticket, Gift, Clock, CreditCard, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { useProducts } from '@/features/product/hooks/useProducts';
 import { useCategories } from '@/features/product/hooks/useCategories';
 import ProductGrid from '@/features/product/components/ProductGrid';
 import { ProductGridSkeleton } from '@/features/product/components/ProductSkeleton';
-
-import heroBannerImg from '@/assets/hero-banner.jpg';
+import HeroCarousel from '@/features/ads/components/HeroCarousel';
 
 const UTILITIES = [
   { icon: Ticket, label: 'Voucher Giảm 50%', color: 'text-orange-500', bg: 'bg-orange-100' },
@@ -32,59 +30,8 @@ export default function HomePage() {
 
   return (
     <div className="flex flex-col pb-24 bg-[#FAFAFA]">
-      {/* Marketplace Hero Banner */}
-      <section className="relative mt-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-        <div className="relative overflow-hidden rounded-2xl bg-white min-h-[400px] flex items-center shadow-sm border border-gray-100">
-          <div 
-            className="absolute inset-0 bg-cover bg-[center_top_-4rem] opacity-30 mix-blend-multiply" 
-            style={{ 
-              backgroundImage: `url(${heroBannerImg})` 
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-transparent"></div>
-          
-          <div className="relative w-full px-8 md:px-16">
-            <div className="max-w-xl">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, ease: "easeOut" }}
-              >
-                <div className="mb-4 inline-block rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
-                  Chiến dịch Mega Sale
-                </div>
-                <h1 className="text-4xl font-bold tracking-tight text-secondary sm:text-5xl lg:text-6xl leading-tight">
-                  Thiết bị gia dụng <br />
-                  <span className="text-primary">thế hệ mới</span>
-                </h1>
-              </motion.div>
-              
-              <motion.p 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
-                className="mt-4 text-lg text-gray-600 font-medium"
-              >
-                Tối ưu hoá không gian sống với bộ sưu tập Home Appliances giảm đến 50%. Mua ngay hôm nay!
-              </motion.p>
-              
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6, delay: 0.4, ease: "easeOut" }}
-                className="mt-8 flex flex-wrap items-center gap-4"
-              >
-                <Link
-                  to="/products?category=home-appliances"
-                  className="rounded-full bg-primary px-8 py-3.5 text-sm font-bold tracking-wide text-white shadow-lg shadow-primary/20 hover:bg-orange-600 hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
-                >
-                  Mua sắm ngay
-                </Link>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Marketplace Hero Banner — carousel quảng cáo từ seller */}
+      <HeroCarousel />
 
       {/* Utilities Icons Row (Marketplace Style) */}
       <section className="px-4 sm:px-6 lg:px-8 mt-10">

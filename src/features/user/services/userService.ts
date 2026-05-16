@@ -26,6 +26,9 @@ export interface Address {
   ward: string;
   street: string;
   default: boolean;
+  ghnProvinceId?: number;
+  ghnDistrictId?: number;
+  ghnWardCode?: string;
 }
 
 export interface AddressPayload {
@@ -36,6 +39,9 @@ export interface AddressPayload {
   ward: string;
   street: string;
   default?: boolean;
+  ghnProvinceId?: number;
+  ghnDistrictId?: number;
+  ghnWardCode?: string;
 }
 
 export interface ChangePasswordPayload {
@@ -43,18 +49,22 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+// ─── Payment: Bank Accounts ───────────────────────────────────────────────────
+
 export interface BankAccountPayload {
   bankName: string;
   accountNumber: string;
   accountHolderName: string;
   branchName?: string;
   isDefault?: boolean;
-  otp?: string; // used for verification when adding
+  otp?: string;
 }
 
 export interface BankAccount extends BankAccountPayload {
   id: string;
 }
+
+// ─── Payment: Credit Cards ────────────────────────────────────────────────────
 
 export interface CreditCardPayload {
   cardBrand: string;
@@ -67,6 +77,32 @@ export interface CreditCardPayload {
 
 export interface CreditCard extends CreditCardPayload {
   id: string;
+}
+
+// ─── Seller: Warehouse ────────────────────────────────────────────────────────
+
+export interface WarehousePayload {
+  warehouseProvince: string;
+  warehouseDistrict: string;
+  warehouseWard: string;
+  warehouseStreet: string;
+  warehousePhone: string;
+  warehouseGhnProvinceId?: number;
+  warehouseGhnDistrictId?: number;
+  warehouseGhnWardCode?: string;
+}
+
+export interface Warehouse {
+  sellerId: string;
+  warehouseProvince: string | null;
+  warehouseDistrict: string | null;
+  warehouseWard: string | null;
+  warehouseStreet: string | null;
+  warehousePhone: string | null;
+  warehouseGhnProvinceId: number | null;
+  warehouseGhnDistrictId: number | null;
+  warehouseGhnWardCode: string | null;
+  configured: boolean;
 }
 
 export const userService = {
@@ -105,6 +141,8 @@ export const userService = {
   changePassword: (payload: ChangePasswordPayload) =>
     api.put('/api/auth/password', payload).then((r) => r.data),
 
+  // ─── Payment: Bank Accounts ─────────────────────────────────────
+
   getBankAccounts: () => api.get<BankAccount[]>('/api/users/bank-accounts').then((r) => r.data),
 
   sendBankOtp: () => api.post<void>('/api/users/bank-accounts/send-otp').then((r) => r.data),
@@ -115,6 +153,8 @@ export const userService = {
   deleteBankAccount: (id: string) =>
     api.delete<void>(`/api/users/bank-accounts/${id}`).then((r) => r.data),
 
+  // ─── Payment: Credit Cards ──────────────────────────────────────
+
   getCreditCards: () => api.get<CreditCard[]>('/api/users/credit-cards').then((r) => r.data),
 
   sendCreditCardOtp: () => api.post<void>('/api/users/credit-cards/send-otp').then((r) => r.data),
@@ -124,5 +164,12 @@ export const userService = {
 
   deleteCreditCard: (id: string) =>
     api.delete<void>(`/api/users/credit-cards/${id}`).then((r) => r.data),
-};
 
+  // ─── Seller: Warehouse ──────────────────────────────────────────
+
+  getMyWarehouse: () =>
+    api.get<Warehouse>('/api/users/me/warehouse').then((r) => r.data),
+
+  updateMyWarehouse: (payload: WarehousePayload) =>
+    api.put<Warehouse>('/api/users/me/warehouse', payload).then((r) => r.data),
+};

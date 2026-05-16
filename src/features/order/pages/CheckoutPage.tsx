@@ -18,6 +18,7 @@ import StripePaymentForm, { StripePaymentFormRef } from '@/features/order/compon
 import { cartService } from '@/features/cart/services/cartService';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { useShippingFee } from '@/features/order/hooks/useShippingFee';
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || '');
 
@@ -148,7 +149,28 @@ export default function CheckoutPage() {
     return { discount: d, voucherApplies: true };
   }, [selectedVoucher, cartItems]);
 
-  const finalTotal = Math.max(0, total - discount);
+  // Tính phí vận chuyển qua GHN (per seller)
+  const feeItems = useMemo(() => cartItems.map((it: any) => ({
+    productId: it.productId ?? it.id,
+    quantity: it.quantity,
+    price: it.price,
+    sellerId: it.sellerId ?? null,
+    weightG: it.weightG,
+    lengthCm: it.lengthCm,
+    widthCm: it.widthCm,
+    heightCm: it.heightCm,
+  })), [cartItems]);
+
+  const { data: shippingFeeData, isLoading: feeLoading } = useShippingFee({
+    items: feeItems,
+    toGhnDistrictId: selectedAddress?.ghnDistrictId,
+    toGhnWardCode: selectedAddress?.ghnWardCode,
+  });
+
+  const shippingFee = shippingFeeData?.totalFee ?? 0;
+  const shippingError = shippingFeeData?.hasError;
+
+  const finalTotal = Math.max(0, total - discount + shippingFee);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,6 +228,9 @@ export default function CheckoutPage() {
         },
         paymentMethod,
         voucherId: voucherApplies && selectedVoucher ? selectedVoucher.id : undefined,
+        toGhnDistrictId: selectedAddress.ghnDistrictId,
+        toGhnWardCode: selectedAddress.ghnWardCode,
+        clientShippingFee: shippingFee,
       } as any);
 
       if (paymentMethod === 'ONLINE') {
@@ -502,8 +527,25 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex justify-between text-gray-600">
                     <span>Phí vận chuyển</span>
-                    <span className="text-green-600 font-medium">Miễn phí</span>
+                    {!selectedAddress ? (
+                      <span className="text-gray-400 text-xs">Chọn địa chỉ để tính</span>
+                    ) : !selectedAddress.ghnDistrictId || !selectedAddress.ghnWardCode ? (
+                      <span className="text-red-500 text-xs">Địa chỉ thiếu thông tin GHN</span>
+                    ) : feeLoading ? (
+                      <span className="text-gray-400 text-xs">Đang tính...</span>
+                    ) : shippingError ? (
+                      <span className="text-red-500 text-xs">Không tính được</span>
+                    ) : (
+                      <span className="font-medium">{formatPrice(shippingFee)}</span>
+                    )}
                   </div>
+                  {shippingError && shippingFeeData?.perSeller && (
+                    <div className="text-xs text-red-500 pl-2">
+                      {shippingFeeData.perSeller.filter((p) => p.error).map((p) => (
+                        <p key={p.sellerId}>Shop {p.sellerId.substring(0, 8)}: {p.error}</p>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex justify-between text-gray-600">
                     <span>Thanh toán</span>
                     <span className="font-medium">{paymentMethod === 'COD' ? 'COD' : 'Online'}</span>
@@ -517,7 +559,12 @@ export default function CheckoutPage() {
                 </div>
                 <button
                   type="submit"
-                  disabled={createOrder.isPending || isProcessingPayment}
+                  disabled={
+                    createOrder.isPending || isProcessingPayment ||
+                    !selectedAddress ||
+                    !selectedAddress.ghnDistrictId || !selectedAddress.ghnWardCode ||
+                    feeLoading || shippingError
+                  }
                   className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:opacity-60 text-white font-semibold py-3.5 rounded-xl transition-all duration-200 shadow-md shadow-orange-200 hover:shadow-orange-300"
                 >
                   {(createOrder.isPending || isProcessingPayment) ? (
@@ -582,6 +629,9 @@ export default function CheckoutPage() {
                     province={newAddress.province}
                     district={newAddress.district}
                     ward={newAddress.ward}
+                    ghnProvinceId={newAddress.ghnProvinceId}
+                    ghnDistrictId={newAddress.ghnDistrictId}
+                    ghnWardCode={newAddress.ghnWardCode}
                     onChange={(loc) => setNewAddress((p) => ({ ...p, ...loc }))}
                   />
                   <div className="sm:col-span-2">
