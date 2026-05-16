@@ -84,6 +84,7 @@ export default function ChatPage() {
   // Derive store message count early so the scroll useEffect can depend on it (avoids mid-component hook)
   const storeMessageCount = messages[activeConversationId ?? '']?.length ?? 0;
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
+  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'unread' | 'groups'>('all');
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
   // Modal states
@@ -310,7 +311,7 @@ export default function ChatPage() {
     setActiveGroup(null);
   }, [setActiveConversation, setActiveGroup]);
 
-  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' = 'TEXT') => {
+  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'GIF' = 'TEXT') => {
     if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
     isSendingMessageRef.current = true;
     sendMessage.mutate(
@@ -445,6 +446,21 @@ export default function ChatPage() {
   ].sort((a, b) => b.ts - a.ts);
 
   const filteredItems = sidebarItems.filter((item) => {
+    // 1. Filter by tab
+    if (sidebarFilter === 'unread') {
+      if (item.kind === 'conv' && item.conv) {
+        const unread = isSeller ? (item.conv.unreadSeller ?? 0) : (item.conv.unreadUser ?? 0);
+        if (unread <= 0) return false;
+      } else if (item.kind === 'group' && item.group) {
+        if ((item.group.memberMeta?.unreadCount ?? 0) <= 0) return false;
+      } else {
+        return false;
+      }
+    } else if (sidebarFilter === 'groups') {
+      if (item.kind !== 'group') return false;
+    }
+
+    // 2. Filter by search query
     if (!searchQuery.trim()) return true;
     if (item.kind === 'conv' && item.conv) {
       const conv = item.conv;
@@ -465,7 +481,7 @@ export default function ChatPage() {
       {/* ── Left: Sidebar ── */}
       <div className={`w-full md:w-80 shrink-0 bg-white flex flex-col border-r border-gray-200 ${activeConversationId ? 'hidden md:flex' : 'flex'}`}>
         <div className="px-5 py-5 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-900">Messages</h2>
+          <h2 className="text-xl font-bold text-gray-900">Tin nhắn</h2>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setShowCreateGroupModal(true)}
@@ -489,12 +505,39 @@ export default function ChatPage() {
             <Search className="w-4 h-4 text-gray-400 shrink-0" />
             <input
               type="text"
-              placeholder="Search conversations..."
+              placeholder="Tìm kiếm cuộc trò chuyện..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 bg-transparent text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none"
             />
           </div>
+        </div>
+
+        <div className="px-4 py-2 flex items-center gap-2 border-b border-gray-100">
+          <button
+            onClick={() => setSidebarFilter('all')}
+            className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              sidebarFilter === 'all' ? 'bg-orange-50 text-orange-600' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+            }`}
+          >
+            Tất cả
+          </button>
+          <button
+            onClick={() => setSidebarFilter('unread')}
+            className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              sidebarFilter === 'unread' ? 'bg-orange-50 text-orange-600' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+            }`}
+          >
+            Chưa đọc
+          </button>
+          <button
+            onClick={() => setSidebarFilter('groups')}
+            className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              sidebarFilter === 'groups' ? 'bg-orange-50 text-orange-600' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+            }`}
+          >
+            Nhóm
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -505,8 +548,16 @@ export default function ChatPage() {
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center px-6">
               <MessageCircle className="w-12 h-12 text-gray-200 mb-3" />
-              <p className="text-gray-500 font-medium text-sm">Chưa có tin nhắn nào</p>
-              <p className="text-xs text-gray-400 mt-1">Chat với người bán từ trang sản phẩm</p>
+              <p className="text-gray-500 font-medium text-sm">
+                {sidebarFilter === 'unread' ? 'Không có tin nhắn chưa đọc' :
+                 sidebarFilter === 'groups' ? 'Bạn chưa tham gia nhóm nào' :
+                 'Chưa có tin nhắn nào'}
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                {sidebarFilter === 'unread' ? 'Tất cả tin nhắn đã được đọc' :
+                 sidebarFilter === 'groups' ? 'Tạo nhóm mới để bắt đầu trò chuyện' :
+                 'Chat với người bán từ trang sản phẩm'}
+              </p>
             </div>
           ) : (
             filteredItems.map((item) => {
