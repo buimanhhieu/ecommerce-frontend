@@ -1,7 +1,21 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, CreditCard, Landmark, Trash2, CheckCircle2, ArrowLeft, X } from 'lucide-react';
+import { Plus, CreditCard, Landmark, Trash2, CheckCircle2, ArrowLeft, X, Search, User, MapPin, RefreshCw, ChevronDown, Check } from 'lucide-react';
 import { useBankAccounts, useAddBankAccount, useDeleteBankAccount, useCreditCards, useDeleteCreditCard, useSendBankOtp } from '../hooks/useUser';
+import { formatUpperCaseNoAccents } from '../../../utils/format';
+
+const BANKS = [
+  { id: 'vcb', name: 'Vietcombank', logo: 'https://api.vietqr.io/img/VCB.png' },
+  { id: 'tcb', name: 'Techcombank', logo: 'https://api.vietqr.io/img/TCB.png' },
+  { id: 'mb', name: 'MBBank', logo: 'https://api.vietqr.io/img/MB.png' },
+  { id: 'icb', name: 'VietinBank', logo: 'https://api.vietqr.io/img/ICB.png' },
+  { id: 'bidv', name: 'BIDV', logo: 'https://api.vietqr.io/img/BIDV.png' },
+  { id: 'vba', name: 'Agribank', logo: 'https://api.vietqr.io/img/VBA.png' },
+  { id: 'acb', name: 'ACB', logo: 'https://api.vietqr.io/img/ACB.png' },
+  { id: 'stb', name: 'Sacombank', logo: 'https://api.vietqr.io/img/STB.png' },
+  { id: 'tpb', name: 'TPBank', logo: 'https://api.vietqr.io/img/TPB.png' },
+  { id: 'vpb', name: 'VPBank', logo: 'https://api.vietqr.io/img/VPB.png' },
+];
 
 const PaymentMethodsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -23,6 +37,13 @@ const PaymentMethodsPage: React.FC = () => {
     isDefault: false,
     otp: '',
   });
+
+  const [bankSearch, setBankSearch] = useState('');
+  const [isBankListOpen, setIsBankListOpen] = useState(false);
+
+  const filteredBanks = BANKS.filter(b => 
+    b.name.toLowerCase().includes(bankSearch.toLowerCase())
+  );
 
   const handleBankFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,195 +227,307 @@ const PaymentMethodsPage: React.FC = () => {
 
             {/* Modal Body */}
             {bankModalStep === 1 ? (
-              <form onSubmit={handleBankFormSubmit} className="p-6">
-                <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                    <label className="sm:w-1/3 text-sm text-gray-700 font-medium">Tên Ngân Hàng</label>
-                    <div className="sm:w-2/3">
-                      <select 
-                        required
-                        value={bankForm.bankName} 
-                        onChange={e => setBankForm(p => ({ ...p, bankName: e.target.value }))}
-                        className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-gray-400 focus:ring-0"
+              <form onSubmit={handleBankFormSubmit} className="p-8 space-y-8">
+                {/* 🏦 Bank Information Section */}
+                <div>
+                  <div className="flex items-center gap-2 mb-6 text-gray-900 font-bold">
+                    <Landmark className="w-5 h-5 text-emerald-500" />
+                    <span>Thông tin ngân hàng</span>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    {/* Bank Selection */}
+                    <div className="relative">
+                      <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 ml-1">Chọn ngân hàng</label>
+                      <button
+                        type="button"
+                        onClick={() => setIsBankListOpen(!isBankListOpen)}
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl hover:bg-white hover:border-emerald-400 transition-all text-sm group"
                       >
-                        <option value="" disabled>Tên ngân hàng</option>
-                        <option value="Vietcombank">Vietcombank</option>
-                        <option value="VietinBank">VietinBank</option>
-                        <option value="Techcombank">Techcombank</option>
-                        <option value="BIDV">BIDV</option>
-                        <option value="Agribank">Agribank</option>
-                        <option value="MBBank">MBBank</option>
-                        <option value="ACB">ACB</option>
-                        <option value="Sacombank">Sacombank</option>
-                        <option value="TPBank">TPBank</option>
-                        <option value="VPBank">VPBank</option>
-                      </select>
-                    </div>
-                  </div>
+                        <div className="flex items-center gap-3">
+                          {bankForm.bankName ? (
+                            <>
+                              <img 
+                                src={BANKS.find(b => b.name === bankForm.bankName)?.logo} 
+                                alt="" 
+                                className="w-6 h-6 object-contain"
+                              />
+                              <span className="font-medium text-gray-800">{bankForm.bankName}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Search className="w-5 h-5 text-gray-400 group-hover:text-emerald-500" />
+                              <span className="text-gray-400">Chọn ngân hàng của bạn...</span>
+                            </>
+                          )}
+                        </div>
+                        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isBankListOpen ? 'rotate-180' : ''}`} />
+                      </button>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                    <label className="sm:w-1/3 text-sm text-gray-700 font-medium">Tên Chi Nhánh</label>
-                    <div className="sm:w-2/3">
-                      <input 
-                        type="text"
-                        value={bankForm.branchName} 
-                        onChange={e => setBankForm(p => ({ ...p, branchName: e.target.value }))}
-                        placeholder="Tên chi nhánh"
-                        className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-gray-400 focus:ring-0"
-                      />
+                      {isBankListOpen && (
+                        <div className="absolute z-50 mt-2 w-full bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                          <div className="p-2 border-b border-gray-50">
+                            <div className="relative">
+                              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <input
+                                autoFocus
+                                type="text"
+                                placeholder="Tìm kiếm ngân hàng..."
+                                className="w-full pl-9 pr-4 py-2 bg-gray-50 border-none rounded-lg text-sm focus:ring-2 focus:ring-emerald-500/20"
+                                value={bankSearch}
+                                onChange={e => setBankSearch(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="max-h-60 overflow-y-auto p-1 custom-scrollbar">
+                            {filteredBanks.length > 0 ? filteredBanks.map(bank => (
+                              <button
+                                key={bank.id}
+                                type="button"
+                                onClick={() => {
+                                  setBankForm(p => ({ ...p, bankName: bank.name }));
+                                  setIsBankListOpen(false);
+                                }}
+                                className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-emerald-50 rounded-lg transition-colors group"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <img src={bank.logo} alt="" className="w-8 h-8 object-contain bg-white rounded p-1 border border-gray-100" />
+                                  <span className="text-sm font-medium text-gray-700 group-hover:text-emerald-700">{bank.name}</span>
+                                </div>
+                                {bankForm.bankName === bank.name && <Check className="w-4 h-4 text-emerald-500" />}
+                              </button>
+                            )) : (
+                              <div className="py-8 text-center text-gray-400 text-sm">Không tìm thấy ngân hàng</div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                    <label className="sm:w-1/3 text-sm text-gray-700 font-medium">Số Tài Khoản</label>
-                    <div className="sm:w-2/3">
-                      <input 
-                        required
-                        type="text"
-                        value={bankForm.accountNumber} 
-                        onChange={e => setBankForm(p => ({ ...p, accountNumber: e.target.value }))}
-                        placeholder="Số tài khoản"
-                        className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-gray-400 focus:ring-0"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Branch */}
+                      <div className="relative">
+                        <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 ml-1">Nhập tên chi nhánh</label>
+                        <div className="relative group">
+                          <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-emerald-500 transition-colors" />
+                          <input 
+                            type="text"
+                            value={bankForm.branchName} 
+                            onChange={e => setBankForm(p => ({ ...p, branchName: e.target.value }))}
+                            placeholder="VD: Chi nhánh Hà Nội"
+                            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 focus:bg-white transition-all"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Account Number */}
+                      <div className="relative">
+                        <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 ml-1">Nhập số tài khoản</label>
+                        <div className="relative group">
+                          <CreditCard className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-emerald-500 transition-colors" />
+                          <input 
+                            required
+                            type="text"
+                            value={bankForm.accountNumber} 
+                            onChange={e => setBankForm(p => ({ ...p, accountNumber: e.target.value.replace(/\D/g, '') }))}
+                            placeholder="0123 4567 89..."
+                            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-emerald-400 focus:bg-white transition-all"
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                    <label className="sm:w-1/3 text-sm text-gray-700 font-medium leading-tight">
-                      Tên Đầy Đủ (Viết In<br/>Hoa, Không Dấu)
-                    </label>
-                    <div className="sm:w-2/3">
-                      <input 
-                        required
-                        type="text"
-                        value={bankForm.accountHolderName} 
-                        onChange={e => setBankForm(p => ({ ...p, accountHolderName: e.target.value.toUpperCase() }))}
-                        placeholder="Tên đầy đủ (viết in hoa, không dấu)"
-                        className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-gray-400 focus:ring-0 uppercase"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
-                    <label className="sm:w-1/3 text-sm text-gray-700 font-medium">Số CMND</label>
-                    <div className="sm:w-2/3">
-                      <input 
-                        type="text"
-                        value={bankForm.idCard} 
-                        onChange={e => setBankForm(p => ({ ...p, idCard: e.target.value }))}
-                        placeholder="Số CMND"
-                        className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-gray-400 focus:ring-0"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-2">
-                    <input 
-                      type="checkbox" 
-                      id="isDefaultBank"
-                      checked={bankForm.isDefault}
-                      onChange={e => setBankForm(p => ({ ...p, isDefault: e.target.checked }))}
-                      className="w-4 h-4 rounded border-gray-300 text-red-500 focus:ring-red-500 bg-gray-100" 
-                    />
-                    <label htmlFor="isDefaultBank" className="text-sm text-gray-700 cursor-pointer">
-                      Đặt làm mặc định
-                    </label>
                   </div>
                 </div>
 
+                {/* 👤 Account Holder Section */}
+                <div>
+                  <div className="flex items-center gap-2 mb-6 text-gray-900 font-bold">
+                    <User className="w-5 h-5 text-blue-500" />
+                    <span>Thông tin chủ tài khoản</span>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Full Name */}
+                      <div className="relative">
+                        <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 ml-1">Họ và tên</label>
+                        <div className="relative group">
+                          <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                          <input 
+                            required
+                            type="text"
+                            value={bankForm.accountHolderName} 
+                            onChange={e => setBankForm(p => ({ ...p, accountHolderName: formatUpperCaseNoAccents(e.target.value) }))}
+                            placeholder="NGUYEN VAN A"
+                            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-400 focus:bg-white transition-all uppercase font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      {/* ID Card */}
+                      <div className="relative">
+                        <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 ml-1">Số CMND / CCCD</label>
+                        <div className="relative group">
+                          <CreditCard className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                          <input 
+                            type="text"
+                            value={bankForm.idCard} 
+                            onChange={e => setBankForm(p => ({ ...p, idCard: e.target.value.replace(/\D/g, '') }))}
+                            placeholder="Nhập số căn cước..."
+                            className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-400 focus:bg-white transition-all"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Default Toggle */}
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl border border-gray-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+                      <RefreshCw className="w-5 h-5 text-orange-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-gray-800">Đặt làm tài khoản mặc định</p>
+                      <p className="text-xs text-gray-500">Ưu tiên sử dụng cho các giao dịch hoàn tiền</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBankForm(p => ({ ...p, isDefault: !p.isDefault }))}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                      bankForm.isDefault ? 'bg-emerald-500' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        bankForm.isDefault ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
                 {/* Actions */}
-                <div className="flex justify-end gap-3 mt-8 pt-4">
+                <div className="flex gap-4 pt-4">
                   <button 
                     type="button" 
                     onClick={closeBankModal}
-                    className="px-6 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 rounded transition-colors"
+                    className="flex-1 px-6 py-3 text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all"
                   >
                     TRỞ LẠI
                   </button>
                   <button 
                     type="submit" 
-                    className="px-8 py-2 text-sm font-medium text-white bg-[#ee4d2d] hover:bg-[#d73211] rounded transition-colors shadow-sm"
+                    disabled={!bankForm.bankName || !bankForm.accountNumber || !bankForm.accountHolderName}
+                    className="flex-1 px-8 py-3 text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 rounded-xl disabled:opacity-50 transition-all shadow-md shadow-orange-200"
                   >
-                    Tiếp Theo
+                    TIẾP THEO
                   </button>
                 </div>
               </form>
             ) : bankModalStep === 2 ? (
-              <div className="p-6">
-                <div className="space-y-6">
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="text-sm text-gray-500 w-1/3">Tên Ngân Hàng</span>
-                    <span className="text-sm text-gray-800 text-right w-2/3">{bankForm.bankName}</span>
+              <div className="p-8 space-y-8">
+                <div className="bg-emerald-50/50 rounded-2xl p-6 border border-emerald-100">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-gray-900">Xác nhận thông tin</h3>
+                      <p className="text-xs text-gray-500">Vui lòng kiểm tra kỹ thông tin trước khi tiếp tục</p>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="text-sm text-gray-500 w-1/3">Tên Chi Nhánh</span>
-                    <span className="text-sm text-gray-800 text-right w-2/3">{bankForm.branchName || '-'}</span>
-                  </div>
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="text-sm text-gray-500 w-1/3">Số Tài Khoản</span>
-                    <span className="text-sm text-gray-800 text-right w-2/3">{bankForm.accountNumber}</span>
-                  </div>
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="text-sm text-gray-500 w-1/3">Tên Đầy Đủ (Viết In Hoa, Không Dấu)</span>
-                    <span className="text-sm text-gray-800 text-right w-2/3">{bankForm.accountHolderName}</span>
-                  </div>
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="text-sm text-gray-500 w-1/3">Số CMND</span>
-                    <span className="text-sm text-gray-800 text-right w-2/3">{bankForm.idCard || '-'}</span>
+
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center py-3 border-b border-emerald-100/50">
+                      <span className="text-sm text-gray-500 font-medium">Ngân hàng</span>
+                      <div className="flex items-center gap-2">
+                        <img src={BANKS.find(b => b.name === bankForm.bankName)?.logo} alt="" className="w-6 h-6 object-contain" />
+                        <span className="text-sm font-bold text-gray-800">{bankForm.bankName}</span>
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-emerald-100/50">
+                      <span className="text-sm text-gray-500 font-medium">Chi nhánh</span>
+                      <span className="text-sm font-bold text-gray-800">{bankForm.branchName || '-'}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-emerald-100/50">
+                      <span className="text-sm text-gray-500 font-medium">Số tài khoản</span>
+                      <span className="text-sm font-bold text-gray-800 tracking-wider">{bankForm.accountNumber}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3 border-b border-emerald-100/50">
+                      <span className="text-sm text-gray-500 font-medium">Chủ tài khoản</span>
+                      <span className="text-sm font-bold text-gray-800 uppercase">{bankForm.accountHolderName}</span>
+                    </div>
+                    <div className="flex justify-between items-center py-3">
+                      <span className="text-sm text-gray-500 font-medium">Số CMND/CCCD</span>
+                      <span className="text-sm font-bold text-gray-800">{bankForm.idCard || '-'}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 mt-12 pt-4">
+                <div className="flex gap-4">
                   <button 
                     type="button" 
                     onClick={() => setBankModalStep(1)}
-                    className="px-6 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 rounded transition-colors"
+                    className="flex-1 px-6 py-3 text-sm font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-all"
                   >
-                    SỬA
+                    CHỈNH SỬA
                   </button>
                   <button 
                     type="button" 
                     onClick={handleConfirmAddBank}
                     disabled={sendBankOtp.isPending}
-                    className="px-8 py-2 text-sm font-medium text-white bg-[#ee4d2d] hover:bg-[#d73211] rounded disabled:opacity-70 transition-colors shadow-sm"
+                    className="flex-[2] px-8 py-3 text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 rounded-xl disabled:opacity-50 transition-all shadow-md shadow-emerald-200 flex items-center justify-center gap-2"
                   >
-                    Hoàn Thành
+                    {sendBankOtp.isPending ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : null}
+                    XÁC NHẬN & NHẬN OTP
                   </button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleVerifyOtp} className="p-6">
-                <div className="flex flex-col items-center justify-center py-4 space-y-4">
-                  <p className="text-sm text-gray-600 text-center max-w-sm">
-                    Vui lòng nhập mã xác thực OTP gồm 6 chữ số đã được gửi đến địa chỉ Email đăng ký của bạn.
-                  </p>
-                  <div className="w-full max-w-xs mx-auto">
-                    <input 
-                      type="text" 
-                      required
-                      placeholder="Nhập mã OTP..."
-                      maxLength={6}
-                      value={bankForm.otp}
-                      onChange={e => setBankForm(p => ({ ...p, otp: e.target.value }))}
-                      className="w-full text-center tracking-widest text-lg font-medium rounded border border-gray-300 bg-white px-4 py-3 focus:outline-none focus:border-orange-400 focus:ring-1 focus:ring-orange-400"
-                    />
+              <form onSubmit={handleVerifyOtp} className="p-8 space-y-8">
+                <div className="text-center space-y-4">
+                  <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <RefreshCw className="w-8 h-8 text-orange-600" />
                   </div>
+                  <h3 className="text-lg font-bold text-gray-900">Xác minh OTP</h3>
+                  <p className="text-sm text-gray-500 max-w-xs mx-auto">
+                    Mã xác thực 6 chữ số đã được gửi đến email của bạn. Vui lòng kiểm tra và nhập mã bên dưới.
+                  </p>
+                </div>
+
+                <div className="flex justify-center">
+                  <input 
+                    type="text" 
+                    required
+                    placeholder="••••••"
+                    maxLength={6}
+                    value={bankForm.otp}
+                    onChange={e => setBankForm(p => ({ ...p, otp: e.target.value.replace(/\D/g, '') }))}
+                    className="w-full max-w-[240px] text-center tracking-[1em] text-2xl font-bold rounded-2xl border-2 border-gray-100 bg-gray-50 px-4 py-4 focus:outline-none focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-400/10 transition-all placeholder:tracking-normal placeholder:text-gray-300"
+                  />
                 </div>
                 
-                <div className="flex justify-end gap-3 mt-8 pt-4">
+                <div className="flex gap-4 pt-4">
                   <button 
                     type="button" 
                     onClick={() => setBankModalStep(2)}
-                    className="px-6 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 rounded transition-colors"
+                    className="flex-1 px-6 py-3 text-sm font-bold text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-xl transition-all"
                   >
                     TRỞ LẠI
                   </button>
                   <button 
                     type="submit" 
                     disabled={addBank.isPending || bankForm.otp.length < 6}
-                    className="px-8 py-2 text-sm font-medium text-white bg-[#ee4d2d] hover:bg-[#d73211] rounded disabled:opacity-70 transition-colors shadow-sm"
+                    className="flex-[2] px-8 py-3 text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 rounded-xl disabled:opacity-50 transition-all shadow-md shadow-orange-200 flex items-center justify-center gap-2"
                   >
-                    Xác Nhận
+                    {addBank.isPending ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : null}
+                    HOÀN TẤT
                   </button>
                 </div>
               </form>
