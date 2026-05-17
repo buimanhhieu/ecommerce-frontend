@@ -22,6 +22,7 @@ export default function ProductListPage() {
     sort?: string;
     minPrice?: number;
     maxPrice?: number;
+    rating?: number;
   }>({
     categoryId: searchParams.get('categoryId') || undefined,
     sort: searchParams.get('sort') || undefined,
@@ -46,6 +47,7 @@ export default function ProductListPage() {
     sort: filters.sort,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
+    rating: filters.rating,
   });
 
   const { data: sellerResults } = useSellerSearch(filters.keyword);
@@ -94,6 +96,11 @@ export default function ProductListPage() {
     setFilters((prev) => ({ ...prev, minPrice: min, maxPrice: max }));
     setPage(0);
   }, []);
+  
+  const handleRatingChange = useCallback((rating?: number) => {
+    setFilters((prev) => ({ ...prev, rating }));
+    setPage(0);
+  }, []);
 
   if (isError) {
     return (
@@ -128,6 +135,8 @@ export default function ProductListPage() {
             minPrice={filters.minPrice}
             maxPrice={filters.maxPrice}
             onPriceChange={handlePriceChange}
+            rating={filters.rating}
+            onRatingChange={handleRatingChange}
           />
         </aside>
 

@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Star, ChevronUp, ChevronDown } from 'lucide-react';
 import { useCategories } from '@/features/product/hooks/useCategories';
 
 const PRICE_RANGES = [
@@ -15,6 +16,8 @@ interface FilterSidebarProps {
   minPrice?: number;
   maxPrice?: number;
   onPriceChange: (min?: number, max?: number) => void;
+  rating?: number;
+  onRatingChange: (rating?: number) => void;
 }
 
 export default function FilterSidebar({
@@ -23,12 +26,24 @@ export default function FilterSidebar({
   minPrice,
   maxPrice,
   onPriceChange,
+  rating,
+  onRatingChange,
 }: FilterSidebarProps) {
   const { data: categories } = useCategories();
 
   const selectedPriceIndex = PRICE_RANGES.findIndex(
     (r) => r.min === minPrice && r.max === maxPrice
   );
+
+  const [isRatingOpen, setIsRatingOpen] = useState(true);
+
+  const toggleRating = (star: number) => {
+    if (rating === star) {
+      onRatingChange(undefined);
+    } else {
+      onRatingChange(star);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -105,6 +120,55 @@ export default function FilterSidebar({
             className="mt-2 text-xs text-primary hover:underline"
           >
             Xoá bộ lọc giá
+          </button>
+        )}
+      </div>
+
+      {/* Rating */}
+      <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          Đánh giá
+        </h3>
+
+        <ul className="space-y-3">
+          {[5, 4, 3, 2, 1].map((star) => {
+            const isChecked = rating === star;
+            return (
+              <li key={star}>
+                <label className="flex cursor-pointer items-center gap-3">
+                  <div className="relative flex items-center">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() => toggleRating(star)}
+                      className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-gray-300 checked:border-pink-500 checked:bg-pink-500 transition-all"
+                    />
+                    <Check className="pointer-events-none absolute h-3 w-3 text-white opacity-0 peer-checked:opacity-100 left-0.5" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-4 w-4 ${
+                            i < star ? 'fill-yellow-400 text-yellow-400' : 'fill-gray-200 text-gray-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {star < 5 && <span className="text-xs text-muted-foreground">trở lên</span>}
+                  </div>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        {rating !== undefined && (
+          <button
+            onClick={() => onRatingChange(undefined)}
+            className="mt-4 text-xs text-primary hover:underline"
+          >
+            Clear all
           </button>
         )}
       </div>
