@@ -21,12 +21,14 @@ const SellerProductsPage = lazy(() => import('@/features/product/pages/SellerPro
 const ShopPage = lazy(() => import('@/features/shop/pages/ShopPage'));
 const SellerShopCategoriesPage = lazy(() => import('@/features/shop/pages/SellerShopCategoriesPage'));
 const SellerVouchersPage = lazy(() => import('@/features/shop/pages/SellerVouchersPage'));
+const SellerWalletPage = lazy(() => import('@/features/shop/pages/SellerWalletPage'));
 
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 const CheckoutPage = lazy(() => import('@/features/order/pages/CheckoutPage'));
 const OrderListPage = lazy(() => import('@/features/order/pages/OrderListPage'));
 const OrderDetailPage = lazy(() => import('@/features/order/pages/OrderDetailPage'));
 const SellerOrdersPage = lazy(() => import('@/features/order/pages/SellerOrdersPage'));
+const PaymentResultPage = lazy(() => import('@/features/order/pages/PaymentResultPage'));
 
 const ProfilePage = lazy(() => import('@/features/user/pages/ProfilePage'));
 const PaymentMethodsPage = lazy(() => import('@/features/user/pages/PaymentMethodsPage'));
@@ -49,6 +51,7 @@ const AdminLoginPage = lazy(() => import('@/features/admin/pages/AdminLoginPage'
 const AdminProductsPage = lazy(() => import('@/features/admin/pages/AdminProductsPage'));
 const AdminRevenuePage = lazy(() => import('@/features/admin/pages/AdminRevenuePage'));
 const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/AdminCategoriesPage'));
+const AdminWalletPage = lazy(() => import('@/features/admin/pages/AdminWalletPage'));
 const SellerApplicationPage = lazy(() => import('@/features/user/pages/SellerApplicationPage'));
 
 // Redirect SELLER/ADMIN away from home
@@ -86,6 +89,7 @@ export default function AppRoutes() {
             <Route path="/payment/add-card" element={<AddCreditCardPage />} />
             <Route path="/payment/add-bank" element={<AddBankAccountPage />} />
             <Route path="/become-seller" element={<SellerApplicationPage />} />
+            <Route path="/payment-result" element={<PaymentResultPage />} />
           </Route>
 
           {/* Chat — accessible by all authenticated users (USER & SELLER) */}
@@ -104,6 +108,7 @@ export default function AppRoutes() {
             <Route path="/seller/orders" element={<SellerOrdersPage />} />
             <Route path="/seller/shop-categories" element={<SellerShopCategoriesPage />} />
             <Route path="/seller/vouchers" element={<SellerVouchersPage />} />
+            <Route path="/seller/wallet" element={<SellerWalletPage />} />
             <Route path="/seller/ads" element={<SellerAdsPage />} />
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
@@ -120,6 +125,7 @@ export default function AppRoutes() {
             <Route path="/admin/products" element={<AdminProductsPage />} />
             <Route path="/admin/categories" element={<AdminCategoriesPage />} />
             <Route path="/admin/revenue" element={<AdminRevenuePage />} />
+            <Route path="/admin/wallet" element={<AdminWalletPage />} />
             <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
             <Route path="/admin/ads" element={<AdminAdsPage />} />
           </Route>

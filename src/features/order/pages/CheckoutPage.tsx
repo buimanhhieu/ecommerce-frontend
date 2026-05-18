@@ -16,6 +16,7 @@ import LocationSelector from '@/features/user/components/LocationSelector';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import StripePaymentForm, { StripePaymentFormRef } from '@/features/order/components/StripePaymentForm';
+import momoLogo from '@/assets/momo-logo.jpg';
 import { cartService } from '@/features/cart/services/cartService';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -66,7 +67,7 @@ export default function CheckoutPage() {
     }
   };
 
-  type PaymentCategory = 'COD' | 'ONLINE' | 'BANK' | 'CARD';
+  type PaymentCategory = 'COD' | 'ONLINE' | 'BANK' | 'CARD' | 'MOMO' | 'PAYOS';
   const [paymentCategory, setPaymentCategory] = useState<PaymentCategory>('COD');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
 
@@ -74,6 +75,8 @@ export default function CheckoutPage() {
     setPaymentCategory(cat);
     if (cat === 'COD') setPaymentMethod('COD');
     else if (cat === 'ONLINE') setPaymentMethod('ONLINE');
+    else if (cat === 'MOMO') setPaymentMethod('MOMO');
+    else if (cat === 'PAYOS') setPaymentMethod('PAYOS');
     else if (cat === 'BANK') {
       if (bankAccounts.length > 0) setPaymentMethod(`BANK_${bankAccounts[0].id}`);
       else setPaymentMethod('');
@@ -256,7 +259,7 @@ export default function CheckoutPage() {
         try {
           const res = await paymentService.createPaymentIntent({
             orderId: order.id,
-            amount: total,
+            amount: finalTotal, // Đổi từ total sang finalTotal để khớp logic discount
             currency: 'vnd',
           });
           
@@ -274,6 +277,32 @@ export default function CheckoutPage() {
             || error?.message
             || 'Lỗi tạo thanh toán Stripe.';
           setOrderError(msg);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } else if (paymentMethod === 'MOMO' || paymentMethod === 'PAYOS') {
+        try {
+          // Gọi sang Backend để lấy link thanh toán (Momo payUrl)
+          const token = localStorage.getItem('access_token');
+          const res = await fetch(`http://localhost:8080/api/payments/create?method=${paymentMethod}`, {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}` 
+            },
+            body: JSON.stringify({ orderId: order.id, amount: finalTotal, currency: 'vnd' })
+          });
+          const data = await res.json();
+          
+          if (data.clientSecret) {
+            await clearCheckedOutItems();
+            // Redirect sang trang thanh toán của Momo/PayOS
+            window.location.href = data.clientSecret;
+          } else {
+            setOrderError(`Không thể tạo link thanh toán ${paymentMethod}.`);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        } catch (error) {
+          setOrderError(`Lỗi kết nối cổng thanh toán ${paymentMethod}.`);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (paymentMethod.startsWith('BANK_') || paymentMethod.startsWith('CARD_')) {
@@ -436,7 +465,9 @@ export default function CheckoutPage() {
                     { id: 'COD', label: 'Thanh toán khi nhận hàng' },
                     { id: 'BANK', label: 'Tài khoản ngân hàng' },
                     { id: 'CARD', label: 'Thẻ Tín dụng/Ghi nợ' },
-                    { id: 'ONLINE', label: 'Thẻ mới trực tuyến' },
+                    { id: 'ONLINE', label: 'Thẻ quốc tế' },
+                    { id: 'MOMO', label: 'Ví MoMo' },
+                    { id: 'PAYOS', label: 'Quét QR PayOS' },
                   ].map((cat) => (
                     <button
                       key={cat.id}
@@ -544,6 +575,34 @@ export default function CheckoutPage() {
                         <div>
                           <p className="font-semibold text-sm">Thanh toán an toàn qua cổng Stripe</p>
                           <p className="text-xs text-gray-500">Sử dụng thẻ tín dụng / ghi nợ mới</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentCategory === 'MOMO' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 text-gray-700 mb-2">
+                        <div className="w-10 h-10 bg-pink-50 rounded-full flex items-center justify-center shadow-sm text-pink-500">
+                          <img src={momoLogo} alt="MoMo" className="w-6 h-6 object-contain" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">Thanh toán bằng Ví MoMo</p>
+                          <p className="text-xs text-gray-500">Mở ứng dụng MoMo Sandbox để quét mã QR</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentCategory === 'PAYOS' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 text-gray-700 mb-2">
+                        <div className="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center shadow-sm text-blue-500">
+                          <img src="https://payos.vn/wp-content/uploads/sites/13/2023/07/payos-logo.svg" alt="PayOS" className="w-6 h-6 object-contain" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-sm">Chuyển khoản QR (PayOS)</p>
+                          <p className="text-xs text-gray-500">Quét mã VietQR bằng bất kỳ ứng dụng ngân hàng nào</p>
                         </div>
                       </div>
                     </div>

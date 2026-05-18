@@ -12,9 +12,10 @@ import {
   Menu,
   X,
   Settings,
-  Store,
   Ticket,
   Megaphone,
+  Wallet,
+  Store,
 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { label: 'Quản lý sản phẩm', icon: Package, to: '/seller/products' },
   { label: 'Danh mục shop', icon: Store, to: '/seller/shop-categories' },
   { label: 'Khuyến mãi', icon: Ticket, to: '/seller/vouchers' },
+  { label: 'Quản lý Ví', icon: Wallet, to: '/seller/wallet' },
   { label: 'Quảng cáo banner', icon: Megaphone, to: '/seller/ads' },
   { label: 'Chat', icon: MessageCircle, to: '/chat' },
   { label: 'Trang cá nhân', icon: User, to: '/seller/profile' },
