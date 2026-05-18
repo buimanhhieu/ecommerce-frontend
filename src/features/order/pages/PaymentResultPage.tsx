@@ -12,15 +12,24 @@ export default function PaymentResultPage() {
   const orderIdParam = searchParams.get('orderId');
   const message = searchParams.get('message');
   const amount = searchParams.get('amount');
+  const method = searchParams.get('method');
+  const status = searchParams.get('status');
+  const cancel = searchParams.get('cancel');
 
   // MoMo orderId will be something like "ORDER_ID_timestamp"
   const actualOrderId = orderIdParam ? orderIdParam.split('_')[0] : '';
-  const isSuccess = resultCode === '0';
+  const isSuccess = method === 'payos' 
+    ? (status === 'success' || status === 'PAID' || status === 'APPROVED' || cancel === 'false') 
+    : resultCode === '0';
 
   useEffect(() => {
     if (isSuccess && orderIdParam) {
       const token = localStorage.getItem('access_token');
-      fetch('http://localhost:8080/api/payments/momo-confirm', {
+      const confirmUrl = method === 'payos' 
+        ? 'http://localhost:8080/api/payments/payos-confirm'
+        : 'http://localhost:8080/api/payments/momo-confirm';
+
+      fetch(confirmUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -46,7 +55,7 @@ export default function PaymentResultPage() {
       }
     }, 1000);
     return () => clearTimeout(timer);
-  }, [isSuccess, orderIdParam]);
+  }, [isSuccess, orderIdParam, method]);
 
   function formatPrice(priceStr: string | null) {
     if (!priceStr) return '0 ₫';
@@ -94,7 +103,11 @@ export default function PaymentResultPage() {
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-500">Phương thức:</span>
-              <span className="font-medium text-gray-800 bg-pink-100 text-pink-700 px-2 py-0.5 rounded-lg text-xs font-bold">Ví MoMo</span>
+              {method === 'payos' ? (
+                <span className="font-medium text-gray-800 bg-blue-100 text-blue-700 px-2 py-0.5 rounded-lg text-xs font-bold">Chuyển khoản VietQR (PayOS)</span>
+              ) : (
+                <span className="font-medium text-gray-800 bg-pink-100 text-pink-700 px-2 py-0.5 rounded-lg text-xs font-bold">Ví MoMo</span>
+              )}
             </div>
             {amount && (
               <div className="flex justify-between items-center pt-3 border-t border-gray-200">

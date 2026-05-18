@@ -199,7 +199,7 @@ export default function OrderDetailPage() {
           image: item.productImage ?? null,
           price: item.price,
           quantity: item.quantity,
-          sellerId: null,
+          sellerId: item.sellerId || null,
         });
       } else {
         addItem({
@@ -208,6 +208,7 @@ export default function OrderDetailPage() {
           image: item.productImage ?? '',
           price: item.price,
           quantity: item.quantity,
+          sellerId: item.sellerId || undefined,
         });
       }
     });
