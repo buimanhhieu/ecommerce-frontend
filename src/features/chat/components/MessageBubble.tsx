@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import { useVoucherById, useSaveVoucher } from '@/features/shop/hooks/useShop';
+import { useOrderById } from '@/features/order/hooks/useOrders';
 import type { Message, InvoiceContent, CallMessageContent, ProductCardContent, VoucherCardContent } from '../types';
 
 interface Props {
@@ -208,7 +209,12 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
   let data: InvoiceContent | null = null;
   try { data = JSON.parse(content); } catch { return null; }
   if (!data) return null;
-  const statusInfo = ORDER_STATUS_MAP[data.status] ?? { label: data.status, color: 'text-gray-600 bg-gray-50', icon: null };
+  // Live fetch order detail để status tự cập nhật khi seller đổi (socket order_status_updated
+  // sẽ invalidate cache khiến card re-render ngay). Fallback dùng status từ JSON snapshot
+  // nếu request fail (đỡ trống card).
+  const { data: liveOrder } = useOrderById(data.orderId);
+  const liveStatus = liveOrder?.status ?? data.status;
+  const statusInfo = ORDER_STATUS_MAP[liveStatus] ?? { label: liveStatus, color: 'text-gray-600 bg-gray-50', icon: null };
 
   return (
     <div className={`rounded-2xl overflow-hidden border shadow-sm w-64 ${isMine ? 'border-gray-700 bg-gray-700' : 'border-gray-200 bg-white'}`}>

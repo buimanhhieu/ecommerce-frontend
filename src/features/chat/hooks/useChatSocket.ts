@@ -151,6 +151,21 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeConversationId]);
 
+  // ── GLOBAL: order_status_updated — invalidate order detail cache cho INVOICE card ──
+  useEffect(() => {
+    const socket = socketRef.current;
+    const handleOrderStatusUpdated = (data: { orderId: string; status: string; userId?: string }) => {
+      if (!data?.orderId) return;
+      qc.invalidateQueries({ queryKey: ['orders', data.orderId] });
+      // Cũng invalidate list để OrderListPage tự refresh nếu user đang xem
+      qc.invalidateQueries({ queryKey: ['orders'] });
+    };
+    socket.on('order_status_updated', handleOrderStatusUpdated);
+    return () => {
+      socket.off('order_status_updated', handleOrderStatusUpdated);
+    };
+  }, [qc]);
+
   // ── GLOBAL: call signaling ────────────────────────────────────────────────
   useEffect(() => {
     const socket = socketRef.current;
