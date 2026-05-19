@@ -15,7 +15,7 @@ export interface Conversation {
   friendshipStatus?: 'NONE' | 'PENDING' | 'ACCEPTED';
 }
 
-export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'PRODUCT' | 'CALL' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPT' | 'GIF';
+export type MessageType = 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'PRODUCT' | 'VOUCHER' | 'CALL' | 'FRIEND_REQUEST' | 'FRIEND_ACCEPT' | 'GIF';
 
 export interface CallMessageContent {
   callId: string;
@@ -39,6 +39,10 @@ export interface ProductCardContent {
   image?: string | null;
   sellerId?: string | null;
   shopName?: string | null;
+}
+
+export interface VoucherCardContent {
+  voucherId: string;
 }
 
 export interface Message {

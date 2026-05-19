@@ -35,6 +35,7 @@ export type VoucherDiscountType = 'PERCENT' | 'FIXED';
 export interface Voucher {
   id: string;
   sellerId: string;
+  targetUserId?: string | null;
   code: string;
   title?: string;
   discountType: VoucherDiscountType;
@@ -46,6 +47,8 @@ export interface Voucher {
   expiresAt?: string | null;
   active: boolean;
   saved: boolean;
+  expired?: boolean;
+  usedUp?: boolean;
 }
 
 export interface VoucherRequest {
@@ -58,4 +61,5 @@ export interface VoucherRequest {
   usageLimit?: number;
   expiresAt?: string;
   active?: boolean;
+  targetUserId?: string;
 }

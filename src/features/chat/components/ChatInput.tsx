@@ -1,14 +1,15 @@
 import React, { useState, useRef, FormEvent, KeyboardEvent, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt, Pencil, Mic, Square } from 'lucide-react';
+import { Send, Image as ImageIcon, Smile, Plus, X, FileText, Video, Receipt, Pencil, Mic, Square, Ticket } from 'lucide-react';
 import ImageEditorModal from './ImageEditorModal';
 import GifPickerPanel from './GifPickerPanel';
 
 interface Props {
-  onSend: (content: string, type?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'GIF') => void;
+  onSend: (content: string, type?: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'VOUCHER' | 'GIF') => void;
   onUploadFile: (file: File) => Promise<void>;
   onTyping: (isTyping: boolean) => void;
   onOpenInvoice?: () => void;
+  onOpenVoucher?: () => void;
   disabled?: boolean;
 }
 
@@ -30,7 +31,7 @@ function formatDuration(sec: number): string {
   return `${m}:${s}`;
 }
 
-const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvoice, disabled }) => {
+const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvoice, onOpenVoucher, disabled }) => {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const [showGif, setShowGif] = useState(false);
@@ -375,6 +376,14 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
             className="p-2 rounded-full text-gray-400 hover:text-orange-500 hover:bg-orange-50 transition-colors disabled:opacity-40" aria-label="Gửi hoá đơn">
             <Receipt className="w-5 h-5" />
           </button>
+
+          {/* Voucher (chỉ hiện nếu được wire — seller side) */}
+          {onOpenVoucher && (
+            <button type="button" onClick={onOpenVoucher} disabled={disabled || isRecording}
+              className="p-2 rounded-full text-gray-400 hover:text-orange-500 hover:bg-orange-50 transition-colors disabled:opacity-40" aria-label="Gửi voucher">
+              <Ticket className="w-5 h-5" />
+            </button>
+          )}
 
           {/* Emoji */}
           <div className="relative" ref={emojiRef}>

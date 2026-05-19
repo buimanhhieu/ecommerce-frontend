@@ -58,6 +58,7 @@ const ForwardModal: React.FC<Props> = ({
       case 'PDF':   return '📄 Tài liệu PDF';
       case 'INVOICE': return '🧾 Hoá đơn';
       case 'PRODUCT': return '🛍️ Sản phẩm';
+      case 'VOUCHER': return '🎟️ Voucher';
       default: return message.content.slice(0, 60);
     }
   };

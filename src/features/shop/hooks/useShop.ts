@@ -90,6 +90,20 @@ export const useCreateVoucher = () => {
   });
 };
 
+export const useCreatePrivateVoucher = () => {
+  return useMutation({
+    mutationFn: (data: VoucherRequest) => shopService.createPrivateVoucher(data),
+  });
+};
+
+export const useVoucherById = (id: string | null | undefined) =>
+  useQuery({
+    queryKey: ['voucher', id],
+    queryFn: () => shopService.getVoucherById(id!),
+    enabled: !!id,
+    staleTime: 30_000,
+  });
+
 export const useUpdateVoucher = () => {
   const qc = useQueryClient();
   return useMutation({

@@ -45,6 +45,12 @@ export const shopService = {
   createVoucher: (data: VoucherRequest) =>
     api.post<Voucher>(`/api/orders/vouchers`, data).then((r) => r.data),
 
+  createPrivateVoucher: (data: VoucherRequest) =>
+    api.post<Voucher>(`/api/orders/vouchers/private`, data).then((r) => r.data),
+
+  getVoucherById: (id: string) =>
+    api.get<Voucher>(`/api/orders/vouchers/${id}`).then((r) => r.data),
+
   updateVoucher: (id: string, data: VoucherRequest) =>
     api.put<Voucher>(`/api/orders/vouchers/${id}`, data).then((r) => r.data),
 

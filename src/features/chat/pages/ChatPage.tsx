@@ -21,6 +21,7 @@ import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
 import InvoiceModal from '../components/InvoiceModal';
+import SendVoucherModal from '../components/SendVoucherModal';
 import UserProfilePanel from '../components/UserProfilePanel';
 import VideoCallModal from '../components/VideoCallModal';
 import FindFriendModal from '../components/FindFriendModal';
@@ -91,6 +92,7 @@ export default function ChatPage() {
   // Modal states
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
 
@@ -322,7 +324,7 @@ export default function ChatPage() {
     setActiveGroup(null);
   }, [setActiveConversation, setActiveGroup]);
 
-  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'GIF' = 'TEXT') => {
+  const handleSend = useCallback((content: string, type: 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO' | 'INVOICE' | 'VOUCHER' | 'GIF' = 'TEXT') => {
     if (!activeConversationId || sendMessage.isPending || isSendingMessageRef.current) return;
     isSendingMessageRef.current = true;
     sendMessage.mutate(
@@ -383,6 +385,10 @@ export default function ChatPage() {
 
   const handleSendInvoice = useCallback((content: string) => {
     handleSend(content, 'INVOICE');
+  }, [handleSend]);
+
+  const handleSendVoucher = useCallback((voucherId: string) => {
+    handleSend(JSON.stringify({ voucherId }), 'VOUCHER');
   }, [handleSend]);
 
   const storeMessages: Message[] = activeConversationId ? (messages[activeConversationId] ?? []) : [];
@@ -872,6 +878,11 @@ export default function ChatPage() {
               onUploadFile={handleUploadFile}
               onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
               onOpenInvoice={() => setShowInvoiceModal(true)}
+              onOpenVoucher={
+                isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
+                  ? () => setShowVoucherModal(true)
+                  : undefined
+              }
               disabled={sendMessage.isPending}
             />
           </>
@@ -915,6 +926,15 @@ export default function ChatPage() {
         <InvoiceModal
           onSend={handleSendInvoice}
           onClose={() => setShowInvoiceModal(false)}
+        />
+      )}
+
+      {/* Voucher Modal */}
+      {showVoucherModal && activeOtherParticipantId && (
+        <SendVoucherModal
+          targetUserId={activeOtherParticipantId}
+          onSend={handleSendVoucher}
+          onClose={() => setShowVoucherModal(false)}
         />
       )}
 
