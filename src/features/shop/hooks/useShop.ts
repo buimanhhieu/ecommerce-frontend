@@ -125,9 +125,10 @@ export const useSaveVoucher = (sellerId?: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => shopService.saveVoucher(id),
-    onSuccess: () => {
+    onSuccess: (_data, voucherId) => {
       qc.invalidateQueries({ queryKey: ['shop-vouchers', sellerId] });
       qc.invalidateQueries({ queryKey: ['my-saved-vouchers'] });
+      qc.invalidateQueries({ queryKey: ['voucher', voucherId] });
     },
   });
 };

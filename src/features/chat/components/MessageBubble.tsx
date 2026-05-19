@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
-  Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag,
+  Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag, Ticket, Bookmark, BookmarkCheck,
 } from 'lucide-react';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
-import type { Message, InvoiceContent, CallMessageContent, ProductCardContent } from '../types';
+import { useVoucherById, useSaveVoucher } from '@/features/shop/hooks/useShop';
+import type { Message, InvoiceContent, CallMessageContent, ProductCardContent, VoucherCardContent } from '../types';
 
 interface Props {
   message: Message;
@@ -321,6 +322,98 @@ const ProductCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
   );
 };
 
+// ── Voucher Card ──────────────────────────────────────────────────────────────
+const VoucherCard: React.FC<{ content: string; isMine: boolean }> = ({ content, isMine }) => {
+  let parsed: VoucherCardContent | null = null;
+  try { parsed = JSON.parse(content); } catch { return null; }
+  if (!parsed?.voucherId) return null;
+  const voucherId = parsed.voucherId;
+
+  const { data: voucher, isLoading } = useVoucherById(voucherId);
+  const saveMut = useSaveVoucher(voucher?.sellerId);
+
+  if (isLoading) {
+    return (
+      <div className={`rounded-2xl border w-64 px-4 py-6 text-center text-xs ${isMine ? 'border-gray-700 bg-gray-700 text-gray-400' : 'border-gray-200 bg-white text-gray-400'}`}>
+        Đang tải voucher...
+      </div>
+    );
+  }
+  if (!voucher) {
+    return (
+      <div className={`rounded-2xl border w-64 px-4 py-6 text-center text-xs ${isMine ? 'border-gray-700 bg-gray-700 text-gray-400' : 'border-gray-200 bg-white text-gray-400'}`}>
+        Voucher không tồn tại
+      </div>
+    );
+  }
+
+  const isPercent = voucher.discountType === 'PERCENT';
+  const headline = isPercent
+    ? `Giảm ${voucher.discountValue}%`
+    : `Giảm ${formatCurrency(voucher.discountValue)}`;
+
+  const inactive = voucher.expired || voucher.usedUp || !voucher.active;
+  let statusLabel: string | null = null;
+  if (!voucher.active) statusLabel = 'Đã ngừng';
+  else if (voucher.expired) statusLabel = 'Hết hạn';
+  else if (voucher.usedUp) statusLabel = 'Đã dùng hết';
+
+  return (
+    <div className={`rounded-2xl overflow-hidden border shadow-sm w-64 ${isMine ? 'border-gray-700 bg-gray-700' : 'border-gray-200 bg-white'}`}>
+      <div className={`flex items-center gap-2 px-4 py-2.5 border-b ${isMine ? 'border-gray-600 bg-gray-800' : 'border-gray-100 bg-orange-50'}`}>
+        <Ticket className={`w-3.5 h-3.5 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
+        <span className={`text-xs font-semibold ${isMine ? 'text-orange-300' : 'text-orange-600'}`}>
+          Voucher{voucher.targetUserId ? ' riêng cho bạn' : ''}
+        </span>
+      </div>
+
+      <div className="px-4 py-3 space-y-1.5">
+        <p className={`text-lg font-bold ${inactive ? 'text-gray-400 line-through' : (isMine ? 'text-orange-300' : 'text-orange-500')}`}>
+          {headline}
+        </p>
+        {voucher.title && (
+          <p className={`text-xs ${isMine ? 'text-gray-300' : 'text-gray-700'}`}>{voucher.title}</p>
+        )}
+        <p className={`text-[11px] font-mono ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
+          Mã: {voucher.code}
+        </p>
+        {voucher.minOrderAmount > 0 && (
+          <p className={`text-[11px] ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
+            Đơn tối thiểu {formatCurrency(voucher.minOrderAmount)}
+          </p>
+        )}
+        {voucher.expiresAt && (
+          <p className={`text-[11px] ${isMine ? 'text-gray-400' : 'text-gray-400'}`}>
+            HSD: {new Date(voucher.expiresAt).toLocaleString('vi-VN')}
+          </p>
+        )}
+
+        {statusLabel ? (
+          <div className="mt-2 inline-flex items-center px-2 py-1 rounded-full text-[11px] font-medium bg-gray-100 text-gray-500">
+            {statusLabel}
+          </div>
+        ) : (
+          <button
+            onClick={() => saveMut.mutate(voucherId)}
+            disabled={voucher.saved || saveMut.isPending || isMine}
+            className={`mt-2 w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-60 ${
+              voucher.saved
+                ? (isMine ? 'bg-gray-800 text-gray-400' : 'bg-orange-50 text-orange-600 border border-orange-200')
+                : 'bg-orange-500 text-white hover:bg-orange-600'
+            }`}
+          >
+            {voucher.saved ? (
+              <><BookmarkCheck className="w-3.5 h-3.5" /> Đã lưu</>
+            ) : (
+              <><Bookmark className="w-3.5 h-3.5" /> {saveMut.isPending ? 'Đang lưu...' : 'Lưu voucher'}</>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ── Call History Card ────────────────────────────────────────────────────────
 function formatCallDuration(seconds: number): string {
   if (seconds < 60) return `${seconds}s`;
@@ -598,6 +691,8 @@ const MessageBubble: React.FC<Props> = ({
         return <InvoiceCard content={message.content} isMine={isMine} />;
       case 'PRODUCT':
         return <ProductCard content={message.content} isMine={isMine} />;
+      case 'VOUCHER':
+        return <VoucherCard content={message.content} isMine={isMine} />;
       case 'CALL':
         return <CallCard content={message.content} isMine={isMine} />;
       case 'FRIEND_REQUEST':
