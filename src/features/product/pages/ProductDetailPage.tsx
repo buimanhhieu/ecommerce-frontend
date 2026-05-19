@@ -8,8 +8,9 @@ import { useAddToCart } from '@/features/cart/hooks/useCart';
 import RatingStars from '@/components/common/RatingStars';
 import VoucherCard from '@/features/shop/components/VoucherCard';
 import { formatPrice, formatDate } from '@/utils/format';
-import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft, Store } from 'lucide-react';
+import { ShoppingCart, MessageCircle, Minus, Plus, ChevronLeft, Store, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
+import ShareProductModal from '@/features/chat/components/ShareProductModal';
 import type { Category } from '@/types/api.types';
 
 /** Dò ngược danh mục cha → con để dựng breadcrumb (vd: "Điện thoại › Smartphone"). */
@@ -45,6 +46,7 @@ export default function ProductDetailPage() {
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
 if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -233,22 +235,48 @@ if (isLoading) {
           )}
 
           {/* Chat with seller */}
-          <button
-            onClick={() => {
-              if (!isAuthenticated) { navigate('/login'); return; }
-              if (!product.sellerId) {
-                toast.error('Không tìm thấy thông tin người bán. Vui lòng thử lại sau.');
-                return;
-              }
-              navigate(`/chat?sellerId=${product.sellerId}&productId=${product.id}`);
-            }}
-            className="flex items-center justify-center gap-2 rounded-lg border border-primary px-6 py-3 text-sm font-medium text-primary hover:bg-primary/5 transition-colors"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Chat với người bán
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={() => {
+                if (!isAuthenticated) { navigate('/login'); return; }
+                if (!product.sellerId) {
+                  toast.error('Không tìm thấy thông tin người bán. Vui lòng thử lại sau.');
+                  return;
+                }
+                navigate(`/chat?sellerId=${product.sellerId}&productId=${product.id}`);
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-primary px-6 py-3 text-sm font-medium text-primary hover:bg-primary/5 transition-colors"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Chat với người bán
+            </button>
+            <button
+              onClick={() => {
+                if (!isAuthenticated) { navigate('/login'); return; }
+                setShowShareModal(true);
+              }}
+              className="flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              <Share2 className="h-4 w-4" />
+              Chia sẻ qua chat
+            </button>
+          </div>
         </div>
       </div>
+
+      {showShareModal && (
+        <ShareProductModal
+          product={{
+            productId: product.id,
+            name: product.name,
+            price: effectivePrice,
+            image: product.images?.[0] ?? null,
+            sellerId: product.sellerId ?? null,
+            shopName: shop?.shopName ?? null,
+          }}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
 
       {/* Shop info card */}
       {product.sellerId && (
