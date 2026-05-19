@@ -57,6 +57,7 @@ const ForwardModal: React.FC<Props> = ({
       case 'VIDEO': return '🎥 Video';
       case 'PDF':   return '📄 Tài liệu PDF';
       case 'INVOICE': return '🧾 Hoá đơn';
+      case 'PRODUCT': return '🛍️ Sản phẩm';
       default: return message.content.slice(0, 60);
     }
   };

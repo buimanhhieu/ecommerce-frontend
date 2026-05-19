@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
-  Video, Phone, PhoneMissed, UserPlus, UserCheck,
+  Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag,
 } from 'lucide-react';
-import type { Message, InvoiceContent, CallMessageContent } from '../types';
+import { useAddToCart } from '@/features/cart/hooks/useCart';
+import type { Message, InvoiceContent, CallMessageContent, ProductCardContent } from '../types';
 
 interface Props {
   message: Message;
@@ -234,6 +236,85 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
         </div>
         <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.color}`}>
           {statusInfo.icon}{statusInfo.label}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── Product Card ──────────────────────────────────────────────────────────────
+const ProductCard: React.FC<{ content: string; isMine: boolean }> = ({ content, isMine }) => {
+  const navigate = useNavigate();
+  const addToCart = useAddToCart();
+  let data: ProductCardContent | null = null;
+  try { data = JSON.parse(content); } catch { return null; }
+  if (!data || !data.productId) return null;
+  const product = data;
+
+  const handleBuy = () => {
+    navigate(`/products/${product.productId}`);
+  };
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    addToCart.mutate({
+      productId: product.productId,
+      quantity: 1,
+      price: product.price,
+      name: product.name,
+      image: product.image ?? null,
+    });
+  };
+
+  return (
+    <div className={`rounded-2xl overflow-hidden border shadow-sm w-64 ${isMine ? 'border-gray-700 bg-gray-700' : 'border-gray-200 bg-white'}`}>
+      <div className={`flex items-center gap-2 px-4 py-2.5 border-b ${isMine ? 'border-gray-600 bg-gray-800' : 'border-gray-100 bg-orange-50'}`}>
+        <Tag className={`w-3.5 h-3.5 ${isMine ? 'text-orange-400' : 'text-orange-500'}`} />
+        <span className={`text-xs font-semibold ${isMine ? 'text-orange-300' : 'text-orange-600'}`}>Sản phẩm</span>
+      </div>
+
+      <button onClick={handleBuy} className="block w-full text-left">
+        {product.image ? (
+          <img src={product.image} alt={product.name} className="w-full h-40 object-cover" loading="lazy" />
+        ) : (
+          <div className={`w-full h-40 flex items-center justify-center ${isMine ? 'bg-gray-800' : 'bg-gray-50'}`}>
+            <Tag className="w-10 h-10 text-gray-300" />
+          </div>
+        )}
+      </button>
+
+      <div className="px-4 py-3 space-y-2">
+        <p className={`text-sm font-medium line-clamp-2 ${isMine ? 'text-white' : 'text-gray-800'}`}>
+          {product.name}
+        </p>
+        {product.shopName && (
+          <p className={`text-[11px] ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
+            {product.shopName}
+          </p>
+        )}
+        <p className={`text-base font-bold ${isMine ? 'text-orange-300' : 'text-orange-500'}`}>
+          {formatCurrency(product.price)}
+        </p>
+
+        <div className="flex gap-2 pt-1">
+          <button
+            onClick={handleAddToCart}
+            disabled={addToCart.isPending}
+            className={`flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 ${
+              isMine
+                ? 'border-gray-500 text-gray-200 hover:bg-gray-600'
+                : 'border-orange-200 text-orange-600 hover:bg-orange-50'
+            }`}
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            Thêm vào giỏ
+          </button>
+          <button
+            onClick={handleBuy}
+            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-orange-500 text-white text-xs font-medium hover:bg-orange-600 transition-colors"
+          >
+            Mua ngay
+          </button>
         </div>
       </div>
     </div>
@@ -515,6 +596,8 @@ const MessageBubble: React.FC<Props> = ({
         );
       case 'INVOICE':
         return <InvoiceCard content={message.content} isMine={isMine} />;
+      case 'PRODUCT':
+        return <ProductCard content={message.content} isMine={isMine} />;
       case 'CALL':
         return <CallCard content={message.content} isMine={isMine} />;
       case 'FRIEND_REQUEST':
