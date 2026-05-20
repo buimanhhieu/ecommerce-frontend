@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { X, MessageSquare, Phone, User, ShieldCheck, Store } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { X, MessageSquare, Phone, User, ShieldCheck, Store, ExternalLink } from 'lucide-react';
 import { userService, type UserProfile } from '@/features/user/services/userService';
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export default function UserProfilePanel({ userId, onClose, onStartDM }: Props) {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -98,15 +100,27 @@ export default function UserProfilePanel({ userId, onClose, onStartDM }: Props) 
         )}
 
         {/* Action buttons */}
-        {onStartDM && !loading && (
-          <div className="p-4 border-t border-gray-100">
-            <button
-              onClick={() => { onStartDM(userId); onClose(); }}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors"
-            >
-              <MessageSquare className="w-4 h-4" />
-              Nhắn tin
-            </button>
+        {!loading && (onStartDM || isSeller) && (
+          <div className="p-4 border-t border-gray-100 space-y-2">
+            {isSeller && (
+              <button
+                onClick={() => { navigate(`/shop/${userId}`); onClose(); }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 border border-orange-200 text-orange-600 hover:bg-orange-50 text-sm font-semibold rounded-xl transition-colors"
+              >
+                <Store className="w-4 h-4" />
+                Xem trang shop
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onStartDM && (
+              <button
+                onClick={() => { onStartDM(userId); onClose(); }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Nhắn tin
+              </button>
+            )}
           </div>
         )}
       </div>
