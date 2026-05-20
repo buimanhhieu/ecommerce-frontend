@@ -9,6 +9,7 @@ import {
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import { useVoucherById, useSaveVoucher } from '@/features/shop/hooks/useShop';
 import { useOrderById } from '@/features/order/hooks/useOrders';
+import { useAuthStore } from '@/stores/authStore';
 import type { Message, InvoiceContent, CallMessageContent, ProductCardContent, VoucherCardContent } from '../types';
 
 interface Props {
@@ -253,6 +254,9 @@ const InvoiceCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
 const ProductCard: React.FC<{ content: string; isMine: boolean }> = ({ content, isMine }) => {
   const navigate = useNavigate();
   const addToCart = useAddToCart();
+  const userRole = useAuthStore((s) => s.user?.role);
+  // Seller xem chat thì không phải khách mua → ẩn action mua hàng, chỉ giữ box thông tin.
+  const isSeller = userRole?.toUpperCase() === 'SELLER';
   let data: ProductCardContent | null = null;
   try { data = JSON.parse(content); } catch { return null; }
   if (!data || !data.productId) return null;
@@ -303,26 +307,28 @@ const ProductCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
           {formatCurrency(product.price)}
         </p>
 
-        <div className="flex gap-2 pt-1">
-          <button
-            onClick={handleAddToCart}
-            disabled={addToCart.isPending}
-            className={`flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 ${
-              isMine
-                ? 'border-gray-500 text-gray-200 hover:bg-gray-600'
-                : 'border-orange-200 text-orange-600 hover:bg-orange-50'
-            }`}
-          >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            Thêm vào giỏ
-          </button>
-          <button
-            onClick={handleBuy}
-            className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-orange-500 text-white text-xs font-medium hover:bg-orange-600 transition-colors"
-          >
-            Mua ngay
-          </button>
-        </div>
+        {!isSeller && (
+          <div className="flex gap-2 pt-1">
+            <button
+              onClick={handleAddToCart}
+              disabled={addToCart.isPending}
+              className={`flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-50 ${
+                isMine
+                  ? 'border-gray-500 text-gray-200 hover:bg-gray-600'
+                  : 'border-orange-200 text-orange-600 hover:bg-orange-50'
+              }`}
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              Thêm vào giỏ
+            </button>
+            <button
+              onClick={handleBuy}
+              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-orange-500 text-white text-xs font-medium hover:bg-orange-600 transition-colors"
+            >
+              Mua ngay
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
