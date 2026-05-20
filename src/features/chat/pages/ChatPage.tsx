@@ -683,9 +683,16 @@ export default function ChatPage() {
               <div className="flex-1 min-w-0">
                 <button
                   onClick={() => activeOtherParticipantId && setViewProfileUserId(activeOtherParticipantId)}
-                  className="text-sm font-bold text-gray-900 truncate hover:text-orange-500 transition-colors"
+                  className="text-sm font-bold text-gray-900 truncate hover:text-orange-500 transition-colors flex items-center gap-1.5"
                 >
-                  {activeParticipantName}
+                  {activeConversation?.conversationType !== 'DIRECT'
+                    && !!activeConversation?.sellerId
+                    && activeConversation.sellerId !== user?.id && (
+                    <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-orange-100 text-orange-600">
+                      Shop
+                    </span>
+                  )}
+                  <span className="truncate">{activeParticipantName}</span>
                 </button>
                 <p className="text-xs text-gray-500">
                   {someoneTyping ? (

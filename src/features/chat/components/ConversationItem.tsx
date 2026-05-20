@@ -42,6 +42,8 @@ const ConversationItem: React.FC<Props> = ({
   const fallbackName = isDirect ? 'Bạn bè' : (isSeller ? 'Người mua' : 'Người bán');
   const displayName = otherParticipantName || fallbackName;
   const initial = displayName.charAt(0).toUpperCase();
+  // PRODUCT conv + current user không phải seller → bên kia là shop
+  const isShopChat = !isDirect && !!conversation.sellerId && conversation.sellerId !== user?.id;
   // DIRECT conversations always use unreadUser (each participant has their own record)
   const unread = (isDirect || !isSeller) ? (conversation.unreadUser ?? 0) : (conversation.unreadSeller ?? 0);
   const timestamp = conversation.lastMessageAt || conversation.updatedAt;
@@ -70,8 +72,13 @@ const ConversationItem: React.FC<Props> = ({
       {/* Info */}
       <div className="flex-1 min-w-0">
         <div className="flex justify-between items-baseline gap-1">
-          <p className={`text-sm font-semibold truncate ${isActive ? 'text-orange-600' : 'text-gray-900'}`}>
-            {displayName}
+          <p className={`text-sm font-semibold truncate flex items-center gap-1.5 ${isActive ? 'text-orange-600' : 'text-gray-900'}`}>
+            {isShopChat && (
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-orange-100 text-orange-600">
+                Shop
+              </span>
+            )}
+            <span className="truncate">{displayName}</span>
           </p>
           <span className="text-[11px] text-gray-400 shrink-0">{timeAgo(timestamp)}</span>
         </div>
