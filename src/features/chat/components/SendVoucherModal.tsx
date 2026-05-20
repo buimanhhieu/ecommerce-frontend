@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Ticket, Loader2, Plus, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSellerVouchers, useCreatePrivateVoucher } from '@/features/shop/hooks/useShop';
+import NumberInput from '@/components/common/NumberInput';
 import { formatPrice } from '@/utils/format';
 import type { Voucher, VoucherRequest, VoucherDiscountType } from '@/features/shop/types';
 
@@ -148,11 +149,11 @@ const SendVoucherModal: React.FC<Props> = ({ targetUserId, onSend, onClose }) =>
               </div>
               <div>
                 <label className="text-xs text-gray-600">Giá trị giảm</label>
-                <input
-                  type="number"
+                <NumberInput
                   value={form.discountValue}
                   min={0}
-                  onChange={(e) => setForm({ ...form, discountValue: Number(e.target.value) || 0 })}
+                  max={form.discountType === 'PERCENT' ? 100 : undefined}
+                  onChange={(v) => setForm({ ...form, discountValue: v ?? 0 })}
                   className="mt-1 w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400"
                 />
               </div>
@@ -160,11 +161,10 @@ const SendVoucherModal: React.FC<Props> = ({ targetUserId, onSend, onClose }) =>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-gray-600">Đơn tối thiểu</label>
-                <input
-                  type="number"
+                <NumberInput
                   value={form.minOrderAmount ?? 0}
                   min={0}
-                  onChange={(e) => setForm({ ...form, minOrderAmount: Number(e.target.value) || 0 })}
+                  onChange={(v) => setForm({ ...form, minOrderAmount: v ?? 0 })}
                   className="mt-1 w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400"
                 />
               </div>
