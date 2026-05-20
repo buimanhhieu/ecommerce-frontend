@@ -180,6 +180,7 @@ export interface OrderItem {
   price: number;
   variantId: string | null;
   subtotal?: number;
+  sellerId?: string | null;
 }
 
 export interface CreateOrderPayload {

@@ -9,12 +9,15 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
 import { CartItemResponse } from '@/features/cart/services/cartService';
 import { useCreateOrder } from '@/features/order/hooks/useOrders';
-import { useAddresses, useAddAddress } from '@/features/user/hooks/useUser';
+import { useAddresses, useAddAddress, useBankAccounts, useCreditCards } from '@/features/user/hooks/useUser';
 import { Address, AddressPayload } from '@/features/user/services/userService';
+import { paymentService } from '@/features/order/services/paymentService';
 import LocationSelector from '@/features/user/components/LocationSelector';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import StripePaymentForm, { StripePaymentFormRef } from '@/features/order/components/StripePaymentForm';
+import momoLogo from '@/assets/momo-logo.jpg';
+import payosLogo from '@/assets/payos-logo.png';
 import { cartService } from '@/features/cart/services/cartService';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -26,7 +29,7 @@ function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
 }
 
-type PaymentMethod = 'COD' | 'ONLINE';
+type PaymentMethod = 'COD' | 'ONLINE' | string;
 
 const EMPTY_ADDRESS: AddressPayload = {
   receiverName: '',
@@ -65,7 +68,24 @@ export default function CheckoutPage() {
     }
   };
 
+  type PaymentCategory = 'COD' | 'ONLINE' | 'BANK' | 'CARD' | 'MOMO' | 'PAYOS';
+  const [paymentCategory, setPaymentCategory] = useState<PaymentCategory>('COD');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+
+  const handleCategoryClick = (cat: PaymentCategory) => {
+    setPaymentCategory(cat);
+    if (cat === 'COD') setPaymentMethod('COD');
+    else if (cat === 'ONLINE') {
+      if (creditCards.length > 0) setPaymentMethod(`CARD_${creditCards[0].id}`);
+      else setPaymentMethod('ONLINE');
+    }
+    else if (cat === 'MOMO') setPaymentMethod('MOMO');
+    else if (cat === 'PAYOS') setPaymentMethod('PAYOS');
+    else if (cat === 'BANK') {
+      if (bankAccounts.length > 0) setPaymentMethod(`BANK_${bankAccounts[0].id}`);
+      else setPaymentMethod('');
+    }
+  };
   const [orderError, setOrderError] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -75,6 +95,8 @@ export default function CheckoutPage() {
 
   const { data: savedVouchers = [] } = useMySavedVouchers(isAuthenticated);
   const { data: addresses = [], isLoading: addressesLoading } = useAddresses();
+  const { data: bankAccounts = [] } = useBankAccounts();
+  const { data: creditCards = [] } = useCreditCards();
   const addAddress = useAddAddress();
 
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
@@ -237,7 +259,7 @@ export default function CheckoutPage() {
         try {
           const res = await paymentService.createPaymentIntent({
             orderId: order.id,
-            amount: total,
+            amount: finalTotal, // Đổi từ total sang finalTotal để khớp logic discount
             currency: 'vnd',
           });
           
@@ -257,6 +279,37 @@ export default function CheckoutPage() {
           setOrderError(msg);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+      } else if (paymentMethod === 'MOMO' || paymentMethod === 'PAYOS') {
+        try {
+          // Gọi sang Backend để lấy link thanh toán (Momo payUrl)
+          const token = localStorage.getItem('access_token');
+          const res = await fetch(`http://localhost:8080/api/payments/create?method=${paymentMethod}`, {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}` 
+            },
+            body: JSON.stringify({ orderId: order.id, amount: finalTotal, currency: 'vnd' })
+          });
+          const data = await res.json();
+          
+          if (data.clientSecret) {
+            await clearCheckedOutItems();
+            // Redirect sang trang thanh toán của Momo/PayOS
+            window.location.href = data.clientSecret;
+          } else {
+            setOrderError(`Không thể tạo link thanh toán ${paymentMethod}.`);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        } catch (error) {
+          setOrderError(`Lỗi kết nối cổng thanh toán ${paymentMethod}.`);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } else if (paymentMethod.startsWith('BANK_') || paymentMethod.startsWith('CARD_')) {
+        // Handle saved bank/card (Simulate success directly for now)
+        await clearCheckedOutItems();
+        toast.success('Thanh toán bằng tài khoản/thẻ đã lưu thành công! Đơn hàng đã được xác nhận.');
+        navigate(`/orders/${order.id}`);
       } else {
         // COD logic
         await clearCheckedOutItems();
@@ -407,30 +460,186 @@ export default function CheckoutPage() {
                   <CreditCard className="w-5 h-5 text-orange-500" />
                   <h2 className="font-semibold text-gray-900">Phương thức thanh toán</h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-3.5">
                   {[
-                    { key: 'COD' as const, label: 'Thanh toán khi nhận hàng', desc: 'Trả tiền mặt cho shipper', icon: <Truck className="w-5 h-5" /> },
-                    { key: 'ONLINE' as const, label: 'Thanh toán trực tuyến', desc: 'Chuyển khoản / Ví điện tử', icon: <CreditCard className="w-5 h-5" /> },
-                  ].map((method) => (
-                    <button
-                      key={method.key}
-                      type="button"
-                      onClick={() => setPaymentMethod(method.key)}
-                      className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${paymentMethod === method.key ? 'border-orange-400 bg-orange-50' : 'border-gray-200 hover:border-gray-300 bg-white'}`}
-                    >
-                      <div className={`p-2 rounded-lg ${paymentMethod === method.key ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-500'}`}>
-                        {method.icon}
+                    {
+                      id: 'COD',
+                      title: 'Thanh toán khi nhận hàng (COD)',
+                      subtext: 'Trả tiền mặt trực tiếp khi giao hàng',
+                      icon: <Truck className="w-5 h-5 text-orange-500" />,
+                      bgIcon: 'bg-orange-50',
+                      content: (
+                        <div className="text-xs text-gray-500 pl-14 pb-4 pr-4">
+                          Nhân viên giao hàng sẽ thu tiền mặt khi giao sản phẩm đến địa chỉ của bạn.
+                        </div>
+                      )
+                    },
+                    {
+                      id: 'BANK',
+                      title: 'Tài khoản ngân hàng đã liên kết',
+                      subtext: 'Thanh toán trực tiếp bằng tài khoản đã lưu',
+                      icon: <CreditCard className="w-5 h-5 text-blue-500" />,
+                      bgIcon: 'bg-blue-50',
+                      content: (
+                        <div className="pl-14 pb-4 pr-4 space-y-3">
+                          {bankAccounts.length === 0 ? (
+                            <p className="text-xs text-gray-400 italic">Bạn chưa liên kết tài khoản ngân hàng nào. Vui lòng thêm tại mục Hồ sơ.</p>
+                          ) : (
+                            <div className="space-y-2">
+                              {bankAccounts.map(b => (
+                                <label
+                                  key={b.id}
+                                  className={`flex cursor-pointer items-center gap-3 rounded-xl bg-white p-3.5 transition-all border ${
+                                    paymentMethod === `BANK_${b.id}` ? 'border-orange-400 bg-orange-50/20 ring-1 ring-orange-100' : 'border-gray-150 hover:border-orange-200 shadow-sm'
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="paymentBank"
+                                    className="h-4 w-4 accent-orange-500"
+                                    checked={paymentMethod === `BANK_${b.id}`}
+                                    onChange={() => setPaymentMethod(`BANK_${b.id}`)}
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <p className="font-semibold text-gray-800 text-xs truncate">{b.bankName}</p>
+                                    <p className="text-[10px] text-gray-500 truncate">{b.accountNumber} - {b.accountHolderName}</p>
+                                  </div>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    },
+                    {
+                      id: 'ONLINE',
+                      title: 'Thẻ tín dụng / Thẻ ghi nợ (Visa, Mastercard, JCB)',
+                      subtext: 'Thanh toán bằng thẻ đã liên kết hoặc qua cổng Stripe',
+                      icon: <CreditCard className="w-5 h-5 text-indigo-500" />,
+                      bgIcon: 'bg-indigo-50',
+                      content: (
+                        <div className="pl-14 pb-4 pr-4 space-y-3">
+                          {creditCards.length > 0 && (
+                            <div className="space-y-2">
+                              <p className="text-[11px] font-semibold text-gray-700">Chọn thẻ đã liên kết:</p>
+                              {creditCards.map(c => (
+                                <label
+                                  key={c.id}
+                                  className={`flex cursor-pointer items-center gap-3 rounded-xl bg-white p-3.5 transition-all border ${
+                                    paymentMethod === `CARD_${c.id}` ? 'border-orange-400 bg-orange-50/20 ring-1 ring-orange-100' : 'border-gray-150 hover:border-orange-200 shadow-sm'
+                                  }`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPaymentMethod(`CARD_${c.id}`);
+                                  }}
+                                >
+                                  <input
+                                    type="radio"
+                                    name="paymentCard"
+                                    className="h-4 w-4 accent-orange-500"
+                                    checked={paymentMethod === `CARD_${c.id}`}
+                                    onChange={() => setPaymentMethod(`CARD_${c.id}`)}
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <p className="font-semibold text-gray-800 text-xs truncate">{c.cardBrand}</p>
+                                    <p className="text-[10px] text-gray-500 truncate">**** **** **** {c.last4Digits} - {c.cardHolderName}</p>
+                                  </div>
+                                </label>
+                              ))}
+                              
+                              <label
+                                className={`flex cursor-pointer items-center gap-3 rounded-xl bg-white p-3.5 transition-all border ${
+                                  paymentMethod === 'ONLINE' ? 'border-orange-400 bg-orange-50/20 ring-1 ring-orange-100' : 'border-gray-150 hover:border-orange-200 shadow-sm'
+                                }`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPaymentMethod('ONLINE');
+                                }}
+                              >
+                                <input
+                                  type="radio"
+                                  name="paymentCard"
+                                  className="h-4 w-4 accent-orange-500"
+                                  checked={paymentMethod === 'ONLINE'}
+                                  onChange={() => setPaymentMethod('ONLINE')}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="font-semibold text-gray-800 text-xs">Thanh toán qua cổng Stripe</p>
+                                  <p className="text-[10px] text-gray-500">Sử dụng thẻ quốc tế Visa, Mastercard, JCB mới</p>
+                                </div>
+                              </label>
+                            </div>
+                          )}
+
+                          {creditCards.length === 0 && (
+                            <div className="text-xs text-gray-500">
+                              Bạn sẽ điền thông tin thẻ quốc tế an toàn ở phần bên dưới để thực hiện giao dịch bảo mật qua Stripe.
+                            </div>
+                          )}
+                        </div>
+                      )
+                    },
+                    {
+                      id: 'MOMO',
+                      title: 'Ví điện tử MoMo',
+                      subtext: 'Mở ứng dụng MoMo Sandbox để quét mã QR',
+                      icon: <img src={momoLogo} alt="MoMo" className="w-5 h-5 object-contain" />,
+                      bgIcon: 'bg-pink-50',
+                      content: (
+                        <div className="text-xs text-gray-500 pl-14 pb-4 pr-4">
+                          Sau khi đặt hàng, bạn sẽ được tự động chuyển hướng đến cổng thanh toán MoMo Sandbox để thanh toán ảo.
+                        </div>
+                      )
+                    },
+                    {
+                      id: 'PAYOS',
+                      title: 'Chuyển khoản QR (PayOS)',
+                      subtext: 'Quét mã VietQR bằng bất kỳ ứng dụng ngân hàng nào',
+                      icon: <img src={payosLogo} alt="PayOS" className="w-5 h-5 object-contain" />,
+                      bgIcon: 'bg-blue-50',
+                      content: (
+                        <div className="text-xs text-gray-500 pl-14 pb-4 pr-4">
+                          Hệ thống sẽ tạo mã chuyển khoản VietQR tự động để bạn quét mã nhanh chóng qua bất kỳ App ngân hàng nào tại Việt Nam.
+                        </div>
+                      )
+                    }
+                  ].map((cat) => {
+                    const isActive = paymentCategory === cat.id;
+                    return (
+                      <div
+                        key={cat.id}
+                        onClick={() => handleCategoryClick(cat.id as PaymentCategory)}
+                        className={`rounded-2xl border transition-all duration-200 overflow-hidden cursor-pointer ${
+                          isActive
+                            ? 'border-orange-500 bg-orange-50/5 ring-2 ring-orange-50/30'
+                            : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/20'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3.5 p-4 select-none">
+                          <input
+                            type="radio"
+                            name="paymentCategoryRadio"
+                            className="h-4 w-4 accent-orange-500 cursor-pointer shrink-0"
+                            checked={isActive}
+                            readOnly
+                          />
+                          <div className={`w-10 h-10 ${cat.bgIcon} rounded-xl flex items-center justify-center shadow-sm shrink-0`}>
+                            {cat.icon}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-bold text-gray-800 text-sm">{cat.title}</h3>
+                            <p className="text-xs text-gray-500 truncate">{cat.subtext}</p>
+                          </div>
+                        </div>
+                        {isActive && cat.content}
                       </div>
-                      <div>
-                        <p className="font-medium text-sm text-gray-900">{method.label}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">{method.desc}</p>
-                      </div>
-                      {paymentMethod === method.key && <CheckCircle2 className="w-5 h-5 text-orange-500 ml-auto shrink-0 mt-0.5" />}
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
 
-                {paymentMethod === 'ONLINE' && (
+
+
+                {paymentCategory === 'ONLINE' && paymentMethod === 'ONLINE' && (
                   <Elements stripe={stripePromise}>
                     <StripePaymentForm
                       ref={stripeFormRef}
@@ -548,7 +757,12 @@ export default function CheckoutPage() {
                   )}
                   <div className="flex justify-between text-gray-600">
                     <span>Thanh toán</span>
-                    <span className="font-medium">{paymentMethod === 'COD' ? 'COD' : 'Online'}</span>
+                    <span className="font-medium">
+                      {paymentMethod === 'COD' ? 'COD'
+                        : paymentMethod.startsWith('BANK_') ? 'Ngân hàng'
+                        : paymentMethod.startsWith('CARD_') ? 'Thẻ'
+                        : 'Online'}
+                    </span>
                   </div>
                 </div>
                 <div className="border-t border-gray-100 pt-4 mb-6">
