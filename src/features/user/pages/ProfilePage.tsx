@@ -57,6 +57,17 @@ export default function ProfilePage() {
   const [profileForm, setProfileForm] = useState({ fullName: '', phone: '' });
   const [profileDirty, setProfileDirty] = useState(false);
 
+  // Seed form từ profile khi data về lần đầu (hoặc khi save xong dirty=false).
+  // KHÔNG ghi đè nếu user đang edit (profileDirty=true) — tránh mất chữ đang gõ
+  // nếu profile bị refetch ngẫu nhiên.
+  useEffect(() => {
+    if (!profile || profileDirty) return;
+    setProfileForm({
+      fullName: profile.fullName ?? '',
+      phone: profile.phone ?? '',
+    });
+  }, [profile, profileDirty]);
+
   const handleProfileFormChange = (field: string, value: string) => {
     setProfileForm((f) => ({ ...f, [field]: value }));
     setProfileDirty(true);
@@ -241,7 +252,7 @@ export default function ProfilePage() {
                           id="fullName"
                           type="text"
                           placeholder={profile?.fullName || 'Nhập họ tên...'}
-                          value={profileForm.fullName || profile?.fullName || ''}
+                          value={profileForm.fullName}
                           onChange={(e) => handleProfileFormChange('fullName', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
@@ -254,7 +265,7 @@ export default function ProfilePage() {
                           id="phone"
                           type="tel"
                           placeholder={profile?.phone || 'Nhập số điện thoại...'}
-                          value={profileForm.phone || profile?.phone || ''}
+                          value={profileForm.phone}
                           onChange={(e) => handleProfileFormChange('phone', e.target.value)}
                           className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 focus:border-orange-400 transition-all"
                         />
