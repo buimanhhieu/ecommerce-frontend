@@ -158,6 +158,18 @@ const SendVoucherModal: React.FC<Props> = ({ targetUserId, onSend, onClose }) =>
                 />
               </div>
             </div>
+            {form.discountType === 'PERCENT' && (
+              <div>
+                <label className="text-xs text-gray-600">Giảm tối đa (₫)</label>
+                <NumberInput
+                  value={form.maxDiscount ?? 0}
+                  min={0}
+                  onChange={(v) => setForm({ ...form, maxDiscount: v && v > 0 ? v : undefined })}
+                  className="mt-1 w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400"
+                />
+                <p className="mt-1 text-[11px] text-gray-400">Để trống nếu không giới hạn. VD: 10% tối đa 10.000₫.</p>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-gray-600">Đơn tối thiểu</label>

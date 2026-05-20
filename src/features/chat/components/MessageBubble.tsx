@@ -394,6 +394,11 @@ const VoucherCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
             Đơn tối thiểu {formatCurrency(voucher.minOrderAmount)}
           </p>
         )}
+        {voucher.discountType === 'PERCENT' && voucher.maxDiscount && voucher.maxDiscount > 0 && (
+          <p className={`text-[11px] ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>
+            Giảm tối đa {formatCurrency(voucher.maxDiscount)}
+          </p>
+        )}
         {voucher.expiresAt && (
           <p className={`text-[11px] ${isMine ? 'text-gray-400' : 'text-gray-400'}`}>
             HSD: {new Date(voucher.expiresAt).toLocaleString('vi-VN')}
