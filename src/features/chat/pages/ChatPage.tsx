@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
@@ -12,7 +12,11 @@ import { usePresenceSocket } from '../hooks/usePresenceSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
 import { useGroupCall } from '../hooks/useGroupCall';
 import { chatService } from '../services/chatService';
+import { faqService } from '../services/faqService';
+import { useShopFaqs } from '../hooks/useFaq';
 import { userService } from '@/features/user/services/userService';
+import FaqMenuPanel from '../components/FaqMenuPanel';
+import SellerFaqSettingsPanel from '../components/SellerFaqSettingsPanel';
 import AiChatPanel from '@/features/ai/components/AiChatPanel';
 import ConversationItem from '../components/ConversationItem';
 import GroupConversationItem from '../components/GroupConversationItem';
@@ -31,7 +35,7 @@ import GroupIncomingCallNotification from '../components/GroupIncomingCallNotifi
 import { useAcceptFriendRequest } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
 import { useGroupGlobalSocket } from '../hooks/useGroupSocket';
-import type { Conversation, Message } from '../types';
+import type { Conversation, Message, ShopFaq } from '../types';
 import type { Group } from '../types/group';
 
 const autoCreatedConversationKeys = new Set<string>();
@@ -95,6 +99,10 @@ export default function ChatPage() {
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
+
+  // FAQ states
+  const [showFaqSettings, setShowFaqSettings] = useState(false); // seller: settings panel
+  const [showFaqToggle, setShowFaqToggle] = useState(false);      // user: toggle pill menu
 
   const acceptFriendRequest = useAcceptFriendRequest();
 
@@ -396,6 +404,30 @@ export default function ChatPage() {
   const messageGroups = groupMessagesByDate(activeMessages);
   const activeConversation = conversations?.find((c) => c.id === activeConversationId);
 
+  // ── FAQ (Quick Reply) ──────────────────────────────────────────────────────
+  // Only fetch FAQs when user (not seller) is in a PRODUCT conversation
+  const faqSellerId = useMemo(() => {
+    if (isSeller || !activeConversation) return undefined;
+    if (activeConversation.conversationType === 'DIRECT') return undefined;
+    return activeConversation.sellerId;
+  }, [isSeller, activeConversation]);
+
+  const { data: shopFaqs = [], isLoading: faqLoading } = useShopFaqs(faqSellerId);
+
+  const handleFaqSelect = useCallback(async (faq: ShopFaq) => {
+    if (!activeConversationId) return;
+    // 1. Send user's question as a regular message
+    handleSend(faq.question);
+    // 2. Ask backend to auto-send seller's answer
+    try {
+      await faqService.triggerFaqReply(activeConversationId, faq.id);
+    } catch {
+      // Non-critical: ignore if backend trigger fails
+    }
+    setShowFaqToggle(false);
+  }, [activeConversationId, handleSend]);
+
+
   // Message search: matched message IDs in order
   const searchMatches = useMemo(() => {
     const q = msgSearchQuery.trim().toLowerCase();
@@ -423,8 +455,13 @@ export default function ChatPage() {
     else setMsgSearchQuery('');
   }, [showMsgSearch]);
 
-  // Close msg search when conversation changes
-  useEffect(() => { setShowMsgSearch(false); setMsgSearchQuery(''); }, [activeConversationId]);
+  // Close msg search + FAQ toggle when conversation changes
+  useEffect(() => {
+    setShowMsgSearch(false);
+    setMsgSearchQuery('');
+    setShowFaqToggle(false);
+    setShowFaqSettings(false);
+  }, [activeConversationId]);
   const getOtherParticipantId = (conv?: Conversation) => {
     if (!conv || !user) return undefined;
     // For DIRECT convs: userId=self, sellerId=other (always use sellerId)
@@ -514,6 +551,20 @@ export default function ChatPage() {
             >
               <UserPlus className="w-5 h-5" />
             </button>
+            {/* FAQ settings — seller only */}
+            {isSeller && (
+              <button
+                onClick={() => setShowFaqSettings((v) => !v)}
+                className={`p-2 rounded-xl transition-colors ${
+                  showFaqSettings
+                    ? 'text-orange-500 bg-orange-50'
+                    : 'text-gray-500 hover:text-orange-500 hover:bg-orange-50'
+                }`}
+                title="Cài đặt câu hỏi nhanh"
+              >
+                <MessageSquarePlus className="w-5 h-5" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -801,8 +852,20 @@ export default function ChatPage() {
                 </div>
               ) : activeMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center">
-                  <MessageCircle className="w-10 h-10 text-gray-300 mb-2" />
-                  <p className="text-sm text-gray-400">Hãy bắt đầu cuộc trò chuyện!</p>
+                  {/* User side: show FAQ menu if seller has configured FAQs */}
+                  {!isSeller && shopFaqs.length > 0 ? (
+                    <FaqMenuPanel
+                      faqs={shopFaqs}
+                      onSelect={handleFaqSelect}
+                      shopName={activeParticipantName}
+                      isLoading={faqLoading}
+                    />
+                  ) : (
+                    <>
+                      <MessageCircle className="w-10 h-10 text-gray-300 mb-2" />
+                      <p className="text-sm text-gray-400">Hãy bắt đầu cuộc trò chuyện!</p>
+                    </>
+                  )}
                 </div>
               ) : (
                 messageGroups.map((group, gi) => (
@@ -879,6 +942,34 @@ export default function ChatPage() {
               <div ref={messagesEndRef} />
             </div>
 
+            {/* FAQ Toggle bar — user side, only when chat has messages */}
+            {!isSeller && shopFaqs.length > 0 && activeMessages.length > 0 && (
+              <div className="border-t border-gray-100 bg-white">
+                <button
+                  onClick={() => setShowFaqToggle((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-orange-600 hover:bg-orange-50 transition-colors"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Câu hỏi nhanh</span>
+                    <span className="bg-orange-100 text-orange-500 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                      {shopFaqs.length}
+                    </span>
+                  </div>
+                  {showFaqToggle
+                    ? <ChevronDown className="w-3.5 h-3.5" />
+                    : <ChevronUp className="w-3.5 h-3.5" />}
+                </button>
+                {showFaqToggle && (
+                  <FaqMenuPanel
+                    faqs={shopFaqs}
+                    onSelect={handleFaqSelect}
+                    compact
+                  />
+                )}
+              </div>
+            )}
+
             {/* Input */}
             <ChatInput
               onSend={handleSend}
@@ -905,6 +996,14 @@ export default function ChatPage() {
               </p>
             </div>
           )
+        )}
+
+        {/* Seller FAQ Settings Panel — overlays the chat window */}
+        {showFaqSettings && user && (
+          <SellerFaqSettingsPanel
+            sellerId={user.id}
+            onClose={() => setShowFaqSettings(false)}
+          />
         )}
         {/* User Profile Panel */}
         {viewProfileUserId && (
