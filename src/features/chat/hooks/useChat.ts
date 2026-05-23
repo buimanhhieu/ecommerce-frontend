@@ -133,3 +133,31 @@ export function useMarkAsRead() {
     onSuccess: () => qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
   });
 }
+
+export function useReportConversation() {
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      reason,
+      description,
+      evidenceMessageIds,
+    }: {
+      conversationId: string;
+      reason: string;
+      description: string;
+      evidenceMessageIds: string[];
+    }) =>
+      chatService.reportConversation(conversationId, {
+        reason,
+        description,
+        evidenceMessageIds,
+      }),
+    onSuccess: () => {
+      toast.success('Đã gửi báo cáo. Chúng tôi sẽ xem xét trong 24h');
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : 'Lỗi khi gửi báo cáo.';
+      toast.error(message);
+    },
+  });
+}

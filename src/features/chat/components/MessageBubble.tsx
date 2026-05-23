@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  FileText, RotateCcw, Trash2, Forward, SmilePlus,
+  FileText, RotateCcw, Trash2, Forward, SmilePlus, Flag,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
   Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag, Ticket, Bookmark, BookmarkCheck,
 } from 'lucide-react';
@@ -22,6 +22,7 @@ interface Props {
   onForward?: (message: Message) => void;
   onReact?: (messageId: string, emoji: string) => void;
   onAcceptFriendRequest?: (conversationId: string) => void;
+  onReport?: (message: Message) => void;
 }
 
 const ALL_EMOJIS = [
@@ -134,12 +135,13 @@ interface DropdownProps {
   onDelete: () => void;
   onForward: () => void;
   onCopy: () => void;
+  onReport: () => void;
   onClose: () => void;
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
   isMine, canRecall, canCopy, anchorRect,
-  onRecall, onDelete, onForward, onCopy, onClose,
+  onRecall, onDelete, onForward, onCopy, onReport, onClose,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -185,6 +187,12 @@ const Dropdown: React.FC<DropdownProps> = ({
         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
       >
         <Forward className="w-4 h-4 text-gray-400 shrink-0" /> Chuyển tiếp
+      </button>
+      <button
+        onClick={() => { onReport(); onClose(); }}
+        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
+      >
+        <Flag className="w-4 h-4 text-gray-400 shrink-0" /> Báo cáo
       </button>
       {isMine && canRecall && (
         <button
@@ -509,11 +517,12 @@ interface HoverToolbarProps {
   onDelete?: (id: string) => void;
   onForward?: () => void;
   onReact?: (id: string, emoji: string) => void;
+  onReport?: () => void;
 }
 
 const HoverToolbar: React.FC<HoverToolbarProps> = ({
   isMine, messageId, messageType, messageContent,
-  onRecall, onDelete, onForward, onReact,
+  onRecall, onDelete, onForward, onReact, onReport,
 }) => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -579,6 +588,7 @@ const HoverToolbar: React.FC<HoverToolbarProps> = ({
             onDelete={() => onDelete?.(messageId)}
             onForward={() => onForward?.()}
             onCopy={handleCopy}
+            onReport={() => onReport?.()}
             onClose={() => setShowDropdown(false)}
           />
         )}
@@ -643,7 +653,7 @@ const FriendAcceptCard: React.FC<{ isMine: boolean }> = ({ isMine }) => (
 // ── Main MessageBubble ────────────────────────────────────────────────────────
 const MessageBubble: React.FC<Props> = ({
   message, isMine, searchQuery, friendshipStatus,
-  onRecall, onDelete, onForward, onReact, onAcceptFriendRequest,
+  onRecall, onDelete, onForward, onReact, onAcceptFriendRequest, onReport,
 }) => {
 
   // ── Recalled state ──
@@ -754,6 +764,7 @@ const MessageBubble: React.FC<Props> = ({
       onDelete={onDelete}
       onForward={() => onForward?.(message)}
       onReact={onReact}
+      onReport={() => onReport?.(message)}
     />
   );
 

@@ -6,7 +6,7 @@ import { useChatStore } from '@/stores/chatStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
 import { useGroupStore } from '@/stores/groupStore';
 import { getSocket } from '@/lib/socket';
-import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation } from '../hooks/useChat';
+import { useConversations, useMessages, useCreateConversation, useSendMessage, useMarkAsRead, useDeleteConversation, useReportConversation } from '../hooks/useChat';
 import { useChatSocket } from '../hooks/useChatSocket';
 import { usePresenceSocket } from '../hooks/usePresenceSocket';
 import { useVideoCall } from '../hooks/useVideoCall';
@@ -24,6 +24,7 @@ import GroupChatWindow from '../components/GroupChatWindow';
 import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
+import ReportConversationModal from '../components/ReportConversationModal';
 import InvoiceModal from '../components/InvoiceModal';
 import SendVoucherModal from '../components/SendVoucherModal';
 import UserProfilePanel from '../components/UserProfilePanel';
@@ -95,6 +96,7 @@ export default function ChatPage() {
 
   // Modal states
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  const [reportMsg, setReportMsg] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
@@ -105,6 +107,7 @@ export default function ChatPage() {
   const [showFaqToggle, setShowFaqToggle] = useState(false);      // user: toggle pill menu
 
   const acceptFriendRequest = useAcceptFriendRequest();
+  const reportConversation = useReportConversation();
 
   // ── Group state ──
   const { activeGroupId, setActiveGroup } = useGroupStore();
@@ -390,6 +393,16 @@ export default function ChatPage() {
       content: message.content,
     });
   }, []);
+
+  const handleReport = useCallback(async (reason: string, description: string, evidenceMessageIds: string[]) => {
+    if (!activeConversationId) return;
+    await reportConversation.mutateAsync({
+      conversationId: activeConversationId,
+      reason,
+      description,
+      evidenceMessageIds,
+    });
+  }, [activeConversationId, reportConversation]);
 
   const handleSendInvoice = useCallback((content: string) => {
     handleSend(content, 'INVOICE');
@@ -883,7 +896,7 @@ export default function ChatPage() {
                         ref={(el) => { msgRefs.current[msg.id] = el; }}
                         className={currentMatchId === msg.id ? 'ring-2 ring-orange-300 ring-offset-1 rounded-2xl' : ''}
                       >
-                        <MessageBubble
+                       <MessageBubble
                           message={msg}
                           isMine={msg.senderId === user?.id}
                           searchQuery={showMsgSearch ? msgSearchQuery : ''}
@@ -893,6 +906,7 @@ export default function ChatPage() {
                           onForward={setForwardMsg}
                           onReact={handleReact}
                           onAcceptFriendRequest={(convId) => acceptFriendRequest.mutate(convId)}
+                          onReport={setReportMsg}
                         />
                       </div>
                     ))}
@@ -1024,6 +1038,16 @@ export default function ChatPage() {
           isSeller={isSeller}
           onForward={handleForward}
           onClose={() => setForwardMsg(null)}
+        />
+      )}
+
+      {/* Report Conversation Modal */}
+      {reportMsg && activeConversationId && activeMessages && (
+        <ReportConversationModal
+          conversationId={activeConversationId}
+          messages={activeMessages}
+          onReport={handleReport}
+          onClose={() => setReportMsg(null)}
         />
       )}
 
