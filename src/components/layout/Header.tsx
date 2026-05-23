@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package, MessageCircle, X } from 'lucide-react';
+import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package, MessageCircle, X, Store } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
@@ -10,6 +10,8 @@ import { useChatStore } from '@/stores/chatStore';
 import { useGroupStore } from '@/stores/groupStore';
 import { useNotifications } from '@/features/notification/hooks/useNotifications';
 import NotificationDropdown from '@/features/notification/components/NotificationDropdown';
+import { useDebounce } from '@/hooks/useDebounce';
+import { useProducts } from '@/features/product/hooks/useProducts';
 
 export default function Header() {
   const { isAuthenticated, user } = useAuthStore();
@@ -27,12 +29,31 @@ export default function Header() {
 
   const [searchValue, setSearchValue] = useState(searchParams.get('keyword') || '');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const menuTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+
+  const debouncedSearch = useDebounce(searchValue, 300);
+
+  const { data: suggestionsData, isFetching: isFetchingSuggestions } = useProducts(
+    { keyword: debouncedSearch, size: 5, page: 0 },
+    { enabled: debouncedSearch.trim().length > 0 }
+  );
 
   // Sync search input when URL keyword changes
   useEffect(() => {
     setSearchValue(searchParams.get('keyword') || '');
   }, [searchParams]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleMenuEnter = () => {
     if (menuTimeout.current) clearTimeout(menuTimeout.current);
@@ -53,10 +74,12 @@ export default function Header() {
     navigate('/login');
   };
 
-  const handleSearchSubmit = (e?: React.FormEvent) => {
+  const handleSearchSubmit = (e?: React.FormEvent, keywordOverride?: string) => {
     e?.preventDefault();
-    if (searchValue.trim()) {
-      navigate(`/products?keyword=${encodeURIComponent(searchValue.trim())}`);
+    const keyword = keywordOverride || searchValue.trim();
+    if (keyword) {
+      setShowSuggestions(false);
+      navigate(`/products?keyword=${encodeURIComponent(keyword)}`);
     }
   };
 
@@ -85,34 +108,96 @@ export default function Header() {
         </div>
 
         {/* Center: Search bar (always visible on md+) */}
-        <form
-          onSubmit={handleSearchSubmit}
-          className="hidden md:flex flex-1 items-center rounded-sm border border-gray-300 bg-white overflow-hidden focus-within:border-primary transition-colors"
-        >
-          <input
-            type="text"
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
-            placeholder="Tìm kiếm sản phẩm, thương hiệu..."
-            className="flex-1 px-4 py-2 text-sm text-secondary placeholder:text-gray-400 focus:outline-none bg-transparent"
-          />
-          {searchValue && (
-            <button
-              type="button"
-              onClick={() => setSearchValue('')}
-              className="px-2 text-gray-400 hover:text-gray-600"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="submit"
-            className="flex items-center justify-center px-5 py-2 bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
+        <div ref={searchContainerRef} className="hidden md:flex flex-1 relative items-center max-w-2xl mx-auto">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-1 items-center rounded border border-gray-300 bg-white overflow-hidden focus-within:border-primary transition-colors h-10"
           >
-            <Search className="h-4 w-4" />
-          </button>
-        </form>
+            <input
+              type="text"
+              value={searchValue}
+              onChange={(e) => {
+                setSearchValue(e.target.value);
+                setShowSuggestions(true);
+              }}
+              onFocus={() => setShowSuggestions(true)}
+              placeholder="Tìm kiếm sản phẩm, thương hiệu..."
+              className="flex-1 px-4 py-2 text-sm text-secondary placeholder:text-gray-400 focus:outline-none bg-transparent"
+            />
+            {searchValue && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchValue('');
+                  setShowSuggestions(false);
+                }}
+                className="px-2 text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="flex items-center justify-center px-5 h-full bg-primary text-white hover:bg-primary/90 transition-colors flex-shrink-0"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          </form>
+
+          {/* Auto-suggest Dropdown */}
+          {showSuggestions && debouncedSearch.trim().length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg overflow-hidden z-[60]">
+              {isFetchingSuggestions ? (
+                <div className="px-4 py-3 text-sm text-gray-500 text-center">Đang tìm kiếm...</div>
+              ) : suggestionsData?.content?.length ? (
+                <div>
+                  <div className="px-4 py-2 bg-gray-50/80 border-b border-gray-100 flex justify-between items-center">
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Sản phẩm gợi ý</span>
+                  </div>
+                  <ul>
+                    {suggestionsData.content.map((product) => (
+                      <li key={product.id}>
+                        <button
+                          onClick={() => handleSearchSubmit(undefined, product.name)}
+                          className="w-full flex items-center gap-3 px-4 py-2 hover:bg-gray-50 transition-colors text-left"
+                        >
+                          <div className="w-8 h-8 rounded border border-gray-100 overflow-hidden flex-shrink-0 bg-gray-50">
+                            {product.images?.[0] ? (
+                              <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Package className="w-4 h-4 text-gray-300" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-gray-800 truncate">{product.name}</p>
+                            <p className="text-xs text-orange-500 font-medium">
+                              {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(product.price)}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="border-t border-gray-100">
+                    <button
+                      onClick={() => handleSearchSubmit(undefined, debouncedSearch)}
+                      className="w-full px-4 py-2.5 text-sm text-center text-primary hover:bg-orange-50 font-medium transition-colors"
+                    >
+                      Xem tất cả kết quả cho "{debouncedSearch}"
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="px-4 py-4 flex flex-col items-center justify-center text-center gap-2">
+                  <Package className="w-8 h-8 text-gray-200" />
+                  <p className="text-sm text-gray-500">Không tìm thấy sản phẩm nào khớp với "{debouncedSearch}"</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Right: Actions */}
         <div className="flex items-center gap-4 flex-shrink-0">
