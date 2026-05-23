@@ -292,39 +292,6 @@ function formatTime(ts: string) {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
-function getReplyPreview(replyTo: GroupMessage['replyTo']) {
-  if (!replyTo) return '';
-
-  if (typeof replyTo.content === 'string' && replyTo.content.trim()) {
-    return replyTo.content.slice(0, 60);
-  }
-
-  switch (replyTo.type) {
-    case 'IMAGE':
-      return '[Hinh anh]';
-    case 'VIDEO':
-      return '[Video]';
-    case 'AUDIO':
-      return '[Am thanh]';
-    case 'PDF':
-      return '[PDF]';
-    case 'POLL':
-      return '[Binh chon]';
-    case 'REMINDER':
-      return '[Nhac hen]';
-    case 'CALL':
-      return '[Cuoc goi]';
-    case 'CONTACT':
-      return '[Lien he]';
-    case 'GIF':
-      return '[GIF]';
-    case 'SYSTEM':
-      return '[Thong bao he thong]';
-    default:
-      return '[Tin nhan]';
-  }
-}
-
 function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean, ctx: RenderContext = {}) {
   if (msg.recalled) {
     return <span className="text-xs text-gray-400 italic">Tin nhắn đã thu hồi</span>;
@@ -473,7 +440,7 @@ export default function GroupMessageBubble({
   const replySenderName = replyTo
     ? members.find((m) => m.userId === replyTo.senderId)?.nickname || profileCache?.[replyTo.senderId]?.name || 'Ai do'
     : '';
-  const replyPreview = getReplyPreview(replyTo);
+
 
   // SYSTEM messages render as a centered pill — no bubble chrome
   if (message.type === 'SYSTEM') {

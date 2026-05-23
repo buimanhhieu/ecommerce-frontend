@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { MessageSquare, HelpCircle, Loader2 } from 'lucide-react';
 import type { ShopFaq } from '../types';
 
