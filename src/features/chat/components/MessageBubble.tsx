@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus,
-  Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
+  Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal, Flag,
   Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag, Ticket, Bookmark, BookmarkCheck,
 } from 'lucide-react';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
@@ -129,17 +129,19 @@ interface DropdownProps {
   isMine: boolean;
   canRecall: boolean;
   canCopy: boolean;
+  canReport: boolean;
   anchorRect: DOMRect;
   onRecall: () => void;
   onDelete: () => void;
   onForward: () => void;
+  onReport: () => void;
   onCopy: () => void;
   onClose: () => void;
 }
 
 const Dropdown: React.FC<DropdownProps> = ({
-  isMine, canRecall, canCopy, anchorRect,
-  onRecall, onDelete, onForward, onCopy, onClose,
+  isMine, canRecall, canCopy, canReport, anchorRect,
+  onRecall, onDelete, onForward, onReport, onCopy, onClose,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -186,6 +188,14 @@ const Dropdown: React.FC<DropdownProps> = ({
       >
         <Forward className="w-4 h-4 text-gray-400 shrink-0" /> Chuyển tiếp
       </button>
+      {canReport && (
+        <button
+          onClick={() => { onReport(); onClose(); }}
+          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors text-left"
+        >
+          <Flag className="w-4 h-4 shrink-0" /> Báo cáo
+        </button>
+      )}
       {isMine && canRecall && (
         <button
           onClick={() => { onRecall(); onClose(); }}
@@ -500,21 +510,7 @@ const ReactionsBar: React.FC<{ reactions: Record<string, string[]>; onReact?: (e
 };
 
 // ── Hover Toolbar (Messenger / Zalo style) ────────────────────────────────────
-interface HoverToolbarProps {
-  isMine: boolean;
-  messageId: string;
-  messageType: string;
-  messageContent: string;
-  onRecall?: (id: string) => void;
-  onDelete?: (id: string) => void;
-  onForward?: () => void;
-  onReact?: (id: string, emoji: string) => void;
-}
-
-const HoverToolbar: React.FC<HoverToolbarProps> = ({
-  isMine, messageId, messageType, messageContent,
-  onRecall, onDelete, onForward, onReact,
-}) => {
+...
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [emojiAnchor, setEmojiAnchor] = useState<DOMRect | null>(null);

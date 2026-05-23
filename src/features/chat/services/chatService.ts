@@ -137,6 +137,12 @@ export const chatService = {
   addReaction: (conversationId: string, messageId: string, emoji: string) =>
     api.post(`/api/chat/conversations/${conversationId}/messages/${messageId}/reactions`, { emoji }).then((r) => r.data),
 
+  reportConversation: (
+    conversationId: string,
+    payload: { reason: string; description?: string; evidenceMessageIds: string[] }
+  ) =>
+    api.post(`/api/chat/conversations/${conversationId}/report`, payload).then((r) => r.data),
+
   deleteConversation: (conversationId: string) =>
     api.delete(`/api/chat/conversations/${conversationId}`).then((r) => r.data),
 };

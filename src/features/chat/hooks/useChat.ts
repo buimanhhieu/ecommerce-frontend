@@ -133,3 +133,21 @@ export function useMarkAsRead() {
     onSuccess: () => qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
   });
 }
+
+export function useReportConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      payload,
+    }: {
+      conversationId: string;
+      payload: { reason: string; description?: string; evidenceMessageIds: string[] };
+    }) => chatService.reportConversation(conversationId, payload),
+    onSuccess: () => {
+      toast.success('Đã gửi báo cáo. Chúng tôi sẽ xem xét trong 24h');
+      qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+    },
+    onError: () => toast.error('Không thể gửi báo cáo. Vui lòng thử lại.'),
+  });
+}
