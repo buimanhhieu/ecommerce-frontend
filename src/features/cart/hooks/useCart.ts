@@ -61,7 +61,11 @@ export function useClearCart() {
   return useMutation({
     mutationFn: () => cartService.clearCart(),
     onSuccess: () => {
+      toast.success('Đã xóa tất cả sản phẩm trong giỏ hàng');
       qc.invalidateQueries({ queryKey: CART_KEY });
+    },
+    onError: () => {
+      toast.error('Không thể xóa giỏ hàng');
     },
   });
 }
