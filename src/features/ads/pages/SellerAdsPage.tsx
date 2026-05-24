@@ -12,17 +12,26 @@ function formatDate(d: string) {
   return new Date(d).toLocaleDateString('vi-VN');
 }
 
-const STATUS_STYLE: Record<AdCampaign['status'], string> = {
+type DisplayStatus = AdCampaign['status'] | 'ENDED';
+
+const STATUS_STYLE: Record<DisplayStatus, string> = {
   PENDING: 'bg-amber-100 text-amber-700',
   APPROVED: 'bg-green-100 text-green-700',
   REJECTED: 'bg-red-100 text-red-700',
+  ENDED: 'bg-gray-100 text-gray-600',
 };
 
-const STATUS_LABEL: Record<AdCampaign['status'], string> = {
+const STATUS_LABEL: Record<DisplayStatus, string> = {
   PENDING: 'Chờ duyệt',
   APPROVED: 'Đang chạy',
   REJECTED: 'Bị từ chối',
+  ENDED: 'Đã kết thúc',
 };
+
+function getDisplayStatus(c: AdCampaign, todayStr: string): DisplayStatus {
+  if (c.status === 'APPROVED' && c.endDate.slice(0, 10) < todayStr) return 'ENDED';
+  return c.status;
+}
 
 export default function SellerAdsPage() {
   const { data: campaigns = [], isLoading } = useMyCampaigns();
@@ -283,9 +292,14 @@ export default function SellerAdsPage() {
                           {formatDate(c.startDate)} → {formatDate(c.endDate)}
                         </p>
                       </div>
-                      <span className={`text-xs font-semibold px-3 py-1 rounded-full shrink-0 ${STATUS_STYLE[c.status]}`}>
-                        {STATUS_LABEL[c.status]}
-                      </span>
+                      {(() => {
+                        const ds = getDisplayStatus(c, todayStr);
+                        return (
+                          <span className={`text-xs font-semibold px-3 py-1 rounded-full shrink-0 ${STATUS_STYLE[ds]}`}>
+                            {STATUS_LABEL[ds]}
+                          </span>
+                        );
+                      })()}
                     </div>
                     {c.status === 'REJECTED' && c.rejectionReason && (
                       <div className="mt-2 flex items-start gap-1.5 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
