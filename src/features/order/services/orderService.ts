@@ -55,6 +55,26 @@ export interface TopProduct {
   totalRevenue: number;
 }
 
+export interface TrendingProduct {
+  productId: string;
+  productName: string;
+  productImage: string | null;
+  revenueLast7d: number;
+  revenuePrev7d: number;
+  soldLast7d: number;
+}
+
+export interface SellerTrends {
+  revenueLast7d: number;
+  revenuePrev7d: number;
+  ordersLast7d: number;
+  ordersPrev7d: number;
+  cancelledLast7d: number;
+  cancelledPrev7d: number;
+  dailyTrend: RevenueDataPoint[];
+  topMovers: TrendingProduct[];
+}
+
 export type { CreateOrderPayload };
 
 export const orderService = {
@@ -89,6 +109,9 @@ export const orderService = {
 
   getTopProducts: (limit = 5) =>
     api.get<TopProduct[]>('/api/orders/seller/top-products', { params: { limit } }).then((r) => r.data),
+
+  getSellerTrends: () =>
+    api.get<SellerTrends>('/api/orders/seller/trends').then((r) => r.data),
 
   updateOrderStatus: (id: string, status: Order['status']) =>
     api.patch<Order>(`/api/orders/${id}/status`, null, { params: { status } }).then((r) => r.data),

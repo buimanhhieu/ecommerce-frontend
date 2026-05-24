@@ -16,6 +16,8 @@ import {
   Megaphone,
   Wallet,
   Store,
+  BarChart2,
+  TrendingUp,
 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
@@ -31,6 +33,8 @@ const NAV_ITEMS = [
   { label: 'Tổng quan', icon: LayoutDashboard, to: '/seller' },
   { label: 'Quản lý đơn hàng', icon: ShoppingBag, to: '/seller/orders' },
   { label: 'Quản lý sản phẩm', icon: Package, to: '/seller/products' },
+  { label: 'Doanh thu', icon: BarChart2, to: '/seller/revenue' },
+  { label: 'Xu hướng', icon: TrendingUp, to: '/seller/trends' },
   { label: 'Danh mục shop', icon: Store, to: '/seller/shop-categories' },
   { label: 'Khuyến mãi', icon: Ticket, to: '/seller/vouchers' },
   { label: 'Quản lý Ví', icon: Wallet, to: '/seller/wallet' },

@@ -26,6 +26,13 @@ export const useTopProducts = (limit = 5) =>
     staleTime: STALE,
   });
 
+export const useSellerTrends = () =>
+  useQuery({
+    queryKey: ['seller-trends'],
+    queryFn: () => orderService.getSellerTrends(),
+    staleTime: STALE,
+  });
+
 export const useLowStockProducts = (threshold = 5) => {
   const sellerId = useAuthStore((s) => s.user?.id);
   return useQuery({
