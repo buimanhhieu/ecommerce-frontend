@@ -66,3 +66,21 @@ export interface CreateConversationPayload {
   sellerId: string;
   productId?: string;
 }
+
+// ── Shop FAQ (Quick Reply) ──────────────────────────────────────────────────
+export interface ShopFaq {
+  id: string;
+  sellerId: string;
+  question: string;
+  answer: string;
+  order: number;
+}
+
+export interface SaveShopFaqsPayload {
+  faqs: Array<{
+    id?: string;
+    question: string;
+    answer: string;
+    order: number;
+  }>;
+}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, Plus, Minus, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
-import { useCart, useUpdateCartItem, useRemoveCartItem } from '../hooks/useCart';
+import { toast } from 'sonner';
+import { Trash2, Plus, Minus, ShoppingBag, Store } from 'lucide-react';
+import { useCart, useUpdateCartItem, useRemoveCartItem, useClearCart } from '../hooks/useCart';
 import { useCartStore } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import type { CartItemResponse } from '../services/cartService';
@@ -71,6 +72,7 @@ export default function CartPage() {
   const { items: localItems } = useCartStore();
   const updateItem = useUpdateCartItem();
   const removeItem = useRemoveCartItem();
+  const clearCart = useClearCart();
 
   const cartItems: AnyItem[] =
     isAuthenticated && serverCart?.data?.items?.length ? serverCart.data.items : localItems;
@@ -121,6 +123,9 @@ export default function CartPage() {
 
   const updateLocalQty = useCartStore((s) => s.updateQuantity);
   const removeLocal = useCartStore((s) => s.removeItem);
+  const clearLocalCart = useCartStore((s) => s.clearCart);
+
+  const totalItemCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
 
   const handleQuantityChange = useCallback(
     (id: string, qty: number, server: boolean) => {
@@ -146,6 +151,29 @@ export default function CartPage() {
   const handleCheckout = () => {
     if (selectedItems.length === 0) return;
     navigate('/checkout', { state: { selectedItems } });
+  };
+
+  const handleClearAll = () => {
+    if (
+      !window.confirm('Bạn có chắc muốn xóa tất cả sản phẩm trong giỏ hàng?')
+    ) {
+      return;
+    }
+
+    const resetSelection = () => setSelectedIds(new Set());
+
+    if (isAuthenticated) {
+      clearCart.mutate(undefined, {
+        onSuccess: () => {
+          clearLocalCart();
+          resetSelection();
+        },
+      });
+    } else {
+      clearLocalCart();
+      resetSelection();
+      toast.success('Đã xóa tất cả sản phẩm trong giỏ hàng');
+    }
   };
 
   if (isLoading) {
@@ -181,6 +209,24 @@ export default function CartPage() {
   return (
     <div className="min-h-screen bg-[#f5f5f5] pb-32">
       <div className="max-w-5xl mx-auto px-4 py-4 space-y-3">
+
+        <div className="flex items-center justify-between gap-3 bg-white rounded px-4 py-3">
+          <p className="text-sm font-semibold text-gray-800 sm:text-base">
+            Giỏ hàng
+            <span className="ml-1.5 font-normal text-gray-500">
+              ({totalItemCount} sản phẩm)
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            disabled={clearCart.isPending}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4 shrink-0" />
+            Xóa tất cả
+          </button>
+        </div>
 
         {/* Column headers */}
         <div className="bg-white rounded px-4 py-3 hidden md:flex items-center text-sm text-gray-500">
