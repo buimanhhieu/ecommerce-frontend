@@ -35,6 +35,7 @@ const PaymentMethodsPage = lazy(() => import('@/features/user/pages/PaymentMetho
 const SellerProfilePage = lazy(() => import('@/features/user/pages/SellerProfilePage'));
 const SellerAdsPage = lazy(() => import('@/features/ads/pages/SellerAdsPage'));
 const SellerRevenuePage = lazy(() => import('@/features/order/pages/SellerRevenuePage'));
+const SellerTrendsPage = lazy(() => import('@/features/order/pages/SellerTrendsPage'));
 const AdminAdsPage = lazy(() => import('@/features/ads/pages/AdminAdsPage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
 const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
@@ -112,6 +113,7 @@ export default function AppRoutes() {
             <Route path="/seller/wallet" element={<SellerWalletPage />} />
             <Route path="/seller/ads" element={<SellerAdsPage />} />
             <Route path="/seller/revenue" element={<SellerRevenuePage />} />
+            <Route path="/seller/trends" element={<SellerTrendsPage />} />
             <Route path="/seller/profile" element={<SellerProfilePage />} />
           </Route>
         </Route>
