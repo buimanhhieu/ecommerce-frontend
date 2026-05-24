@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { ArrowLeft, Download, TrendingUp, ShoppingBag, BarChart2, Calendar } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,28 +17,44 @@ import {
   useTopProducts,
 } from '@/features/order/hooks/useSellerDashboard';
 import { formatPrice } from '@/utils/format';
-import type { TopProduct } from '@/features/order/services/orderService';
 
 function todayLabel(): string {
   const d = new Date();
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const escape = (v: string | number) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = rows.map((r) => r.map(escape).join(',')).join('\n');
-  // BOM để Excel hiển thị tiếng Việt đúng; "sep=," ép Excel tách cột bằng dấu phẩy
-  // bất kể locale (locale VN mặc định dùng ; nên không tách được nếu thiếu directive này)
-  const blob = new Blob(['﻿sep=,\n' + csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function exportRevenueXlsx(
+  filename: string,
+  products: { productId: string; productName: string; totalSold: number; totalRevenue: number }[],
+  totalOrders: number,
+  totalRevenue: number,
+) {
+  const rows = products.map((p, idx) => ({
+    'STT': idx + 1,
+    'Mã sản phẩm': p.productId,
+    'Tên sản phẩm': p.productName,
+    'Số lượng đã bán': p.totalSold,
+    'Doanh thu (VND)': p.totalRevenue,
+  }));
+  rows.push({
+    'STT': '' as unknown as number,
+    'Mã sản phẩm': '',
+    'Tên sản phẩm': 'Tổng cộng',
+    'Số lượng đã bán': totalOrders,
+    'Doanh thu (VND)': totalRevenue,
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Doanh thu');
+
+  // Auto column widths
+  const headers = Object.keys(rows[0] || {});
+  ws['!cols'] = headers.map((key) => ({
+    wch: Math.max(key.length, ...rows.map((r) => String((r as Record<string, unknown>)[key] ?? '').length)) + 2,
+  }));
+
+  XLSX.writeFile(wb, filename);
 }
 
 function KpiCard({
@@ -95,15 +112,13 @@ export default function SellerRevenuePage() {
   }, [stats]);
 
   const handleExport = () => {
-    const header = ['Mã sản phẩm', 'Tên sản phẩm', 'Số lượng đã bán', 'Doanh thu (đ)'];
-    const rows: (string | number)[][] = [header];
-    topProducts.forEach((p: TopProduct) => {
-      rows.push([p.productId, p.productName, p.totalSold, p.totalRevenue]);
-    });
-    rows.push([]);
-    rows.push(['Tổng doanh thu', '', stats?.totalOrders ?? 0, stats?.totalRevenue ?? 0]);
     const date = new Date().toISOString().slice(0, 10);
-    downloadCsv(`doanh-thu-${date}.csv`, rows);
+    exportRevenueXlsx(
+      `doanh-thu-${date}.xlsx`,
+      topProducts,
+      stats?.totalOrders ?? 0,
+      stats?.totalRevenue ?? 0,
+    );
   };
 
   return (
@@ -126,7 +141,7 @@ export default function SellerRevenuePage() {
           disabled={topLoading || !topProducts.length}
           className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-orange-200"
         >
-          <Download className="w-4 h-4" /> Xuất CSV
+          <Download className="w-4 h-4" /> Xuất Excel
         </button>
       </div>
 
