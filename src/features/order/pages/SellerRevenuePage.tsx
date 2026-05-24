@@ -29,8 +29,9 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = rows.map((r) => r.map(escape).join(',')).join('\n');
-  // BOM để Excel hiển thị tiếng Việt đúng
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  // BOM để Excel hiển thị tiếng Việt đúng; "sep=," ép Excel tách cột bằng dấu phẩy
+  // bất kể locale (locale VN mặc định dùng ; nên không tách được nếu thiếu directive này)
+  const blob = new Blob(['﻿sep=,\n' + csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
