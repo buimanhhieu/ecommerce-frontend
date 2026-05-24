@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { Search } from 'lucide-react';
-import { useDebounce } from '@/hooks/useDebounce';
+import React, { useState, useEffect } from 'react';
 
 interface FilterParams {
   keyword?: string;
@@ -12,43 +10,61 @@ interface ProductFiltersProps {
 }
 
 const ProductFilters: React.FC<ProductFiltersProps> = ({ onFilter }) => {
-  const [keyword, setKeyword] = useState('');
   const [sort, setSort] = useState('');
 
-  const debouncedKeyword = useDebounce(keyword, 500);
-
-  React.useEffect(() => {
+  useEffect(() => {
     onFilter({
-      keyword: debouncedKeyword || undefined,
       sort: sort || undefined,
     });
-  }, [debouncedKeyword, sort, onFilter]);
+  }, [sort, onFilter]);
+
+  const handleSortChange = (value: string) => {
+    setSort(value);
+  };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
-      {/* Search */}
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Tìm kiếm sản phẩm..."
-          value={keyword}
-          onChange={(e) => setKeyword(e.target.value)}
-          className="h-10 w-full rounded-lg border border-input bg-background pl-10 pr-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
-        />
-      </div>
+    <div className="flex items-center gap-3 bg-muted/60 p-3 px-4 rounded-sm w-full">
+      <span className="text-sm text-muted-foreground mr-2 whitespace-nowrap">
+        Sắp xếp theo
+      </span>
+      
+      <div className="flex flex-wrap gap-2 items-center">
 
-      {/* Sort */}
-      <select
-        value={sort}
-        onChange={(e) => setSort(e.target.value)}
-        className="h-10 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
-      >
-        <option value="">Sắp xếp</option>
-        <option value="price_asc">Giá thấp → cao</option>
-        <option value="price_desc">Giá cao → thấp</option>
-        <option value="newest">Mới nhất</option>
-      </select>
+        <button
+          onClick={() => handleSortChange('newest')}
+          className={`px-4 py-2 text-sm rounded-sm transition-colors shadow-sm border ${
+            sort === 'newest' 
+              ? 'bg-primary text-primary-foreground border-primary' 
+              : 'bg-background text-foreground border-transparent hover:border-border'
+          }`}
+        >
+          Mới Nhất
+        </button>
+        <button
+          onClick={() => handleSortChange('sales')}
+          className={`px-4 py-2 text-sm rounded-sm transition-colors shadow-sm border ${
+            sort === 'sales' 
+              ? 'bg-primary text-primary-foreground border-primary' 
+              : 'bg-background text-foreground border-transparent hover:border-border'
+          }`}
+        >
+          Bán Chạy
+        </button>
+        
+        <select
+          value={sort.startsWith('price') ? sort : ''}
+          onChange={(e) => handleSortChange(e.target.value)}
+          className={`h-[38px] min-w-[150px] px-3 py-2 text-sm rounded-sm outline-none cursor-pointer shadow-sm border ${
+            sort.startsWith('price')
+              ? 'bg-primary text-primary-foreground border-primary'
+              : 'bg-background text-foreground border-transparent hover:border-border'
+          }`}
+        >
+          <option value="" disabled className="bg-background text-foreground">Giá</option>
+          <option value="price_asc" className="bg-background text-foreground">Giá: Thấp đến Cao</option>
+          <option value="price_desc" className="bg-background text-foreground">Giá: Cao đến Thấp</option>
+        </select>
+      </div>
     </div>
   );
 };

@@ -13,11 +13,15 @@ const STALE_TIME = 2 * 60 * 1000; // 2 minutes
 
 // ─── Queries ────────────────────────────────────────────────────
 
-export const useProducts = (params?: { page?: number; size?: number; keyword?: string; categoryId?: string; sort?: string; sellerId?: string; minPrice?: number; maxPrice?: number; rating?: number }) => {
+export const useProducts = (
+  params?: { page?: number; size?: number; keyword?: string; categoryId?: string; sort?: string; sellerId?: string; minPrice?: number; maxPrice?: number; rating?: number },
+  options?: { enabled?: boolean }
+) => {
   return useQuery<ProductsResponse>({
     queryKey: ['products', params],
     queryFn: () => productService.getAll(params),
     staleTime: STALE_TIME,
+    enabled: options?.enabled,
   });
 };
 
