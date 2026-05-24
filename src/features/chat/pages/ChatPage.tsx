@@ -222,10 +222,12 @@ export default function ChatPage() {
     const productId = rawProductId && rawProductId !== 'undefined' ? rawProductId : undefined;
     if (!sellerId || sellerId === 'undefined') return;
 
-    const key = `${sellerId}:${productId ?? ''}`;
-    if (activeConversationId || autoCreatedConversationKeys.has(key) || pendingAutoCreatedConversationKeys.has(key) || createConversation.isPending) return;
+    // Dedupe key by sellerId only — one PRODUCT thread per seller regardless of which product opened it.
+    const key = sellerId;
+    if (autoCreatedConversationKeys.has(key) || pendingAutoCreatedConversationKeys.has(key) || createConversation.isPending) return;
 
-    const existing = conversations?.find((c) => c.sellerId === sellerId && c.productId === productId);
+    // Match any existing PRODUCT conversation with this seller (ignore productId).
+    const existing = conversations?.find((c) => c.conversationType !== 'DIRECT' && c.sellerId === sellerId);
     if (existing) {
       autoCreatedConversationKeys.add(key);
       setActiveConversation(existing.id);
@@ -241,7 +243,7 @@ export default function ChatPage() {
       },
       onError: () => pendingAutoCreatedConversationKeys.delete(key),
     });
-  }, [searchParams, activeConversationId, conversations, createConversation, setActiveConversation]);
+  }, [searchParams, conversations, createConversation, setActiveConversation]);
 
   const scrollToBottom = useCallback((smooth = false) => {
     // double rAF: frame 1 = layout, frame 2 = paint — đảm bảo scrollHeight đã cập nhật
