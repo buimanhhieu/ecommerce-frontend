@@ -525,7 +525,7 @@ function QuickActionsBar() {
     { label: 'Xem đơn hàng', icon: ShoppingBag, to: '/seller/orders', color: 'bg-orange-50 text-orange-600 hover:bg-orange-100' },
     { label: 'Sản phẩm', icon: Package, to: '/seller/products', color: 'bg-pink-50 text-pink-600 hover:bg-pink-100' },
     { label: 'Chat', icon: MessageCircle, to: '/chat', color: 'bg-purple-50 text-purple-600 hover:bg-purple-100' },
-    { label: 'Doanh thu', icon: BarChart2, to: '/seller', color: 'bg-green-50 text-green-600 hover:bg-green-100' },
+    { label: 'Doanh thu', icon: BarChart2, to: '/seller/revenue', color: 'bg-green-50 text-green-600 hover:bg-green-100' },
     { label: 'Lượt xem', icon: Eye, to: '/seller', color: 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100' },
     { label: 'Giỏ hàng', icon: ShoppingCart, to: '/seller', color: 'bg-teal-50 text-teal-600 hover:bg-teal-100' },
     { label: 'Xu hướng', icon: TrendingUp, to: '/seller', color: 'bg-rose-50 text-rose-600 hover:bg-rose-100' },
