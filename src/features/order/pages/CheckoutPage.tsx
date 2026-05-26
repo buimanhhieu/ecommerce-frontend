@@ -6,7 +6,7 @@ import { useMySavedVouchers } from '@/features/shop/hooks/useShop';
 import type { Voucher } from '@/features/shop/types';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
-import { useCart, useClearCart } from '@/features/cart/hooks/useCart';
+import { useCart } from '@/features/cart/hooks/useCart';
 import { CartItemResponse } from '@/features/cart/services/cartService';
 import { useCreateOrder } from '@/features/order/hooks/useOrders';
 import { useAddresses, useAddAddress, useBankAccounts, useCreditCards } from '@/features/user/hooks/useUser';
@@ -46,7 +46,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuthStore();
-  const { items: localItems, totalPrice: localTotalPrice, clearCart: clearLocalCart } = useCartStore();
+  const { items: localItems, totalPrice: localTotalPrice } = useCartStore();
   const { data: serverCart } = useCart();
   const createOrder = useCreateOrder();
   const qc = useQueryClient();
@@ -89,7 +89,6 @@ export default function CheckoutPage() {
   };
   const [orderError, setOrderError] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [clientSecret, setClientSecret] = useState<string | null>(null);
   const stripeFormRef = useRef<StripePaymentFormRef>(null);
   const [voucherPickerForShop, setVoucherPickerForShop] = useState<string | null>(null);
   const [vouchersByShop, setVouchersByShop] = useState<Record<string, Voucher | null>>({});

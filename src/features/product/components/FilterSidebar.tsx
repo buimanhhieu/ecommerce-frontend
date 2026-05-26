@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Check, Star, ChevronUp, ChevronDown } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { useCategories } from '@/features/product/hooks/useCategories';
 
 const PRICE_RANGES = [
@@ -34,8 +33,6 @@ export default function FilterSidebar({
   const selectedPriceIndex = PRICE_RANGES.findIndex(
     (r) => r.min === minPrice && r.max === maxPrice
   );
-
-  const [isRatingOpen, setIsRatingOpen] = useState(true);
 
   const toggleRating = (star: number) => {
     if (rating === star) {

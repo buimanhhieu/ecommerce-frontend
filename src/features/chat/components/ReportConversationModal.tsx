@@ -1,12 +1,12 @@
-import { useState, useMemo, useEffect } from 'react';
-import { X, Flag, AlertCircle, Loader2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { X, Flag, AlertCircle, Loader2, ImagePlus, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useReportConversation } from '../hooks/useChat';
+import { chatService } from '../services/chatService';
 import type { Message } from '../types';
 
 interface Props {
   conversationId: string;
-  messages: Message[];
   targetMessage: Message;
   onClose: () => void;
 }
@@ -21,36 +21,34 @@ const REPORT_REASONS = [
 
 export default function ReportConversationModal({
   conversationId,
-  messages,
   targetMessage,
   onClose,
 }: Props) {
   const [reason, setReason] = useState<string>('');
   const [description, setDescription] = useState<string>('');
-  const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(new Set());
+  const [images, setImages] = useState<File[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reportMutation = useReportConversation();
 
-  // Initialize selected message when targetMessage changes
-  useEffect(() => {
-    if (targetMessage?.id) {
-      setSelectedMessageIds(new Set([targetMessage.id]));
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files);
+      const validFiles = newFiles.filter(f => f.type.startsWith('image/'));
+      if (validFiles.length !== newFiles.length) {
+        toast.error('Chỉ hỗ trợ tải lên hình ảnh');
+      }
+      if (images.length + validFiles.length > 3) {
+        toast.error('Bạn chỉ có thể tải lên tối đa 3 ảnh');
+        return;
+      }
+      setImages(prev => [...prev, ...validFiles]);
     }
-  }, [targetMessage]);
+  };
 
-  const selectableMessages = useMemo(() => {
-    // Select recent 20 text messages that are not recalled for evidence selection
-    return messages.filter((m) => m.type === 'TEXT' && !m.recalled).slice(-20);
-  }, [messages]);
-
-  const toggleMessage = (messageId: string) => {
-    const newSet = new Set(selectedMessageIds);
-    if (newSet.has(messageId)) {
-      newSet.delete(messageId);
-    } else {
-      newSet.add(messageId);
-    }
-    setSelectedMessageIds(newSet);
+  const removeImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async () => {
@@ -68,24 +66,38 @@ export default function ReportConversationModal({
     }
 
     try {
+      setIsUploading(true);
+      let evidenceImages: string[] = [];
+      
+      // Upload images
+      if (images.length > 0) {
+        const uploadPromises = images.map(file => chatService.uploadFile(file, conversationId));
+        const uploadResults = await Promise.all(uploadPromises);
+        evidenceImages = uploadResults.map(res => res.url || '').filter(Boolean);
+      }
+
       await reportMutation.mutateAsync({
         conversationId,
         reason,
         description,
-        evidenceMessageIds: Array.from(selectedMessageIds),
+        evidenceMessageIds: [targetMessage.id],
+        evidenceImages,
       });
+      
       // Reset form states
       setReason('');
       setDescription('');
-      setSelectedMessageIds(new Set());
+      setImages([]);
       // Close modal
       onClose();
     } catch (error) {
       // Errors are handled by mutation onError handler
+    } finally {
+      setIsUploading(false);
     }
   };
 
-  const isLoading = reportMutation.isPending;
+  const isLoading = reportMutation.isPending || isUploading;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4 animate-in fade-in duration-200">
@@ -108,6 +120,17 @@ export default function ReportConversationModal({
         {/* Content */}
         <div className="overflow-y-auto flex-1">
           <div className="p-5 space-y-4">
+            {/* Reported Message Preview */}
+            <div className="bg-gray-50 border border-gray-100 rounded-xl p-3">
+              <span className="text-xs font-semibold text-gray-500 block mb-1">Tin nhắn bị báo cáo</span>
+              <p className="text-sm text-gray-800 italic">
+                "{targetMessage.content}"
+              </p>
+              <span className="text-[10px] text-gray-400 block mt-1">
+                Gửi lúc: {new Date(targetMessage.createdAt).toLocaleString('vi-VN')}
+              </span>
+            </div>
+
             {/* Reason select */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -154,46 +177,49 @@ export default function ReportConversationModal({
               </div>
             </div>
 
-            {/* Evidence messages */}
-            {selectableMessages.length > 0 && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tin nhắn chứng cứ (tùy chọn)
-                </label>
-                <div className="space-y-1 max-h-40 overflow-y-auto border border-gray-100 rounded-xl p-2 bg-gray-50">
-                  {selectableMessages.map((msg) => (
-                    <label
-                      key={msg.id}
-                      className="flex items-start gap-3 p-2 hover:bg-white rounded-lg cursor-pointer transition border border-transparent hover:border-gray-100"
+            {/* Image Evidence */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Hình ảnh bằng chứng (Tối đa 3)
+              </label>
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                className="hidden"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                disabled={isLoading}
+              />
+              <div className="flex flex-wrap gap-2">
+                {images.map((file, index) => (
+                  <div key={index} className="relative w-16 h-16 group rounded-lg overflow-hidden border border-gray-200">
+                    <img
+                      src={URL.createObjectURL(file)}
+                      alt="Evidence"
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeImage(index)}
+                      className="absolute inset-0 bg-black/50 hidden group-hover:flex items-center justify-center transition-all"
                     >
-                      <input
-                        type="checkbox"
-                        checked={selectedMessageIds.has(msg.id)}
-                        onChange={() => toggleMessage(msg.id)}
-                        disabled={isLoading}
-                        className="mt-0.5 w-4 h-4 rounded border-gray-300 accent-orange-500 disabled:opacity-50"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-gray-600 line-clamp-2">
-                          {msg.content}
-                        </p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">
-                          {new Date(msg.createdAt).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </p>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                {selectedMessageIds.size > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Đã chọn {selectedMessageIds.size} tin nhắn làm bằng chứng
-                  </p>
+                      <XCircle className="w-5 h-5 text-white" />
+                    </button>
+                  </div>
+                ))}
+                {images.length < 3 && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isLoading}
+                    className="w-16 h-16 border-2 border-dashed border-gray-300 rounded-lg flex items-center justify-center text-gray-400 hover:text-orange-500 hover:border-orange-500 transition-colors bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ImagePlus className="w-6 h-6" />
+                  </button>
                 )}
               </div>
-            )}
+            </div>
 
             {/* Info box */}
             <div className="flex gap-3 p-3 bg-blue-50 rounded-xl border border-blue-100">
@@ -222,7 +248,7 @@ export default function ReportConversationModal({
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Đang gửi...
+                {isUploading ? 'Đang tải ảnh...' : 'Đang gửi...'}
               </>
             ) : (
               <>

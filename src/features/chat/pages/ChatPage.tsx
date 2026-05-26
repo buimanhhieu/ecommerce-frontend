@@ -15,6 +15,7 @@ import { chatService } from '../services/chatService';
 import { faqService } from '../services/faqService';
 import { useShopFaqs } from '../hooks/useFaq';
 import { userService } from '@/features/user/services/userService';
+import { useProfile } from '@/features/user/hooks/useUser';
 import FaqMenuPanel from '../components/FaqMenuPanel';
 import SellerFaqSettingsPanel from '../components/SellerFaqSettingsPanel';
 import AiChatPanel from '@/features/ai/components/AiChatPanel';
@@ -76,6 +77,33 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isAuthenticated } = useAuthStore();
+  
+  useProfile();
+
+  const isBanned = useMemo(() => {
+    return !!(user?.banned || user?.accountStatus === 'BANNED' || user?.status === 'BANNED');
+  }, [user]);
+
+  const isMuted = useMemo(() => {
+    if (user?.muted) return true;
+    const until = user?.mutedUntil || user?.muteUntil;
+    if (until) {
+      return new Date(until) > new Date();
+    }
+    return false;
+  }, [user]);
+
+  const formattedMuteUntil = useMemo(() => {
+    const until = user?.mutedUntil || user?.muteUntil;
+    if (until) {
+      try {
+        return new Date(until).toLocaleString('vi-VN');
+      } catch {
+        return 'một thời gian';
+      }
+    }
+    return 'một thời gian';
+  }, [user]);
   const {
     activeConversationId, setActiveConversation,
     messages, typingUsers, readState, presenceByUserId,
@@ -978,18 +1006,28 @@ export default function ChatPage() {
             )}
 
             {/* Input */}
-            <ChatInput
-              onSend={handleSend}
-              onUploadFile={handleUploadFile}
-              onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
-              onOpenInvoice={() => setShowInvoiceModal(true)}
-              onOpenVoucher={
-                isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
-                  ? () => setShowVoucherModal(true)
-                  : undefined
-              }
-              disabled={sendMessage.isPending}
-            />
+            {isBanned ? (
+              <div className="border-t border-gray-200 bg-red-50 px-4 py-6 text-center text-red-600 font-semibold text-sm">
+                Tài khoản của bạn đã bị khóa vĩnh viễn.
+              </div>
+            ) : isMuted ? (
+              <div className="border-t border-gray-200 bg-orange-50 px-4 py-6 text-center text-orange-600 font-semibold text-sm">
+                Bạn đang bị hạn chế chat đến {formattedMuteUntil}
+              </div>
+            ) : (
+              <ChatInput
+                onSend={handleSend}
+                onUploadFile={handleUploadFile}
+                onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
+                onOpenInvoice={() => setShowInvoiceModal(true)}
+                onOpenVoucher={
+                  isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
+                    ? () => setShowVoucherModal(true)
+                    : undefined
+                }
+                disabled={sendMessage.isPending}
+              />
+            )}
           </>
         ) : (
           !activeGroupId && !aiActive && (
@@ -1035,10 +1073,9 @@ export default function ChatPage() {
       )}
 
       {/* Report Conversation Modal */}
-      {reportTargetMessage && activeConversationId && activeMessages && (
+      {reportTargetMessage && activeConversationId && (
         <ReportConversationModal
           conversationId={activeConversationId}
-          messages={activeMessages}
           targetMessage={reportTargetMessage}
           onClose={() => setReportTargetMessage(null)}
         />

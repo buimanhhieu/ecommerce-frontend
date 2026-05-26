@@ -12,6 +12,12 @@ export interface User {
   fullName?: string;
   phone?: string;
   avatarUrl?: string;
+  status?: string;
+  accountStatus?: string;
+  banned?: boolean;
+  muted?: boolean;
+  muteUntil?: string;
+  mutedUntil?: string;
 }
 
 export interface AuthTokens {

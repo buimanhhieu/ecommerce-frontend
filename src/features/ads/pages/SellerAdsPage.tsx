@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Plus, Upload, X, Check, AlertCircle, Image as ImageIcon, Trash2, Megaphone, Eye, ChevronRight } from 'lucide-react';
+import { Plus, Upload, X, Check, AlertCircle, Image as ImageIcon, Trash2, Megaphone, Eye } from 'lucide-react';
 import {
   useMyCampaigns,
   useCreateCampaign,
