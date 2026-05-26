@@ -311,6 +311,7 @@ export default function CheckoutPage() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
           }
+          toast.info('Đang kết nối ngân hàng xử lý thanh toán...', { duration: 3000 });
           await stripeFormRef.current?.confirmPayment(res.clientSecret);
         } catch (error: any) {
           const msg = error?.response?.data?.error
@@ -336,6 +337,7 @@ export default function CheckoutPage() {
           const data = await res.json();
 
           if (data.clientSecret) {
+            toast.info(`Đang chuyển hướng đến cổng thanh toán ${paymentMethod}...`, { duration: 3000 });
             await clearCheckedOutItems();
             window.location.href = data.clientSecret;
           } else {

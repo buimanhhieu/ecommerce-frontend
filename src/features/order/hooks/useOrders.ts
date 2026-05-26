@@ -24,7 +24,6 @@ export function useCreateOrder() {
   return useMutation({
     mutationFn: (payload: CreateOrderPayload) => orderService.createOrder(payload),
     onSuccess: () => {
-      toast.success('Đặt hàng thành công!');
       qc.invalidateQueries({ queryKey: ORDERS_KEY });
     },
     onError: () => {
