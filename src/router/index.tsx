@@ -22,6 +22,7 @@ const ShopPage = lazy(() => import('@/features/shop/pages/ShopPage'));
 const SellerShopCategoriesPage = lazy(() => import('@/features/shop/pages/SellerShopCategoriesPage'));
 const SellerVouchersPage = lazy(() => import('@/features/shop/pages/SellerVouchersPage'));
 const SellerWalletPage = lazy(() => import('@/features/shop/pages/SellerWalletPage'));
+const CampaignPage = lazy(() => import('@/pages/VoucherPage'));
 
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 const CheckoutPage = lazy(() => import('@/features/order/pages/CheckoutPage'));
@@ -81,6 +82,8 @@ export default function AppRoutes() {
           <Route path="/products" element={<ProductListPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
           <Route path="/shop/:sellerId" element={<ShopPage />} />
+          <Route path="/campaigns/main" element={<CampaignPage />} />
+          <Route path="/campaigns/:slug" element={<CampaignPage />} />
 
           {/* Protected Routes — USER ONLY (SELLER/ADMIN redirected away) */}
           <Route element={<ProtectedRoute userOnly />}>

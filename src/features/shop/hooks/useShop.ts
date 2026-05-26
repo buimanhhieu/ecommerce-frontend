@@ -82,6 +82,13 @@ export const useMySavedVouchers = (enabled = true) =>
     staleTime: 30_000,
   });
 
+export const useAllActiveVouchers = () =>
+  useQuery({
+    queryKey: ['all-active-vouchers'],
+    queryFn: () => shopService.listAllActiveVouchers(),
+    staleTime: 30_000,
+  });
+
 export const useCreateVoucher = () => {
   const qc = useQueryClient();
   return useMutation({
@@ -128,6 +135,7 @@ export const useSaveVoucher = (sellerId?: string) => {
     onSuccess: (_data, voucherId) => {
       qc.invalidateQueries({ queryKey: ['shop-vouchers', sellerId] });
       qc.invalidateQueries({ queryKey: ['my-saved-vouchers'] });
+      qc.invalidateQueries({ queryKey: ['all-active-vouchers'] });
       qc.invalidateQueries({ queryKey: ['voucher', voucherId] });
     },
   });
@@ -140,6 +148,7 @@ export const useUnsaveVoucher = (sellerId?: string) => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['shop-vouchers', sellerId] });
       qc.invalidateQueries({ queryKey: ['my-saved-vouchers'] });
+      qc.invalidateQueries({ queryKey: ['all-active-vouchers'] });
     },
   });
 };

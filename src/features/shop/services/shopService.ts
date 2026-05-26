@@ -42,6 +42,9 @@ export const shopService = {
   listMySavedVouchers: () =>
     api.get<Voucher[]>(`/api/orders/vouchers/my-saved`).then((r) => r.data),
 
+  listAllActiveVouchers: () =>
+    api.get<Voucher[]>(`/api/orders/vouchers/active`).then((r) => r.data),
+
   createVoucher: (data: VoucherRequest) =>
     api.post<Voucher>(`/api/orders/vouchers`, data).then((r) => r.data),
 
