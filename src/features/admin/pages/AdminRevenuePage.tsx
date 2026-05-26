@@ -30,7 +30,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { adminService, type AdminRevenuePoint, type AdminSellerRevenue, type CommissionRateItem } from '../services/adminService';
+import { adminService, type AdminSellerRevenue } from '../services/adminService';
 
 const { Title, Text } = Typography;
 
@@ -216,7 +216,7 @@ export default function AdminRevenuePage() {
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
               <YAxis tickFormatter={(v) => fmtMoney(v)} tick={{ fontSize: 11 }} width={80} />
               <Tooltip
-                formatter={(v: number) => [fmtCurrency(v), 'Doanh thu']}
+                formatter={(v: any) => [fmtCurrency(Number(v || 0)), 'Doanh thu']}
                 labelStyle={{ fontWeight: 600 }}
               />
               <Area

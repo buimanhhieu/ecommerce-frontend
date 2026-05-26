@@ -71,7 +71,6 @@ interface GroupSocketCallbacks {
 export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSocketCallbacks = {}) {
   const qc = useQueryClient();
   const {
-    addGroupMessage,
     recallGroupMessage,
     updateGroupReactions,
     setGroupTyping,

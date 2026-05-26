@@ -1,6 +1,6 @@
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { AlertCircle } from 'lucide-react';
-import React, { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useImperativeHandle } from 'react';
 
 export interface StripePaymentFormRef {
   confirmPayment: (secret: string) => Promise<void>;

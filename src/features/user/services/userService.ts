@@ -9,6 +9,12 @@ export interface UserProfile {
   // email & role không có trong user-service — lấy từ authStore (auth-service)
   email?: string;
   role?: 'USER' | 'SELLER' | 'ADMIN';
+  status?: string;
+  accountStatus?: string;
+  banned?: boolean;
+  muted?: boolean;
+  muteUntil?: string;
+  mutedUntil?: string;
 }
 
 export interface UpdateProfilePayload {

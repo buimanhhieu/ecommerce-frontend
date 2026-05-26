@@ -77,11 +77,11 @@ export default function AdminUsersPage() {
     onError: (err: any) => message.error(err?.response?.data?.message || 'Lỗi'),
   });
 
-  const statusMutation = useMutation({
-    mutationFn: ({ userId, status, reason }: { userId: string; status: string; reason?: string }) =>
-      adminService.updateUserStatus(userId, status, reason),
+  const warningMutation = useMutation({
+    mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+      adminService.issueWarning(userId, reason),
     onSuccess: () => {
-      message.success('Đã cập nhật trạng thái');
+      message.success('Đã gửi cảnh cáo');
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       setStatusModal(null);
     },
@@ -89,7 +89,11 @@ export default function AdminUsersPage() {
   });
 
   const handleQuickUnban = (user: AdminUserResponse) => {
-    statusMutation.mutate({ userId: user.userId, status: 'ACTIVE' });
+    // Optionally we can keep direct unban, or it's now handled by appeals
+    adminService.updateUserStatus(user.userId, 'ACTIVE').then(() => {
+      message.success('Đã mở khóa');
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    });
   };
 
   const columns = [
@@ -181,7 +185,7 @@ export default function AdminUsersPage() {
               icon={<StopOutlined />}
               onClick={() => { setStatusModal(r); form.resetFields(); }}
             >
-              Khóa
+              Cảnh cáo
             </Button>
           )}
         </Space>
@@ -299,7 +303,7 @@ export default function AdminUsersPage() {
                   icon={<StopOutlined />}
                   onClick={() => { setStatusModal(detailUser); form.resetFields(); setDetailUser(null); }}
                 >
-                  Khóa tài khoản
+                  Cảnh cáo
                 </Button>
               )}
             </Space>
@@ -331,29 +335,29 @@ export default function AdminUsersPage() {
         </Form>
       </Modal>
 
-      {/* Ban Modal */}
+      {/* Warning Modal */}
       <Modal
         open={!!statusModal}
         title={
           <Space>
             <StopOutlined style={{ color: '#ff4d4f' }} />
-            {`Khóa tài khoản: ${statusModal?.name}`}
+            {`Cảnh cáo người dùng: ${statusModal?.name}`}
           </Space>
         }
         onCancel={() => setStatusModal(null)}
         onOk={() =>
           form.validateFields().then(({ reason }) => {
-            if (statusModal) statusMutation.mutate({ userId: statusModal.userId, status: 'BANNED', reason });
+            if (statusModal) warningMutation.mutate({ userId: statusModal.userId, reason });
           })
         }
-        okButtonProps={{ loading: statusMutation.isPending, danger: true }}
-        okText="Xác nhận khóa"
+        okButtonProps={{ loading: warningMutation.isPending, danger: true }}
+        okText="Gửi cảnh cáo"
       >
         <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
           <Form.Item
             name="reason"
-            label="Lý do khóa tài khoản"
-            rules={[{ required: true, message: 'Nhập lý do khóa' }]}
+            label="Lý do cảnh cáo"
+            rules={[{ required: true, message: 'Nhập lý do cảnh cáo' }]}
           >
             <Input.TextArea rows={3} placeholder="Vi phạm điều khoản sử dụng..." />
           </Form.Item>
