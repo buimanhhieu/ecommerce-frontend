@@ -28,10 +28,16 @@ export function useProfile() {
   useEffect(() => {
     const data = query.data;
     if (!data) return;
-    const patch: Partial<Record<string, string>> = {};
+    const patch: Partial<any> = {};
     if (data.avatarUrl) patch.avatarUrl = data.avatarUrl;
     if (data.fullName) patch.fullName = data.fullName;
     if (data.phone) patch.phone = data.phone;
+    if (data.status) patch.status = data.status;
+    if (data.accountStatus) patch.accountStatus = data.accountStatus;
+    if (data.banned !== undefined) patch.banned = data.banned;
+    if (data.muted !== undefined) patch.muted = data.muted;
+    if (data.muteUntil) patch.muteUntil = data.muteUntil;
+    if (data.mutedUntil) patch.mutedUntil = data.mutedUntil;
     if (Object.keys(patch).length) updateUser(patch);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query.data]);

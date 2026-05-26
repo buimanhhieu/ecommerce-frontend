@@ -1,9 +1,11 @@
-import { Store, MessageCircle, Plus, Check, X } from 'lucide-react';
+import { useState } from 'react';
+import { Store, MessageCircle, Plus, Check, X, Flag } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { ShopInfo } from '../types';
 import { useAuthStore } from '@/stores/authStore';
 import { useFollowShop, useUnfollowShop } from '../hooks/useShop';
 import { toast } from 'sonner';
+import ReportShopModal from './ReportShopModal';
 
 interface Props {
   shop: ShopInfo;
@@ -26,6 +28,15 @@ export default function ShopHeader({ shop, productCount }: Props) {
   const followMut = useFollowShop(shop.sellerId);
   const unfollowMut = useUnfollowShop(shop.sellerId);
   const isSelf = user?.id === shop.sellerId;
+  const [isReportOpen, setIsReportOpen] = useState(false);
+
+  const handleReportClick = () => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    setIsReportOpen(true);
+  };
 
   const handleFollow = () => {
     if (!isAuthenticated) {
@@ -97,6 +108,12 @@ export default function ShopHeader({ shop, productCount }: Props) {
                 >
                   <MessageCircle className="h-3.5 w-3.5" /> Chat
                 </button>
+                <button
+                  onClick={handleReportClick}
+                  className="flex items-center gap-1 rounded-md border border-red-400 bg-red-500/20 px-4 py-1.5 text-xs font-semibold uppercase backdrop-blur-sm transition hover:bg-red-500/40 text-white"
+                >
+                  <Flag className="h-3.5 w-3.5" /> Tố cáo
+                </button>
               </div>
             )}
           </div>
@@ -110,6 +127,14 @@ export default function ShopHeader({ shop, productCount }: Props) {
           <Stat label="Tham Gia" value={joinedYears(shop.joinedAt)} />
         </div>
       </div>
+
+      {isReportOpen && (
+        <ReportShopModal
+          sellerId={shop.sellerId}
+          shopName={shop.shopName}
+          onClose={() => setIsReportOpen(false)}
+        />
+      )}
     </div>
   );
 }

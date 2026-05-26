@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, CreditCard, Landmark, Trash2, CheckCircle2, ArrowLeft, X, Search, User, MapPin, RefreshCw, ChevronDown, Check } from 'lucide-react';
+import { Plus, CreditCard, Landmark, Trash2, CheckCircle2, ArrowLeft, Search, User, MapPin, RefreshCw, ChevronDown, Check } from 'lucide-react';
 import { useBankAccounts, useAddBankAccount, useDeleteBankAccount, useCreditCards, useDeleteCreditCard, useSendBankOtp } from '../hooks/useUser';
 import { formatUpperCaseNoAccents } from '../../../utils/format';
 

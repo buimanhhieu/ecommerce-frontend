@@ -68,6 +68,7 @@ export function useCreateConversation() {
 
 export function useSendMessage() {
   const qc = useQueryClient();
+  const updateUser = useAuthStore((s) => s.updateUser);
   return useMutation({
     mutationFn: ({
       conversationId,
@@ -82,7 +83,35 @@ export function useSendMessage() {
       qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       qc.invalidateQueries({ queryKey: ['chat', 'messages', conversationId] });
     },
-    onError: () => toast.error('Không thể gửi tin nhắn.'),
+    onError: (error: any) => {
+      const status = error?.response?.status;
+      const data = error?.response?.data || {};
+      const errMessage = data?.message || data?.error || '';
+
+      const isMutedError = errMessage === 'MUTED' || errMessage?.toLowerCase().includes('cấm chat') || data?.muted || data?.muteUntil || data?.mutedUntil;
+
+      if (isMutedError) {
+        const until = data?.mutedUntil || data?.muteUntil || data?.time || '';
+        const formattedTime = until ? new Date(until).toLocaleString('vi-VN') : 'một thời gian';
+        toast.error(`Bạn đang bị hạn chế chat đến ${formattedTime}`);
+        updateUser({
+          muted: true,
+          muteUntil: until || new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+          mutedUntil: until || new Date(Date.now() + 24 * 3600 * 1000).toISOString()
+        });
+      } else if (errMessage && errMessage.includes('người nhận')) {
+        toast.error(errMessage);
+      } else if (status === 403 || errMessage === 'ACCOUNT_BANNED' || data?.accountStatus === 'BANNED' || data?.banned) {
+        toast.error('Tài khoản của bạn đã bị khóa vĩnh viễn.');
+        updateUser({
+          banned: true,
+          accountStatus: 'BANNED',
+          status: 'BANNED'
+        });
+      } else {
+        toast.error(errMessage || 'Không thể gửi tin nhắn.');
+      }
+    },
   });
 }
 
@@ -131,5 +160,36 @@ export function useMarkAsRead() {
       });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
+  });
+}
+
+export function useReportConversation() {
+  return useMutation({
+    mutationFn: ({
+      conversationId,
+      reason,
+      description,
+      evidenceMessageIds,
+      evidenceImages,
+    }: {
+      conversationId: string;
+      reason: string;
+      description: string;
+      evidenceMessageIds: string[];
+      evidenceImages?: string[];
+    }) =>
+      chatService.reportConversation(conversationId, {
+        reason,
+        description,
+        evidenceMessageIds,
+        evidenceImages,
+      }),
+    onSuccess: () => {
+      toast.success('Báo cáo của bạn đã được gửi thành công.');
+    },
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : 'Lỗi khi gửi báo cáo.';
+      toast.error(message);
+    },
   });
 }

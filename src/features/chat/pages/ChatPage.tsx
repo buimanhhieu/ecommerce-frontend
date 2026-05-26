@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
@@ -15,6 +15,7 @@ import { chatService } from '../services/chatService';
 import { faqService } from '../services/faqService';
 import { useShopFaqs } from '../hooks/useFaq';
 import { userService } from '@/features/user/services/userService';
+import { useProfile } from '@/features/user/hooks/useUser';
 import FaqMenuPanel from '../components/FaqMenuPanel';
 import SellerFaqSettingsPanel from '../components/SellerFaqSettingsPanel';
 import AiChatPanel from '@/features/ai/components/AiChatPanel';
@@ -24,6 +25,7 @@ import GroupChatWindow from '../components/GroupChatWindow';
 import MessageBubble from '../components/MessageBubble';
 import ChatInput from '../components/ChatInput';
 import ForwardModal from '../components/ForwardModal';
+import ReportConversationModal from '../components/ReportConversationModal';
 import InvoiceModal from '../components/InvoiceModal';
 import SendVoucherModal from '../components/SendVoucherModal';
 import UserProfilePanel from '../components/UserProfilePanel';
@@ -75,6 +77,33 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, isAuthenticated } = useAuthStore();
+  
+  useProfile();
+
+  const isBanned = useMemo(() => {
+    return !!(user?.banned || user?.accountStatus === 'BANNED' || user?.status === 'BANNED');
+  }, [user]);
+
+  const isMuted = useMemo(() => {
+    if (user?.muted) return true;
+    const until = user?.mutedUntil || user?.muteUntil;
+    if (until) {
+      return new Date(until) > new Date();
+    }
+    return false;
+  }, [user]);
+
+  const formattedMuteUntil = useMemo(() => {
+    const until = user?.mutedUntil || user?.muteUntil;
+    if (until) {
+      try {
+        return new Date(until).toLocaleString('vi-VN');
+      } catch {
+        return 'một thời gian';
+      }
+    }
+    return 'một thời gian';
+  }, [user]);
   const {
     activeConversationId, setActiveConversation,
     messages, typingUsers, readState, presenceByUserId,
@@ -95,6 +124,7 @@ export default function ChatPage() {
 
   // Modal states
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  const [reportTargetMessage, setReportTargetMessage] = useState<Message | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
@@ -391,6 +421,10 @@ export default function ChatPage() {
       type: message.type,
       content: message.content,
     });
+  }, []);
+
+  const handleReport = useCallback((message: Message) => {
+    setReportTargetMessage(message);
   }, []);
 
   const handleSendInvoice = useCallback((content: string) => {
@@ -885,7 +919,7 @@ export default function ChatPage() {
                         ref={(el) => { msgRefs.current[msg.id] = el; }}
                         className={currentMatchId === msg.id ? 'ring-2 ring-orange-300 ring-offset-1 rounded-2xl' : ''}
                       >
-                        <MessageBubble
+                       <MessageBubble
                           message={msg}
                           isMine={msg.senderId === user?.id}
                           searchQuery={showMsgSearch ? msgSearchQuery : ''}
@@ -895,6 +929,7 @@ export default function ChatPage() {
                           onForward={setForwardMsg}
                           onReact={handleReact}
                           onAcceptFriendRequest={(convId) => acceptFriendRequest.mutate(convId)}
+                          onReport={handleReport}
                         />
                       </div>
                     ))}
@@ -973,18 +1008,28 @@ export default function ChatPage() {
             )}
 
             {/* Input */}
-            <ChatInput
-              onSend={handleSend}
-              onUploadFile={handleUploadFile}
-              onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
-              onOpenInvoice={() => setShowInvoiceModal(true)}
-              onOpenVoucher={
-                isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
-                  ? () => setShowVoucherModal(true)
-                  : undefined
-              }
-              disabled={sendMessage.isPending}
-            />
+            {isBanned ? (
+              <div className="border-t border-gray-200 bg-red-50 px-4 py-6 text-center text-red-600 font-semibold text-sm">
+                Tài khoản của bạn đã bị khóa vĩnh viễn.
+              </div>
+            ) : isMuted ? (
+              <div className="border-t border-gray-200 bg-orange-50 px-4 py-6 text-center text-orange-600 font-semibold text-sm">
+                Bạn đang bị hạn chế chat đến {formattedMuteUntil}
+              </div>
+            ) : (
+              <ChatInput
+                onSend={handleSend}
+                onUploadFile={handleUploadFile}
+                onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
+                onOpenInvoice={() => setShowInvoiceModal(true)}
+                onOpenVoucher={
+                  isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
+                    ? () => setShowVoucherModal(true)
+                    : undefined
+                }
+                disabled={sendMessage.isPending}
+              />
+            )}
           </>
         ) : (
           !activeGroupId && !aiActive && (
@@ -1026,6 +1071,15 @@ export default function ChatPage() {
           isSeller={isSeller}
           onForward={handleForward}
           onClose={() => setForwardMsg(null)}
+        />
+      )}
+
+      {/* Report Conversation Modal */}
+      {reportTargetMessage && activeConversationId && (
+        <ReportConversationModal
+          conversationId={activeConversationId}
+          targetMessage={reportTargetMessage}
+          onClose={() => setReportTargetMessage(null)}
         />
       )}
 

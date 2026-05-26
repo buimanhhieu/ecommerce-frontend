@@ -1,6 +1,33 @@
 import api from '@/lib/axios';
 import type { SellerApplicationResponse } from '@/features/user/services/sellerApplicationService';
 
+export interface ChatReportItem {
+  id: string;
+  reporterId: string;
+  reportedUserId: string;
+  conversationId: string;
+  reason: string;
+  description: string;
+  status: string;
+  adminNote?: string;
+  moderationAction?: string;
+  resolvedAt?: string;
+  rejectedAt?: string;
+  violationCount: number;
+  banned: boolean;
+  createdAt: string;
+  updatedAt?: string;
+  evidenceMessages?: EvidenceMessageSnapshot[];
+  evidenceImages?: string[];
+}
+
+export interface EvidenceMessageSnapshot {
+  messageId: string;
+  senderId: string;
+  text: string;
+  timestamp: string;
+}
+
 export interface AdminProductResponse {
   id: string;
   name: string;
@@ -234,4 +261,67 @@ export const adminService = {
 
   deleteCategoryAttribute: (categoryId: string, attributeId: string) =>
     api.delete(`/api/products/categories/${categoryId}/attributes/${attributeId}`).then((r) => r.data),
+
+  // Chat reports management
+  getReports: (status?: string): Promise<ChatReportItem[]> =>
+    api.get('/api/chat/admin/reports', { params: { status } }).then((r) => {
+      let rawList: any[] = [];
+      if (r.data && Array.isArray(r.data.data)) {
+        rawList = r.data.data;
+      } else if (Array.isArray(r.data)) {
+        rawList = r.data;
+      } else if (r.data && Array.isArray(r.data.content)) {
+        rawList = r.data.content;
+      }
+
+      return rawList.map((item: any) => ({
+        id: item.reportId || item.id || '',
+        reporterId: item.reporterId || '',
+        reportedUserId: item.reportedUserId || '',
+        conversationId: item.conversationId || '',
+        reason: (item.reason || 'OTHER').toUpperCase(),
+        description: item.description || '',
+        status: item.status || 'PENDING',
+        adminNote: item.adminNote || '',
+        moderationAction: item.moderationAction || item.action || '',
+        resolvedAt: item.resolvedAt || (item.status === 'RESOLVED' ? item.updatedAt : ''),
+        rejectedAt: item.rejectedAt || (item.status === 'REJECTED' ? item.updatedAt : ''),
+        violationCount: item.violationCount ?? item.violations ?? 0,
+        banned: !!(item.banned ?? item.reportedUserBanned ?? false),
+        createdAt: item.createdAt || '',
+        updatedAt: item.updatedAt || '',
+        evidenceMessages: item.evidence || item.evidenceMessages || [],
+        evidenceImages: item.evidenceImages || [],
+      }));
+    }),
+
+  getReportDetail: (id: string): Promise<ChatReportItem> =>
+    api.get(`/api/chat/admin/reports/${id}`).then((r) => {
+      const data = r.data?.data || r.data;
+      if (data) {
+        return {
+          id: data.reportId || data.id || '',
+          reporterId: data.reporterId || '',
+          reportedUserId: data.reportedUserId || '',
+          conversationId: data.conversationId || '',
+          reason: (data.reason || 'OTHER').toUpperCase(),
+          description: data.description || '',
+          status: data.status || 'PENDING',
+          adminNote: data.adminNote || '',
+          moderationAction: data.moderationAction || data.action || '',
+          resolvedAt: data.resolvedAt || (data.status === 'RESOLVED' ? data.updatedAt : ''),
+          rejectedAt: data.rejectedAt || (data.status === 'REJECTED' ? data.updatedAt : ''),
+          violationCount: data.violationCount ?? data.violations ?? 0,
+          banned: !!(data.banned ?? data.reportedUserBanned ?? false),
+          createdAt: data.createdAt || '',
+          updatedAt: data.updatedAt || '',
+          evidenceMessages: data.evidence || data.evidenceMessages || [],
+          evidenceImages: data.evidenceImages || [],
+        };
+      }
+      return data;
+    }),
+
+  updateReportStatus: (id: string, status: 'RESOLVED' | 'REJECTED', adminNote?: string, action?: string): Promise<any> =>
+    api.patch(`/api/chat/admin/reports/${id}`, { status, adminNote, action }).then((r) => r.data),
 };
