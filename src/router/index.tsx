@@ -54,6 +54,7 @@ const AdminProductsPage = lazy(() => import('@/features/admin/pages/AdminProduct
 const AdminRevenuePage = lazy(() => import('@/features/admin/pages/AdminRevenuePage'));
 const AdminCategoriesPage = lazy(() => import('@/features/admin/pages/AdminCategoriesPage'));
 const AdminWalletPage = lazy(() => import('@/features/admin/pages/AdminWalletPage'));
+const AdminWalletHistoryPage = lazy(() => import('@/features/admin/pages/AdminWalletHistoryPage'));
 const AdminReportsPage = lazy(() => import('@/features/admin/pages/AdminReportsPage'));
 const AdminAppealsPage = lazy(() => import('@/features/admin/pages/AdminAppealsPage'));
 const SellerApplicationPage = lazy(() => import('@/features/user/pages/SellerApplicationPage'));
@@ -132,6 +133,7 @@ export default function AppRoutes() {
             <Route path="/admin/categories" element={<AdminCategoriesPage />} />
             <Route path="/admin/revenue" element={<AdminRevenuePage />} />
             <Route path="/admin/wallet" element={<AdminWalletPage />} />
+            <Route path="/admin/wallet/transactions" element={<AdminWalletHistoryPage />} />
             <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
             <Route path="/admin/ads" element={<AdminAdsPage />} />
             <Route path="/admin/reports" element={<AdminReportsPage />} />

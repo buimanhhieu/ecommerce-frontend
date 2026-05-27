@@ -13,6 +13,7 @@ import {
   AppstoreOutlined,
   NotificationOutlined,
   WalletOutlined,
+  HistoryOutlined,
   AlertOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
@@ -30,6 +31,7 @@ const menuItems = [
   { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
   { key: '/admin/revenue', icon: <DollarOutlined />, label: 'Doanh thu sàn' },
   { key: '/admin/wallet', icon: <WalletOutlined />, label: 'Quản lý Ví' },
+  { key: '/admin/wallet/transactions', icon: <HistoryOutlined />, label: 'Sao kê Ví' },
   { key: '/admin/ads', icon: <NotificationOutlined />, label: 'Duyệt quảng cáo' },
   { key: '/admin/reports', icon: <AlertOutlined />, label: 'Báo cáo Chat' },
   { key: '/admin/audit-log', icon: <AuditOutlined />, label: 'Audit Log' },

@@ -28,6 +28,42 @@ function timeAgo(ts?: string | number): string {
   return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 }
 
+function formatLastMessage(msg?: any): string {
+  if (!msg) return 'Bắt đầu cuộc trò chuyện';
+  
+  let text = msg;
+  // Nếu msg là object (như { content: "..." })
+  if (typeof msg === 'object' && msg !== null) {
+    text = msg.content || JSON.stringify(msg);
+  }
+
+  if (typeof text !== 'string') return String(text);
+
+  // Fallback: Backend có thể cắt ngắn chuỗi JSON (truncate) nên JSON.parse sẽ lỗi.
+  // Dùng string match để nhận diện các payload đặc biệt.
+  const lowerText = text.toLowerCase();
+  if (text.startsWith('{"id":') || text.includes('"productid":') || text.includes('"price":')) return '[Sản phẩm]';
+  if (text.includes('"voucherid":')) return '[Voucher]';
+  if (text.includes('"orderid":')) return '[Hóa đơn]';
+  if (text.includes('"calltype":')) return '[Cuộc gọi]';
+
+  try {
+    let data = JSON.parse(text);
+    // Xử lý trường hợp bị stringify 2 lần
+    if (typeof data === 'string') {
+      data = JSON.parse(data);
+    }
+    if (data && typeof data === 'object') {
+      if (data.id || data.productId) return '[Sản phẩm]';
+      if (data.voucherId) return '[Voucher]';
+      if (data.orderId) return '[Hóa đơn]';
+      if (data.callType) return '[Cuộc gọi]';
+    }
+  } catch (e) {}
+  
+  return text;
+}
+
 const ConversationItem: React.FC<Props> = ({
   conversation,
   isActive,
@@ -84,7 +120,7 @@ const ConversationItem: React.FC<Props> = ({
         </div>
         <div className="flex items-center justify-between gap-1 mt-0.5">
           <p className="text-xs text-gray-500 truncate">
-            {conversation.lastMessage || 'Bắt đầu cuộc trò chuyện'}
+            {formatLastMessage(conversation.lastMessage)}
           </p>
           {unread > 0 && (
             <span className="shrink-0 h-5 min-w-5 px-1 rounded-full bg-orange-500 text-white text-[10px] flex items-center justify-center font-bold">
