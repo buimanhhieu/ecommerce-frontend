@@ -1,6 +1,6 @@
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard } from 'lucide-react';
+import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard, Store } from 'lucide-react';
 import PaymentMethodsPage from './PaymentMethodsPage';
 import {
   useProfile,
@@ -15,6 +15,8 @@ import {
 import { Address, AddressPayload } from '../services/userService';
 import { useAuthStore } from '@/stores/authStore';
 import LocationSelector from '../components/LocationSelector';
+import { useFollowedShops, useUnfollowShopGeneral } from '@/features/shop/hooks/useShop';
+import { toast } from 'sonner';
 
 type Tab = 'profile' | 'payment' | 'addresses' | 'password';
 
@@ -24,6 +26,17 @@ const TABS: { id: Tab; label: string; icon: any }[] = [
   { id: 'addresses', label: 'Địa chỉ của tôi', icon: MapPin },
   { id: 'password', label: 'Đổi mật khẩu', icon: Lock },
 ];
+
+function joinedYears(joinedAt: string): string {
+  if (!joinedAt) return 'Mới tham gia';
+  const joined = new Date(joinedAt);
+  const now = new Date();
+  const months = (now.getFullYear() - joined.getFullYear()) * 12 + (now.getMonth() - joined.getMonth());
+  if (months < 1) return 'Mới tham gia';
+  if (months < 12) return `${months} tháng trước`;
+  const years = Math.floor(months / 12);
+  return `${years} năm trước`;
+}
 
 const EMPTY_ADDRESS: AddressPayload = {
   receiverName: '',
@@ -38,6 +51,7 @@ const EMPTY_ADDRESS: AddressPayload = {
 export default function ProfilePage() {
   const location = useLocation();
   const [activeTab, setActiveTab] = useState<Tab>((location.state as any)?.tab || 'profile');
+  const [isFollowedShopsOpen, setIsFollowedShopsOpen] = useState(false);
   const { user } = useAuthStore();
   const navigate = useNavigate();
 
@@ -125,6 +139,21 @@ export default function ProfilePage() {
   const [showPw, setShowPw] = useState({ old: false, new: false, confirm: false });
   const [pwError, setPwError] = useState('');
 
+  // ─── Followed Shops ──────────────────────────────────────────────
+  const { data: followedShops, isLoading: followedShopsLoading } = useFollowedShops();
+  const unfollowMutation = useUnfollowShopGeneral();
+
+  const handleUnfollowShop = (sellerId: string, shopName: string) => {
+    unfollowMutation.mutate(sellerId, {
+      onSuccess: () => {
+        toast.success(`Đã bỏ theo dõi shop ${shopName}`);
+      },
+      onError: () => {
+        toast.error('Có lỗi xảy ra khi bỏ theo dõi shop');
+      }
+    });
+  };
+
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pwForm.newPassword !== pwForm.confirmNewPassword) {
@@ -153,37 +182,52 @@ export default function ProfilePage() {
         {/* ── Hero Card ── */}
         <div className="relative mb-8 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 p-8 text-white shadow-xl shadow-orange-200/50 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.15),transparent)]" />
-          <div className="relative flex items-center gap-6">
-            <div className="relative group">
-              <div className="w-20 h-20 rounded-2xl border-4 border-white/40 shadow-lg overflow-hidden bg-white/20 flex items-center justify-center">
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-3xl font-bold text-white">{avatarInitial}</span>
-                )}
+          <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+            <div className="flex items-center gap-6">
+              <div className="relative group">
+                <div className="w-20 h-20 rounded-2xl border-4 border-white/40 shadow-lg overflow-hidden bg-white/20 flex items-center justify-center">
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-3xl font-bold text-white">{avatarInitial}</span>
+                  )}
+                </div>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadAvatar.isPending}
+                  className="absolute inset-0 rounded-2xl bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  aria-label="Thay ảnh đại diện"
+                >
+                  {uploadAvatar.isPending ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Camera className="w-5 h-5 text-white" />
+                  )}
+                </button>
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
               </div>
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadAvatar.isPending}
-                className="absolute inset-0 rounded-2xl bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                aria-label="Thay ảnh đại diện"
-              >
-                {uploadAvatar.isPending ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Camera className="w-5 h-5 text-white" />
-                )}
-              </button>
-              <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+
+              <div>
+                <p className="text-xs font-medium text-white/60 uppercase tracking-widest mb-0.5">Tài khoản</p>
+                <h1 className="text-2xl font-bold">{displayName}</h1>
+                <p className="text-white/80 text-sm mt-0.5">{profile?.email || user?.email}</p>
+                <span className="mt-2 inline-block rounded-full bg-white/20 px-3 py-0.5 text-xs font-semibold tracking-wider backdrop-blur-sm">
+                  {profile?.role || user?.role || 'USER'}
+                </span>
+              </div>
             </div>
 
-            <div>
-              <p className="text-xs font-medium text-white/60 uppercase tracking-widest mb-0.5">Tài khoản</p>
-              <h1 className="text-2xl font-bold">{displayName}</h1>
-              <p className="text-white/80 text-sm mt-0.5">{profile?.email || user?.email}</p>
-              <span className="mt-2 inline-block rounded-full bg-white/20 px-3 py-0.5 text-xs font-semibold tracking-wider backdrop-blur-sm">
-                {profile?.role || user?.role || 'USER'}
-              </span>
+            {/* Right side: Following shop count */}
+            <div className="shrink-0 flex items-center justify-start sm:justify-end">
+              <button
+                onClick={() => setIsFollowedShopsOpen(true)}
+                className="flex items-center gap-2 text-white/90 hover:text-white transition-colors cursor-pointer text-left focus:outline-none"
+              >
+                <span className="text-white/80 text-sm font-medium">Đang theo dõi:</span>
+                <span className="font-bold text-white bg-white/10 hover:bg-white/25 px-2.5 py-0.5 rounded-md transition-colors text-sm">
+                  {followedShopsLoading ? '...' : (followedShops?.length || 0)}
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -533,6 +577,106 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* ── Followed Shops Modal ── */}
+      {isFollowedShopsOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
+              <div className="flex items-center gap-2">
+                <Store className="w-5 h-5 text-orange-500" />
+                <h2 className="text-lg font-bold text-gray-900">Shop đã theo dõi</h2>
+              </div>
+              <button
+                onClick={() => setIsFollowedShopsOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none"
+                aria-label="Đóng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {followedShopsLoading ? (
+                <div className="space-y-3 animate-pulse">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-16 bg-gray-100 rounded-xl" />
+                  ))}
+                </div>
+              ) : !followedShops || followedShops.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-12 h-12 rounded-full bg-orange-50 flex items-center justify-center mb-3">
+                    <Store className="w-6 h-6 text-orange-400" />
+                  </div>
+                  <p className="text-gray-600 font-semibold">Chưa theo dõi shop nào</p>
+                  <p className="text-xs text-gray-400 mt-1 max-w-xs">
+                    Khám phá sản phẩm và theo dõi các shop yêu thích để nhận thông tin ưu đãi nhanh nhất!
+                  </p>
+                  <button
+                    onClick={() => {
+                      setIsFollowedShopsOpen(false);
+                      navigate('/products');
+                    }}
+                    className="mt-5 rounded-lg bg-orange-500 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-orange-600 transition-all focus:outline-none"
+                  >
+                    Khám phá ngay
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {followedShops.map((shop) => (
+                    <div
+                      key={shop.sellerId}
+                      className="flex items-center justify-between gap-4 p-3 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-orange-50/10 hover:border-orange-100 transition-all group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-11 h-11 rounded-full overflow-hidden border border-gray-200 bg-white flex items-center justify-center shrink-0">
+                          {shop.avatarUrl ? (
+                            <img src={shop.avatarUrl} alt={shop.shopName} className="w-full h-full object-cover" />
+                          ) : (
+                            <Store className="w-5 h-5 text-gray-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-sm text-gray-900 truncate group-hover:text-orange-600 transition-colors">
+                            {shop.shopName}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-0.5 text-2xs text-gray-400">
+                            <span>{shop.followerCount} người theo dõi</span>
+                            <span>•</span>
+                            <span>Tham gia {joinedYears(shop.joinedAt)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => {
+                            setIsFollowedShopsOpen(false);
+                            navigate(`/shop/${shop.sellerId}`);
+                          }}
+                          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-2xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors focus:outline-none"
+                        >
+                          Xem Shop
+                        </button>
+                        <button
+                          onClick={() => handleUnfollowShop(shop.sellerId, shop.shopName)}
+                          disabled={unfollowMutation.isPending}
+                          className="rounded-lg border border-red-100 bg-red-50 px-2.5 py-1.5 text-2xs font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50 transition-colors focus:outline-none"
+                        >
+                          Bỏ theo dõi
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

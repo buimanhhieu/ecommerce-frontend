@@ -129,6 +129,7 @@ export default function ChatPage() {
   const [showVoucherModal, setShowVoucherModal] = useState(false);
   const [showFindFriendModal, setShowFindFriendModal] = useState(false);
   const [viewProfileUserId, setViewProfileUserId] = useState<string | null>(null);
+  const [showChatPolicyModal, setShowChatPolicyModal] = useState(false);
 
   // FAQ states
   const [showFaqSettings, setShowFaqSettings] = useState(false); // seller: settings panel
@@ -816,7 +817,11 @@ export default function ChatPage() {
                 >
                   <Search className="w-4 h-4" />
                 </button>
-                <button className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors">
+                <button
+                  onClick={() => setShowChatPolicyModal(true)}
+                  className="p-2 rounded-full text-gray-500 hover:bg-gray-100 transition-colors"
+                  title="Chính sách chat"
+                >
                   <Info className="w-4 h-4" />
                 </button>
                 <button
@@ -1166,6 +1171,101 @@ export default function ChatPage() {
             groupCallState.endGroupCall();
           }}
         />
+      )}
+
+      {/* Chat Policy Modal */}
+      {showChatPolicyModal && (
+        <div className="fixed inset-0 bg-black/60 z-[200] backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 shrink-0">
+              <div className="flex items-center gap-2">
+                <Info className="w-5 h-5 text-orange-500" />
+                <h2 className="text-lg font-bold text-gray-900">Quy định & Chính sách Chat</h2>
+              </div>
+              <button
+                onClick={() => setShowChatPolicyModal(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none"
+                aria-label="Đóng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Để đảm bảo môi trường giao dịch an toàn và minh bạch, vui lòng tuân thủ các quy định giao tiếp của chúng tôi dưới đây:
+              </p>
+
+              <div className="space-y-3.5">
+                <div className="flex gap-3">
+                  <div className="w-5 h-5 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 font-bold text-xs shrink-0 mt-0.5">
+                    1
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-800">Lịch sự & Tôn trọng</h4>
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                      Sử dụng từ ngữ văn minh, lịch sự. Nghiêm cấm mọi hành vi xúc phạm, quấy rối, đe dọa hoặc ngôn từ kích động thù địch.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="w-5 h-5 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 font-bold text-xs shrink-0 mt-0.5">
+                    2
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-800">Không giao dịch ngoài sàn</h4>
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                      Nghiêm cấm lôi kéo giao dịch, thanh toán bên ngoài hệ thống. Chúng tôi sẽ không thể bảo vệ quyền lợi hoặc hỗ trợ giải quyết tranh chấp đối với các đơn hàng này.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="w-5 h-5 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 font-bold text-xs shrink-0 mt-0.5">
+                    3
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-800">Bảo mật thông tin cá nhân</h4>
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                      Không chia sẻ mật khẩu, mã OTP, số thẻ tín dụng hoặc thông tin cá nhân nhạy cảm trong hội thoại chat.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="w-5 h-5 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 font-bold text-xs shrink-0 mt-0.5">
+                    4
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-800">Nội dung lành mạnh</h4>
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                      Không gửi hình ảnh đồi trụy, spam link quảng cáo, thông tin lừa đảo, hoặc các nội dung vi phạm pháp luật.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-red-50 border border-red-100 rounded-xl p-3.5 mt-2">
+                <p className="text-2xs text-red-600 font-medium leading-relaxed">
+                  <strong>⚠️ Lưu ý vi phạm:</strong> Các hành vi vi phạm chính sách sẽ bị hệ thống khóa tính năng chat tạm thời đến vĩnh viễn hoặc khóa tài khoản vĩnh viễn tùy mức độ nghiêm trọng.
+                </p>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end shrink-0">
+              <button
+                onClick={() => setShowChatPolicyModal(false)}
+                className="px-5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition-all focus:outline-none"
+              >
+                Đã hiểu quy định
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

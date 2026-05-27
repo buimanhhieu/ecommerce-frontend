@@ -10,11 +10,21 @@ export const useShop = (sellerId?: string) =>
     staleTime: 60_000,
   });
 
+export const useFollowedShops = () =>
+  useQuery({
+    queryKey: ['followed-shops'],
+    queryFn: () => shopService.listFollowedShops(),
+    staleTime: 30_000,
+  });
+
 export const useFollowShop = (sellerId: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => shopService.follow(sellerId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['shop', sellerId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['shop', sellerId] });
+      qc.invalidateQueries({ queryKey: ['followed-shops'] });
+    },
   });
 };
 
@@ -22,7 +32,21 @@ export const useUnfollowShop = (sellerId: string) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => shopService.unfollow(sellerId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['shop', sellerId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['shop', sellerId] });
+      qc.invalidateQueries({ queryKey: ['followed-shops'] });
+    },
+  });
+};
+
+export const useUnfollowShopGeneral = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sellerId: string) => shopService.unfollow(sellerId),
+    onSuccess: (_data, sellerId) => {
+      qc.invalidateQueries({ queryKey: ['shop', sellerId] });
+      qc.invalidateQueries({ queryKey: ['followed-shops'] });
+    },
   });
 };
 
