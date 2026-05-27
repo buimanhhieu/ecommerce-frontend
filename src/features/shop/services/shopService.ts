@@ -21,6 +21,9 @@ export const shopService = {
   getFollowStatus: (sellerId: string) =>
     api.get<FollowStatus>(`/api/users/shops/${sellerId}/follow-status`).then((r) => r.data),
 
+  listFollowedShops: () =>
+    api.get<ShopInfo[]>(`/api/users/shops/followed`).then((r) => r.data),
+
   listShopCategories: (sellerId: string) =>
     api.get<ShopCategory[]>(`/api/products/shop-categories/seller/${sellerId}`).then((r) => r.data),
 

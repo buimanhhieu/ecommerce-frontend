@@ -52,7 +52,7 @@ export default function ProductListPage() {
 
   const { data: sellerResults } = useSellerSearch(filters.keyword);
 
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
   const serverAddToCart = useAddToCart();
   const navigate = useNavigate();
 
@@ -67,16 +67,36 @@ export default function ProductListPage() {
         navigate(`/products/${product.id}`);
         return;
       }
-      serverAddToCart.mutate({
-        productId: product.id,
-        name: product.name,
-        image: product.images?.[0] || null,
-        price: product.price,
-        quantity: 1,
-        sellerId: product.sellerId,
-      });
+      serverAddToCart.mutate(
+        {
+          productId: product.id,
+          name: product.name,
+          image: product.images?.[0] || null,
+          price: product.price,
+          quantity: 1,
+          sellerId: product.sellerId,
+        },
+        {
+          onSuccess: () => {
+            const userId = user?.id || 'guest';
+            const justAddedKey = `cart_just_added_${userId}`;
+            let list = [];
+            try {
+              const existing = localStorage.getItem(justAddedKey);
+              list = existing ? JSON.parse(existing) : [];
+            } catch (e) {
+              console.error(e);
+            }
+            list.push({
+              productId: product.id,
+              variantId: null,
+            });
+            localStorage.setItem(justAddedKey, JSON.stringify(list));
+          },
+        }
+      );
     },
-    [isAuthenticated, serverAddToCart, navigate]
+    [isAuthenticated, user, serverAddToCart, navigate]
   );
 
   const handleFilter = useCallback(

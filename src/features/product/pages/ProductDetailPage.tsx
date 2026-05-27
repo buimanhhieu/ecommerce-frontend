@@ -5,6 +5,7 @@ import { useCategories, useCategoryAttributes } from '@/features/product/hooks/u
 import { useShop, useShopVouchers, useSaveVoucher, useUnsaveVoucher } from '@/features/shop/hooks/useShop';
 import { useAuthStore } from '@/stores/authStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
+import { cartService } from '@/features/cart/services/cartService';
 import RatingStars from '@/components/common/RatingStars';
 import VoucherCard from '@/features/shop/components/VoucherCard';
 import { formatPrice, formatDate } from '@/utils/format';
@@ -39,7 +40,7 @@ export default function ProductDetailPage() {
   const { data: sellerProducts } = useProducts({ sellerId: product?.sellerId, size: 1 });
   const saveVoucher = useSaveVoucher(product?.sellerId);
   const unsaveVoucher = useUnsaveVoucher(product?.sellerId);
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
   const location = useLocation();
   const serverAddToCart = useAddToCart();
 
@@ -103,16 +104,108 @@ if (isLoading) {
     const variantLabel = selectedVariant
       ? [selectedVariant.color, selectedVariant.size].filter(Boolean).join(' ').trim()
       : undefined;
-    serverAddToCart.mutate({
-      productId: product.id,
-      name: product.name,
-      image: product.images?.[0] || null,
-      price: effectivePrice,
-      quantity,
-      variantId: selectedVariant?.id,
-      variantName: variantLabel || undefined,
-      sellerId: product.sellerId,
-    });
+    
+    serverAddToCart.mutate(
+      {
+        productId: product.id,
+        name: product.name,
+        image: product.images?.[0] || null,
+        price: effectivePrice,
+        quantity,
+        variantId: selectedVariant?.id,
+        variantName: variantLabel || undefined,
+        sellerId: product.sellerId,
+      },
+      {
+        onSuccess: () => {
+          const userId = user?.id || 'guest';
+          const justAddedKey = `cart_just_added_${userId}`;
+          let list = [];
+          try {
+            const existing = localStorage.getItem(justAddedKey);
+            list = existing ? JSON.parse(existing) : [];
+          } catch (e) {
+            console.error(e);
+          }
+          const newItem = {
+            productId: product.id,
+            variantId: selectedVariant?.id || null,
+          };
+          list.push(newItem);
+          localStorage.setItem(justAddedKey, JSON.stringify(list));
+        },
+      }
+    );
+  };
+
+  const handleBuyNow = () => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+    if (hasVariants && !selectedVariant) {
+      toast.error('Vui lòng chọn phân loại sản phẩm trước khi mua');
+      return;
+    }
+    const variantLabel = selectedVariant
+      ? [selectedVariant.color, selectedVariant.size].filter(Boolean).join(' ').trim()
+      : undefined;
+    serverAddToCart.mutate(
+      {
+        productId: product.id,
+        name: product.name,
+        image: product.images?.[0] || null,
+        price: effectivePrice,
+        quantity,
+        variantId: selectedVariant?.id,
+        variantName: variantLabel || undefined,
+        sellerId: product.sellerId,
+      },
+      {
+        onSuccess: async () => {
+          try {
+            // Fetch updated cart to get the correct cart item ID
+            const cartData = await cartService.getCart();
+            const addedItem = cartData.data.items.find(
+              (item) =>
+                item.productId === product.id &&
+                (!selectedVariant || item.variantId === selectedVariant.id)
+            );
+            if (addedItem) {
+              // Override quantity to the currently selected quantity for Buy Now
+              const checkoutItem = {
+                ...addedItem,
+                quantity: quantity
+              };
+              navigate('/checkout', { state: { selectedItems: [checkoutItem] } });
+            } else {
+              // Fallback if not found in cart
+              navigate('/checkout', {
+                state: {
+                  selectedItems: [
+                    {
+                      id: `temp-${product.id}`,
+                      productId: product.id,
+                      variantId: selectedVariant?.id || null,
+                      variantName: variantLabel || null,
+                      name: product.name,
+                      image: product.images?.[0] || null,
+                      sellerId: product.sellerId || null,
+                      price: effectivePrice,
+                      quantity,
+                      subtotal: effectivePrice * quantity,
+                    },
+                  ],
+                },
+              });
+            }
+          } catch (error) {
+            console.error('Lỗi khi lấy thông tin giỏ hàng:', error);
+            navigate('/cart');
+          }
+        },
+      }
+    );
   };
 
   const avgRating = product?.ratingAvg ?? (reviews && reviews.length > 0
@@ -203,10 +296,10 @@ if (isLoading) {
             </div>
           )}
 
-          {/* Quantity + Add to Cart */}
+          {/* Quantity + Add to Cart + Buy Now */}
           {effectiveStock > 0 && (
-            <div className="flex items-center gap-4 pt-2">
-              <div className="flex items-center rounded-lg border border-border">
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">
+              <div className="flex items-center rounded-lg border border-border w-fit">
                 <button
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   className="px-3 py-2 text-muted-foreground hover:text-foreground transition-colors"
@@ -222,15 +315,26 @@ if (isLoading) {
                 </button>
               </div>
 
-              <button
-                onClick={handleAddToCart}
-                disabled={hasVariants && !selectedVariant}
-                title={hasVariants && !selectedVariant ? 'Vui lòng chọn phân loại' : undefined}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 py-3 text-sm font-medium text-white shadow-sm hover:bg-orange-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
-              >
-                <ShoppingCart className="h-4 w-4" />
-                Thêm vào giỏ hàng
-              </button>
+              <div className="flex flex-1 gap-3">
+                <button
+                  onClick={handleAddToCart}
+                  disabled={hasVariants && !selectedVariant}
+                  title={hasVariants && !selectedVariant ? 'Vui lòng chọn phân loại' : undefined}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-orange-500 bg-orange-50 px-4 py-3 text-sm font-medium text-orange-600 shadow-sm hover:bg-orange-100 transition-colors disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                >
+                  <ShoppingCart className="h-4 w-4" />
+                  Thêm vào giỏ hàng
+                </button>
+
+                <button
+                  onClick={handleBuyNow}
+                  disabled={hasVariants && !selectedVariant}
+                  title={hasVariants && !selectedVariant ? 'Vui lòng chọn phân loại' : undefined}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-orange-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+                >
+                  Mua ngay
+                </button>
+              </div>
             </div>
           )}
 

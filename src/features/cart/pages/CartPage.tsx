@@ -67,7 +67,8 @@ function groupBySeller(items: AnyItem[]): SellerGroup[] {
 
 export default function CartPage() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const userId = user?.id || 'guest';
   const { data: serverCart, isLoading } = useCart();
   const { items: localItems } = useCartStore();
   const updateItem = useUpdateCartItem();
@@ -80,19 +81,119 @@ export default function CartPage() {
   const groups = useMemo(() => groupBySeller(cartItems), [cartItems]);
   const allIds = useMemo(() => cartItems.map(getItemId), [cartItems]);
 
-  // Selected item IDs — all selected by default
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(allIds));
+  // Selected item IDs — load from localStorage initially if present, else empty
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => {
+    const storedUser = useAuthStore.getState().user;
+    const uid = storedUser?.id || 'guest';
+    const key = `cart_selected_ids_${uid}`;
+    const saved = localStorage.getItem(key);
+    try {
+      if (saved) {
+        return new Set(JSON.parse(saved));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return new Set<string>();
+  });
 
-  // Remove stale IDs when items are deleted; auto-select genuinely new items
+  const selectedKey = `cart_selected_ids_${userId}`;
+  const seenKey = `cart_all_item_ids_${userId}`;
+
+  // Sync selection state when cart items change (e.g., loaded from server or added/removed)
   useEffect(() => {
-    const idSet = new Set(allIds);
-    setSelectedIds((prev) => {
-      const next = new Set<string>();
-      for (const id of prev) { if (idSet.has(id)) next.add(id); }
-      for (const id of allIds) { if (!prev.has(id)) next.add(id); }
-      return next;
+    if (allIds.length === 0) {
+      setSelectedIds(new Set());
+      return;
+    }
+
+    const savedSeen = localStorage.getItem(seenKey);
+    const justAddedKey = `cart_just_added_${userId}`;
+    const savedJustAdded = localStorage.getItem(justAddedKey);
+
+    let parsedSeen: string[] = [];
+    let parsedJustAdded: { productId: string; variantId: string | null }[] = [];
+
+    try {
+      parsedSeen = savedSeen ? JSON.parse(savedSeen) : [];
+    } catch (e) {
+      console.error(e);
+    }
+    try {
+      parsedJustAdded = savedJustAdded ? JSON.parse(savedJustAdded) : [];
+    } catch (e) {
+      console.error(e);
+    }
+
+    const seenSet = new Set(parsedSeen);
+
+    // Build a map of just added items for easy lookup
+    const justAddedMap = new Map<string, Set<string | null>>();
+    parsedJustAdded.forEach((item) => {
+      if (!justAddedMap.has(item.productId)) {
+        justAddedMap.set(item.productId, new Set());
+      }
+      justAddedMap.get(item.productId)!.add(item.variantId);
     });
-  }, [allIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Track which items from parsedJustAdded were actually found in the current cart
+    const foundJustAdded = new Set<string>(); // key format: "productId:variantId"
+
+    setSelectedIds((prevSelected) => {
+      const nextSelected = new Set<string>();
+
+      allIds.forEach((id) => {
+        // Find the corresponding cart item to inspect productId and variantId
+        const item = cartItems.find((it) => getItemId(it) === id);
+        const itemProductId = item?.productId || '';
+        const itemVariantId = item?.variantId || null;
+
+        // Treat null and undefined variantId identically
+        const normalizedVariantId = itemVariantId ?? null;
+
+        const isJustAdded =
+          justAddedMap.has(itemProductId) &&
+          justAddedMap.get(itemProductId)!.has(normalizedVariantId);
+
+        if (isJustAdded) {
+          // If it was just added manually, force it to be checked
+          nextSelected.add(id);
+          foundJustAdded.add(`${itemProductId}:${normalizedVariantId}`);
+        } else if (savedSeen === null) {
+          // First time opening the cart, select all by default
+          nextSelected.add(id);
+        } else if (!seenSet.has(id)) {
+          // Genuinely new item added to the cart (never seen in cart before), select it by default
+          nextSelected.add(id);
+        } else if (prevSelected.has(id)) {
+          // Keep selected if it was checked before in state
+          nextSelected.add(id);
+        }
+      });
+
+      return nextSelected;
+    });
+
+    localStorage.setItem(seenKey, JSON.stringify(allIds));
+
+    // Only remove the found items from the cart_just_added list in localStorage
+    const remainingJustAdded = parsedJustAdded.filter(
+      (item) => !foundJustAdded.has(`${item.productId}:${item.variantId ?? null}`)
+    );
+
+    if (remainingJustAdded.length > 0) {
+      localStorage.setItem(justAddedKey, JSON.stringify(remainingJustAdded));
+    } else if (savedJustAdded) {
+      localStorage.removeItem(justAddedKey);
+    }
+  }, [allIds.join(','), seenKey, userId, cartItems]);
+
+  // Persist manual selections whenever they change
+  useEffect(() => {
+    if (allIds.length > 0) {
+      localStorage.setItem(selectedKey, JSON.stringify(Array.from(selectedIds)));
+    }
+  }, [selectedIds, selectedKey, allIds.length]);
 
   const isAllSelected = allIds.length > 0 && allIds.every((id) => selectedIds.has(id));
   const isGroupSelected = (g: SellerGroup) => g.items.every((i) => selectedIds.has(getItemId(i)));
