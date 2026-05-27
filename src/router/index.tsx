@@ -23,6 +23,10 @@ const SellerShopCategoriesPage = lazy(() => import('@/features/shop/pages/Seller
 const SellerVouchersPage = lazy(() => import('@/features/shop/pages/SellerVouchersPage'));
 const SellerWalletPage = lazy(() => import('@/features/shop/pages/SellerWalletPage'));
 const CampaignPage = lazy(() => import('@/pages/VoucherPage'));
+const PaymentCampaignPage = lazy(() => import('@/pages/PaymentCampaignPage'));
+const TrendingCampaignPage = lazy(() => import('@/pages/TrendingCampaignPage'));
+const AuthenticCampaignPage = lazy(() => import('@/pages/AuthenticCampaignPage'));
+const ExpressCampaignPage = lazy(() => import('@/pages/ExpressCampaignPage'));
 
 const CartPage = lazy(() => import('@/features/cart/pages/CartPage'));
 const CheckoutPage = lazy(() => import('@/features/order/pages/CheckoutPage'));
@@ -83,6 +87,10 @@ export default function AppRoutes() {
           <Route path="/products" element={<ProductListPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
           <Route path="/shop/:sellerId" element={<ShopPage />} />
+          <Route path="/campaigns/thanh-toan" element={<PaymentCampaignPage />} />
+          <Route path="/campaigns/gia-soc" element={<TrendingCampaignPage />} />
+          <Route path="/campaigns/chinh-hang" element={<AuthenticCampaignPage />} />
+          <Route path="/campaigns/sieu-toc" element={<ExpressCampaignPage />} />
           <Route path="/campaigns/main" element={<CampaignPage />} />
           <Route path="/campaigns/:slug" element={<CampaignPage />} />
 
