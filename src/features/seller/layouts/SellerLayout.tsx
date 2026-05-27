@@ -22,7 +22,9 @@ import {
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
 import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket';
+import { useNotifications } from '@/features/notification/hooks/useNotifications';
 import { useNotificationStore } from '@/stores/notificationStore';
+import NotificationDropdown from '@/features/notification/components/NotificationDropdown';
 import { useConversations } from '@/features/chat/hooks/useChat';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
 import { useUnreadTitle } from '@/hooks/useUnreadTitle';
@@ -47,6 +49,7 @@ function SocketMounts() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   useNotificationSocket(isAuthenticated ? user?.id : undefined);
+  useNotifications(isAuthenticated ? user?.id : undefined);
   useConversations();
   return null;
 }
@@ -168,17 +171,7 @@ export default function SellerLayout() {
 
           <div className="flex items-center gap-3">
             {/* Notification Bell */}
-            <Link
-              to="/seller"
-              className="relative p-2 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
-            >
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </Link>
+            <NotificationDropdown />
 
             {/* Avatar dropdown */}
             <div className="relative" ref={avatarRef}>
