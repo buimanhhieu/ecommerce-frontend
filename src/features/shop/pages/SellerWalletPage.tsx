@@ -1,6 +1,126 @@
 import { useState } from 'react';
-import { Wallet, ArrowUpRight, ArrowDownLeft, Clock, Building2, CheckCircle2 } from 'lucide-react';
+import { Wallet, ArrowUpRight, ArrowDownLeft, Clock, Building2, CheckCircle2, Info } from 'lucide-react';
 import { useWalletDetails, useRequestWithdrawal } from '../hooks/useWallet';
+import { useOrderById } from '@/features/order/hooks/useOrders';
+
+const formatVND = (value?: number) => {
+  if (value === undefined || value === null) return '0 ₫';
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+};
+
+const getTxnTypeStyle = (type: string) => {
+  switch (type) {
+    case 'DEPOSIT':
+    case 'ESCROW_RELEASE':
+    case 'WITHDRAWAL_REJECTED':
+      return { bg: 'bg-green-50 text-green-600', sign: '+', color: 'text-green-600' };
+    case 'WITHDRAWAL_APPROVED':
+      return { bg: 'bg-green-50 text-green-600', sign: '', color: 'text-green-600' };
+    case 'WITHDRAWAL_REQUEST':
+      return { bg: 'bg-red-50 text-red-600', sign: '-', color: 'text-red-600' };
+    default:
+      return { bg: 'bg-gray-50 text-gray-600', sign: '', color: 'text-gray-700' };
+  }
+};
+
+const getTxnTypeText = (type: string) => {
+  switch (type) {
+    case 'DEPOSIT':
+      return 'Cộng tiền đơn hàng';
+    case 'ESCROW_DEPOSIT':
+      return 'Tạm giữ tiền bán hàng';
+    case 'ESCROW_RELEASE':
+      return 'Giải phóng tiền tạm giữ';
+    case 'WITHDRAWAL_REQUEST':
+      return 'Yêu cầu rút tiền';
+    case 'WITHDRAWAL_APPROVED':
+      return 'Duyệt lệnh rút tiền thành công';
+    case 'WITHDRAWAL_REJECTED':
+      return 'Hoàn tiền lệnh rút bị từ chối';
+    default:
+      return type;
+  }
+};
+
+function TransactionItem({ txn }: { txn: any }) {
+  const { data: order } = useOrderById(txn.orderId || '');
+  const [showDetails, setShowDetails] = useState(false);
+  
+  const style = getTxnTypeStyle(txn.transactionType);
+  const isSaleTxn = txn.transactionType === 'ESCROW_DEPOSIT' || txn.transactionType === 'ESCROW_RELEASE';
+  
+  let orderName = txn.description || getTxnTypeText(txn.transactionType);
+  if (isSaleTxn && order && order.items && order.items.length > 0) {
+    const itemNames = order.items.map((i: any) => i.productName).join(', ');
+    const prefix = txn.transactionType === 'ESCROW_RELEASE' ? 'Giải phóng tiền: ' : 'Tiền bán: ';
+    orderName = prefix + itemNames;
+  }
+
+  const netAmount = Math.abs(txn.amount);
+  const grossAmount = isSaleTxn ? netAmount / 0.95 : 0;
+  const platformFee = isSaleTxn ? grossAmount * 0.05 : 0;
+
+  return (
+    <div className="flex flex-col p-4 border rounded-xl hover:border-orange-200 transition bg-white shadow-sm">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-lg ${style.bg}`}>
+            {txn.transactionType === 'WITHDRAWAL_APPROVED' ? (
+              <CheckCircle2 className="w-5 h-5 text-green-600" />
+            ) : txn.amount < 0 ? (
+              <ArrowUpRight className="w-5 h-5" />
+            ) : (
+              <ArrowDownLeft className="w-5 h-5" />
+            )}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="font-semibold text-gray-900 line-clamp-1 max-w-xs" title={orderName}>{orderName}</p>
+              {isSaleTxn && (
+                <button 
+                  onClick={() => setShowDetails(!showDetails)}
+                  className="p-1 hover:bg-orange-100 rounded-full text-gray-400 hover:text-orange-500 transition"
+                  title="Xem chi tiết dòng tiền"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-0.5">
+              {new Date(txn.createdAt).toLocaleString('vi-VN')}
+            </p>
+          </div>
+        </div>
+        {txn.transactionType === 'WITHDRAWAL_APPROVED' ? (
+          <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
+            Thành công
+          </span>
+        ) : (
+          <span className={`font-bold text-base whitespace-nowrap ${style.color}`}>
+            {style.sign}{formatVND(netAmount)}
+          </span>
+        )}
+      </div>
+
+      {showDetails && isSaleTxn && (
+        <div className="mt-3 p-3 bg-orange-50/60 rounded-lg text-sm border border-orange-100/50">
+          <div className="flex justify-between text-gray-600 mb-1.5">
+            <span>Giá trị đơn hàng gốc:</span>
+            <span>{formatVND(grossAmount)}</span>
+          </div>
+          <div className="flex justify-between text-gray-600 mb-2 border-b border-orange-100 pb-2">
+            <span>Phí nền tảng ZORA (5%):</span>
+            <span className="text-red-500 font-medium">-{formatVND(platformFee)}</span>
+          </div>
+          <div className="flex justify-between font-bold text-gray-900">
+            <span>Thực nhận {txn.transactionType === 'ESCROW_RELEASE' ? '(Vào ví Khả dụng)' : '(Vào ví Escrow)'}:</span>
+            <span className="text-green-600">{formatVND(netAmount)}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SellerWalletPage() {
   const [amount, setAmount] = useState('');
@@ -44,44 +164,7 @@ export default function SellerWalletPage() {
     });
   };
 
-  const formatVND = (value?: number) => {
-    if (value === undefined || value === null) return '0 ₫';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
-  };
 
-  const getTxnTypeStyle = (type: string) => {
-    switch (type) {
-      case 'DEPOSIT':
-      case 'ESCROW_RELEASE':
-      case 'WITHDRAWAL_REJECTED':
-        return { bg: 'bg-green-50 text-green-600', sign: '+', color: 'text-green-600' };
-      case 'WITHDRAWAL_APPROVED':
-        return { bg: 'bg-green-50 text-green-600', sign: '', color: 'text-green-600' };
-      case 'WITHDRAWAL_REQUEST':
-        return { bg: 'bg-red-50 text-red-600', sign: '-', color: 'text-red-600' };
-      default:
-        return { bg: 'bg-gray-50 text-gray-600', sign: '', color: 'text-gray-700' };
-    }
-  };
-
-  const getTxnTypeText = (type: string) => {
-    switch (type) {
-      case 'DEPOSIT':
-        return 'Cộng tiền đơn hàng';
-      case 'ESCROW_DEPOSIT':
-        return 'Tạm giữ tiền bán hàng';
-      case 'ESCROW_RELEASE':
-        return 'Giải phóng tiền tạm giữ';
-      case 'WITHDRAWAL_REQUEST':
-        return 'Yêu cầu rút tiền';
-      case 'WITHDRAWAL_APPROVED':
-        return 'Duyệt lệnh rút tiền thành công';
-      case 'WITHDRAWAL_REJECTED':
-        return 'Hoàn tiền lệnh rút bị từ chối';
-      default:
-        return type;
-    }
-  };
 
   if (isLoading) {
     return (
@@ -218,39 +301,9 @@ export default function SellerWalletPage() {
                 <p>Chưa có biến động giao dịch nào</p>
               </div>
             ) : (
-              transactions.map((txn) => {
-                const style = getTxnTypeStyle(txn.transactionType);
-                return (
-                  <div key={txn.id} className="flex items-center justify-between p-4 border rounded-xl hover:border-orange-200 transition">
-                    <div className="flex items-center gap-3">
-                      <div className={`p-2 rounded-lg ${style.bg}`}>
-                        {txn.transactionType === 'WITHDRAWAL_APPROVED' ? (
-                          <CheckCircle2 className="w-5 h-5 text-green-600" />
-                        ) : txn.amount < 0 ? (
-                          <ArrowUpRight className="w-5 h-5" />
-                        ) : (
-                          <ArrowDownLeft className="w-5 h-5" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-semibold text-gray-900">{txn.description || getTxnTypeText(txn.transactionType)}</p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {new Date(txn.createdAt).toLocaleString('vi-VN')}
-                        </p>
-                      </div>
-                    </div>
-                    {txn.transactionType === 'WITHDRAWAL_APPROVED' ? (
-                      <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-600">
-                        Thành công
-                      </span>
-                    ) : (
-                      <span className={`font-bold text-base ${style.color}`}>
-                        {style.sign}{formatVND(Math.abs(txn.amount))}
-                      </span>
-                    )}
-                  </div>
-                );
-              })
+              transactions.map((txn) => (
+                <TransactionItem key={txn.id} txn={txn} />
+              ))
             )}
           </div>
         </div>

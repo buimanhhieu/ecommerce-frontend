@@ -265,10 +265,12 @@ const ProductCard: React.FC<{ content: string; isMine: boolean }> = ({ content, 
   const userRole = useAuthStore((s) => s.user?.role);
   // Seller xem chat thì không phải khách mua → ẩn action mua hàng, chỉ giữ box thông tin.
   const isSeller = userRole?.toUpperCase() === 'SELLER';
-  let data: ProductCardContent | null = null;
+  let data: any = null;
   try { data = JSON.parse(content); } catch { return null; }
-  if (!data || !data.productId) return null;
-  const product = data;
+  
+  const productId = data?.productId || data?.id;
+  if (!data || !productId) return null;
+  const product = { ...data, productId };
 
   const handleBuy = () => {
     navigate(`/products/${product.productId}`);
