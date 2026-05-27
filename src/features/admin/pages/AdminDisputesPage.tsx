@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Table, Tag, Button, Space, Typography, message, Modal, Tooltip } from 'antd';
+import { Table, Tag, Button, Space, Typography, message, Modal, Tooltip, Input } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminService } from '../services/adminService';
 import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons';
@@ -12,6 +12,11 @@ export default function AdminDisputesPage() {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [viewingOrder, setViewingOrder] = useState<any>(null); // For detailed view modal
 
+  const [actionModalVisible, setActionModalVisible] = useState(false);
+  const [actionType, setActionType] = useState<'APPROVE' | 'REJECT'>('APPROVE');
+  const [actionOrderId, setActionOrderId] = useState<string>('');
+  const [adminNote, setAdminNote] = useState('');
+
   // Lấy danh sách các đơn hàng đang bị khiếu nại
   const { data: disputedOrders, isLoading } = useQuery({
     queryKey: ['admin-disputed-orders'],
@@ -21,7 +26,7 @@ export default function AdminDisputesPage() {
 
   // Mutation duyệt hoàn tiền
   const approveMutation = useMutation({
-    mutationFn: (id: string) => adminService.approveRefund(id),
+    mutationFn: ({ id, adminNote }: { id: string; adminNote?: string }) => adminService.approveRefund(id, adminNote),
     onSuccess: () => {
       message.success('Đã duyệt hoàn tiền thành công! Tiền sẽ được trả về Ví người mua hoặc Thẻ ngân hàng.');
       queryClient.invalidateQueries({ queryKey: ['admin-disputed-orders'] });
@@ -34,7 +39,7 @@ export default function AdminDisputesPage() {
 
   // Mutation từ chối hoàn tiền
   const rejectMutation = useMutation({
-    mutationFn: (id: string) => adminService.rejectRefund(id),
+    mutationFn: ({ id, adminNote }: { id: string; adminNote?: string }) => adminService.rejectRefund(id, adminNote),
     onSuccess: () => {
       message.success('Đã từ chối khiếu nại. Tiền sẽ được chuyển cho Người bán.');
       queryClient.invalidateQueries({ queryKey: ['admin-disputed-orders'] });
@@ -46,33 +51,32 @@ export default function AdminDisputesPage() {
   });
 
   const handleApprove = (orderId: string) => {
-    confirm({
-      title: 'Xác nhận Hoàn Tiền',
-      icon: <ExclamationCircleOutlined style={{ color: '#faad14' }} />,
-      content: 'Bạn có chắc chắn muốn xử thắng cho NGƯỜI MUA? Hành động này sẽ trừ tiền từ Ví Escrow của Người bán và hoàn trả lại cho Người mua.',
-      okText: 'Duyệt Hoàn Tiền',
-      okType: 'danger',
-      cancelText: 'Hủy',
-      onOk() {
-        setLoadingId(orderId);
-        approveMutation.mutate(orderId);
-      },
-    });
+    setActionType('APPROVE');
+    setActionOrderId(orderId);
+    setAdminNote('');
+    setActionModalVisible(true);
   };
 
   const handleReject = (orderId: string) => {
-    confirm({
-      title: 'Từ chối Hoàn Tiền',
-      icon: <ExclamationCircleOutlined style={{ color: '#ff4d4f' }} />,
-      content: 'Bạn có chắc chắn muốn bảo vệ NGƯỜI BÁN? Hành động này sẽ bác bỏ yêu cầu của Người mua và cộng tiền vào Ví Khả Dụng của Người bán.',
-      okText: 'Từ Chối Yêu Cầu',
-      okButtonProps: { style: { backgroundColor: '#52c41a' } },
-      cancelText: 'Hủy',
-      onOk() {
-        setLoadingId(orderId);
-        rejectMutation.mutate(orderId);
-      },
-    });
+    setActionType('REJECT');
+    setActionOrderId(orderId);
+    setAdminNote('');
+    setActionModalVisible(true);
+  };
+
+  const submitAction = () => {
+    if (!actionOrderId) return;
+    if (actionType === 'REJECT' && !adminNote.trim()) {
+      message.error("Vui lòng nhập lý do từ chối để gửi email cho khách hàng!");
+      return;
+    }
+    setLoadingId(actionOrderId);
+    if (actionType === 'APPROVE') {
+      approveMutation.mutate({ id: actionOrderId, adminNote });
+    } else {
+      rejectMutation.mutate({ id: actionOrderId, adminNote });
+    }
+    setActionModalVisible(false);
   };
 
   const columns = [
@@ -183,7 +187,7 @@ export default function AdminDisputesPage() {
       />
 
       <Modal
-        title={<span className="text-lg font-bold text-gray-800">Chi tiết Khiếu nại - Đơn #{viewingOrder?.id?.slice(0,8).toUpperCase()}</span>}
+        title={<span className="text-lg font-bold text-gray-800">Chi tiết Khiếu nại - Đơn #{viewingOrder?.id?.slice(0, 8).toUpperCase()}</span>}
         open={!!viewingOrder}
         onCancel={() => setViewingOrder(null)}
         footer={[
@@ -249,6 +253,45 @@ export default function AdminDisputesPage() {
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        title={actionType === 'APPROVE' ? 'Xác nhận Hoàn Tiền' : 'Từ chối Hoàn Tiền'}
+        open={actionModalVisible}
+        onOk={submitAction}
+        onCancel={() => setActionModalVisible(false)}
+        okText={actionType === 'APPROVE' ? 'Duyệt Hoàn Tiền' : 'Từ Chối Yêu Cầu'}
+        okButtonProps={{
+          danger: actionType === 'APPROVE',
+          style: actionType === 'REJECT' ? { backgroundColor: '#52c41a' } : undefined,
+          loading: approveMutation.isPending || rejectMutation.isPending
+        }}
+        cancelText="Hủy"
+      >
+        <div className="flex items-start mb-4">
+          <ExclamationCircleOutlined
+            className="text-2xl mr-3 mt-1"
+            style={{ color: actionType === 'APPROVE' ? '#faad14' : '#ff4d4f' }}
+          />
+          <p>
+            {actionType === 'APPROVE'
+              ? 'Bạn có chắc chắn muốn xử thắng cho NGƯỜI MUA? Hành động này sẽ trừ tiền từ Ví Escrow của Người bán và hoàn trả lại cho Người mua.'
+              : 'Bạn có chắc chắn muốn bảo vệ NGƯỜI BÁN? Hành động này sẽ bác bỏ yêu cầu của Người mua và cộng tiền vào Ví Khả Dụng của Người bán.'}
+          </p>
+        </div>
+        <div className="mt-4">
+          <p className="mb-2 font-medium">
+            {actionType === 'APPROVE'
+              ? 'Lý do/Ghi chú (Tùy chọn):'
+              : <span className="text-red-500">Lý do từ chối*</span>}
+          </p>
+          <Input.TextArea
+            rows={4}
+            value={adminNote}
+            onChange={(e) => setAdminNote(e.target.value)}
+            placeholder={actionType === 'APPROVE' ? "Nhập ghi chú nội bộ..." : "Nhập lý do từ chối khiếu nại (khách hàng sẽ đọc được)..."}
+          />
+        </div>
       </Modal>
     </div>
   );

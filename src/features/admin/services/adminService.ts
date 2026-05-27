@@ -333,9 +333,9 @@ export const adminService = {
       return content.filter((order: any) => order.status === 'DISPUTED');
     }),
 
-  approveRefund: (id: string) =>
-    api.post<any>(`/api/orders/admin/${id}/refund/approve`).then((r) => r.data),
+  approveRefund: (id: string, adminNote?: string) =>
+    api.post<any>(`/api/orders/admin/${id}/refund/approve`, { adminNote }).then((r) => r.data),
 
-  rejectRefund: (id: string) =>
-    api.post<any>(`/api/orders/admin/${id}/refund/reject`).then((r) => r.data),
+  rejectRefund: (id: string, adminNote?: string) =>
+    api.post<any>(`/api/orders/admin/${id}/refund/reject`, { adminNote }).then((r) => r.data),
 };
