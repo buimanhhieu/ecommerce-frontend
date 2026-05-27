@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
-import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw, CheckSquare, Printer, FileSpreadsheet, CheckCircle2, X } from 'lucide-react';
+import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw, CheckSquare, Printer, FileSpreadsheet, CheckCircle2, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { useSellerOrders, useUpdateOrderStatus, useShipOrder } from '@/features/order/hooks/useSellerOrders';
+import { useSellerOrders, useUpdateOrderStatus, useShipOrder, useSellerApproveRefund } from '@/features/order/hooks/useSellerOrders';
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
 import ShippingLabelModal from '@/features/order/components/ShippingLabelModal';
+import DisputeDetailsModal from '@/features/order/components/DisputeDetailsModal';
 import { exportOrdersToExcel } from '@/features/order/utils/exportOrders';
 import { printOrderLabels } from '@/features/order/utils/printLabels';
 
@@ -17,6 +18,8 @@ const STATUS_LABELS: Record<Order['status'], string> = {
   SHIPPING: 'Đang giao',
   DELIVERED: 'Hoàn thành',
   CANCELLED: 'Đã huỷ',
+  DISPUTED: 'Đang khiếu nại',
+  REFUNDED: 'Đã hoàn tiền',
 };
 
 const STATUS_COLORS: Record<Order['status'], string> = {
@@ -25,9 +28,11 @@ const STATUS_COLORS: Record<Order['status'], string> = {
   SHIPPING: 'bg-purple-100 text-purple-700',
   DELIVERED: 'bg-green-100 text-green-700',
   CANCELLED: 'bg-red-100 text-red-700',
+  DISPUTED: 'bg-orange-100 text-orange-700 font-bold border border-orange-300 shadow-sm animate-pulse',
+  REFUNDED: 'bg-purple-100 text-purple-700 border border-purple-200',
 };
 
-const ALL_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED'] as const;
+const ALL_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'DISPUTED', 'REFUNDED'] as const;
 
 export default function SellerOrdersPage() {
   const [page, setPage] = useState(0);
@@ -35,6 +40,7 @@ export default function SellerOrdersPage() {
   const [keyword, setKeyword] = useState('');
   const [draftKeyword, setDraftKeyword] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [disputeViewingOrder, setDisputeViewingOrder] = useState<Order | null>(null);
   const [shippingLabelOrder, setShippingLabelOrder] = useState<Order | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkConfirming, setIsBulkConfirming] = useState(false);
@@ -318,11 +324,17 @@ export default function SellerOrdersPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
-                        onClick={() => setSelectedOrder(order)}
-                        className="rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-                        title="Xem chi tiết"
+                        onClick={() => {
+                          if (order.status === 'DISPUTED') {
+                            setDisputeViewingOrder(order);
+                          } else {
+                            setSelectedOrder(order);
+                          }
+                        }}
+                        className={`rounded-lg p-2 transition-colors ${order.status === 'DISPUTED' ? 'text-orange-500 bg-orange-50 hover:bg-orange-100 hover:text-orange-700 font-bold' : 'text-muted-foreground hover:bg-accent hover:text-foreground'}`}
+                        title={order.status === 'DISPUTED' ? 'Xem Khiếu Nại' : 'Xem chi tiết'}
                       >
-                        <Eye className="h-4 w-4" />
+                        {order.status === 'DISPUTED' ? <AlertTriangle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </td>
                   </tr>
@@ -371,7 +383,117 @@ export default function SellerOrdersPage() {
           onClose={() => setShippingLabelOrder(null)}
         />
       )}
+
+      {/* DISPUTE MODAL (Giống Admin) */}
+      {disputeViewingOrder && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-b border-gray-100 shrink-0">
+              <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                <AlertTriangle className="w-6 h-6 text-orange-500" />
+                Chi tiết Khiếu nại - #{disputeViewingOrder.id.slice(0, 8).toUpperCase()}
+              </h3>
+              <button onClick={() => setDisputeViewingOrder(null)} className="p-2 text-gray-400 hover:bg-gray-200 rounded-full transition-colors">
+                ✕
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="bg-red-50 p-4 rounded-xl border border-red-200 shadow-sm">
+                <h4 className="text-red-700 font-semibold mb-2 flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5" /> Lời nhắn / Lý do từ Người Mua:
+                </h4>
+                <p className="text-gray-800 font-medium whitespace-pre-wrap leading-relaxed bg-white p-3 rounded-lg border border-red-100">
+                  {disputeViewingOrder.disputeReason || "Không để lại ghi chú chi tiết"}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                  <p className="text-sm text-gray-500 mb-1">Tổng tiền hoàn trả</p>
+                  <p className="text-2xl font-bold text-orange-500">
+                    {formatPrice(disputeViewingOrder.totalPrice)}
+                  </p>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                  <p className="text-sm text-gray-500 mb-1">Phương thức thanh toán gốc</p>
+                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold ${disputeViewingOrder.paymentMethod === 'COD' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'}`}>
+                    {disputeViewingOrder.paymentMethod}
+                  </span>
+                </div>
+              </div>
+
+              {disputeViewingOrder.items && disputeViewingOrder.items.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-gray-800 mb-3 border-b pb-2">Danh sách sản phẩm trong đơn</h4>
+                  <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+                    {disputeViewingOrder.items.map((item: any) => (
+                      <div key={item.id} className="flex gap-4 items-center bg-white p-3 rounded-lg border border-gray-100 shadow-sm">
+                        {item.productImage ? (
+                          <img src={item.productImage} alt={item.productName} className="w-16 h-16 object-cover rounded-md border border-gray-200" />
+                        ) : (
+                          <div className="w-16 h-16 bg-gray-100 rounded-md flex items-center justify-center text-gray-400">Ảnh</div>
+                        )}
+                        <div className="flex-1">
+                          <p className="font-medium text-gray-900 line-clamp-2">{item.productName}</p>
+                          <p className="text-sm text-gray-500">SL: {item.quantity}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-semibold text-orange-500">
+                            {formatPrice(item.price)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-gray-50 border-t border-gray-100 shrink-0 flex gap-3 justify-end">
+              <button
+                onClick={() => setDisputeViewingOrder(null)}
+                className="px-6 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-700 font-semibold hover:bg-gray-100 transition-colors"
+              >
+                Đóng
+              </button>
+              <button
+                onClick={() => {
+                  toast.info('Vui lòng đợi Admin phân xử hoặc nhắn tin trực tiếp với khách hàng.');
+                  setDisputeViewingOrder(null);
+                }}
+                className="px-6 py-2.5 rounded-xl border border-red-300 bg-white text-red-600 font-semibold hover:bg-red-50 transition-colors"
+              >
+                Nhờ Admin phân xử
+              </button>
+              <SellerApproveRefundButton orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+// Bóc tách nút Approve để sử dụng Hook đúng chuẩn
+function SellerApproveRefundButton({ orderId, onClose }: { orderId: string, onClose: () => void }) {
+  const { mutate: approveRefund, isPending } = useSellerApproveRefund();
+  return (
+    <button
+      onClick={() => {
+        approveRefund(orderId, {
+          onSuccess: () => {
+            toast.success('Đã chấp nhận hoàn tiền. Giao dịch đã kết thúc.');
+            onClose();
+          },
+          onError: (e: any) => toast.error(e?.response?.data?.error || 'Không thể hoàn tiền. Vui lòng thử lại.'),
+        });
+      }}
+      disabled={isPending}
+      className="px-6 py-2.5 rounded-xl bg-orange-500 text-white font-bold hover:bg-orange-600 transition-colors shadow-md shadow-orange-200 disabled:opacity-50"
+    >
+      {isPending ? 'Đang xử lý...' : 'Đồng ý hoàn tiền (Trừ tiền vào ví)'}
+    </button>
   );
 }
 
@@ -394,6 +516,7 @@ function OrderDetailDrawer({
   const [nextStatus, setNextStatus] = useState<Order['status'] | ''>('');
   const { mutate: updateStatus, isPending } = useUpdateOrderStatus();
   const { mutate: shipOrder, isPending: isShipping } = useShipOrder();
+  const { mutate: approveRefund, isPending: isApproving } = useSellerApproveRefund();
 
   const allowedNextStatuses = NEXT_STATUSES[order.status] ?? [];
 
@@ -510,6 +633,61 @@ function OrderDetailDrawer({
                   <p className="text-sm font-semibold text-green-700">Giao thành công lúc: {formatDate(order.deliveredAt)}</p>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Dispute Actions */}
+          {order.status === 'DISPUTED' && (
+            <div className="rounded-xl border-2 border-red-200 bg-red-50 p-4 space-y-4 shadow-sm animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex items-center gap-2 text-red-700">
+                <span className="text-xl">⚠️</span>
+                <h4 className="font-bold text-base m-0">Đơn hàng đang bị khiếu nại!</h4>
+              </div>
+              
+              <div className="bg-white p-3 rounded-lg border border-red-100 shadow-sm space-y-1">
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Lời nhắn / Lý do từ người mua:</p>
+                <p className="text-sm font-medium text-gray-900 whitespace-pre-wrap leading-relaxed">
+                  {order.disputeReason || 'Khách hàng không ghi rõ lý do'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-white p-3 rounded-lg border border-red-100 shadow-sm">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Số tiền hoàn lại</p>
+                  <p className="text-base font-bold text-orange-500">{formatPrice(order.totalPrice)}</p>
+                </div>
+                <div className="bg-white p-3 rounded-lg border border-red-100 shadow-sm">
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Phương thức thanh toán</p>
+                  <p className="text-sm font-semibold text-gray-900">{order.paymentMethod}</p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => {
+                    approveRefund(order.id, {
+                      onSuccess: () => {
+                        toast.success('Đã chấp nhận hoàn tiền. Giao dịch đã kết thúc.');
+                        onClose();
+                      },
+                      onError: (e: any) => toast.error(e?.response?.data?.error || 'Không thể hoàn tiền. Vui lòng thử lại.'),
+                    });
+                  }}
+                  disabled={isApproving}
+                  className="flex-1 rounded-xl bg-orange-500 py-3 text-sm font-bold text-white hover:bg-orange-600 transition-colors disabled:opacity-50 shadow-md shadow-orange-200"
+                >
+                  {isApproving ? 'Đang xử lý...' : 'Đồng ý hoàn tiền'}
+                </button>
+                <button
+                  onClick={() => {
+                    toast.info('Hệ thống đã ghi nhận yêu cầu. Quản trị viên (Admin) sẽ vào phân xử đơn hàng này.');
+                    onClose();
+                  }}
+                  className="flex-1 rounded-xl border border-red-300 bg-white py-3 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  Nhờ Admin phân xử
+                </button>
+              </div>
             </div>
           )}
 

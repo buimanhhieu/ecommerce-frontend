@@ -5,7 +5,7 @@ export interface Order {
   id: string;
   userId: string;
   totalPrice: number;
-  status: 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED';
+  status: 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED' | 'DISPUTED' | 'REFUNDED';
   createdAt: string;
   updatedAt?: string;
   items?: OrderItem[];
@@ -16,6 +16,7 @@ export interface Order {
   shippingProvider?: string;
   estimatedDeliveryDate?: string;
   deliveredAt?: string;
+  disputeReason?: string;
 }
 
 export interface SellerOrdersResponse {
@@ -121,4 +122,10 @@ export const orderService = {
 
   confirmDelivery: (id: string) =>
     api.patch<Order>(`/api/orders/${id}/deliver`).then((r) => r.data),
+
+  requestDispute: (id: string, reason: string) =>
+    api.post<Order>(`/api/orders/${id}/dispute`, { reason }).then((r) => r.data),
+
+  sellerApproveRefund: (id: string) =>
+    api.post<Order>(`/api/orders/${id}/seller-approve-refund`).then((r) => r.data),
 };

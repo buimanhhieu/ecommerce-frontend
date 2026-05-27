@@ -30,3 +30,13 @@ export const useShipOrder = () => {
     },
   });
 };
+
+export const useSellerApproveRefund = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => orderService.sellerApproveRefund(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['seller-orders'] });
+    },
+  });
+};

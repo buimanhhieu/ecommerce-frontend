@@ -324,4 +324,18 @@ export const adminService = {
 
   updateReportStatus: (id: string, status: 'RESOLVED' | 'REJECTED', adminNote?: string, action?: string): Promise<any> =>
     api.patch(`/api/chat/admin/reports/${id}`, { status, adminNote, action }).then((r) => r.data),
+
+  // Admin Disputes
+  getDisputedOrders: (page = 0, size = 1000) =>
+    api.get<any>('/api/orders', { params: { page, size } }).then((r) => {
+      const content = r.data?.content || [];
+      // Frontend filtering for DISPUTED status
+      return content.filter((order: any) => order.status === 'DISPUTED');
+    }),
+
+  approveRefund: (id: string) =>
+    api.post<any>(`/api/orders/admin/${id}/refund/approve`).then((r) => r.data),
+
+  rejectRefund: (id: string) =>
+    api.post<any>(`/api/orders/admin/${id}/refund/reject`).then((r) => r.data),
 };

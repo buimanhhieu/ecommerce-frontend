@@ -47,12 +47,19 @@ function TransactionItem({ txn }: { txn: any }) {
   const [showDetails, setShowDetails] = useState(false);
   
   const style = getTxnTypeStyle(txn.transactionType);
-  const isSaleTxn = txn.transactionType === 'ESCROW_DEPOSIT' || txn.transactionType === 'ESCROW_RELEASE';
+  const saleTxnTypes = ['ESCROW_DEPOSIT', 'ESCROW_RELEASE', 'DEPOSIT', 'DEDUCT', 'ESCROW_DEDUCT'];
+  const isSaleTxn = saleTxnTypes.includes(txn.transactionType);
   
   let orderName = txn.description || getTxnTypeText(txn.transactionType);
   if (isSaleTxn && order && order.items && order.items.length > 0) {
     const itemNames = order.items.map((i: any) => i.productName).join(', ');
-    const prefix = txn.transactionType === 'ESCROW_RELEASE' ? 'Giải phóng tiền: ' : 'Tiền bán: ';
+    
+    let prefix = 'Tiền bán: ';
+    if (txn.transactionType === 'ESCROW_RELEASE') prefix = 'Giải phóng tiền: ';
+    else if (txn.transactionType === 'ESCROW_DEPOSIT') prefix = 'Tiền bán (tạm giữ): ';
+    else if (txn.transactionType === 'DEDUCT') prefix = 'Thu hồi tiền: ';
+    else if (txn.transactionType === 'ESCROW_DEDUCT') prefix = 'Thu hồi tạm giữ: ';
+    
     orderName = prefix + itemNames;
   }
 
@@ -75,7 +82,7 @@ function TransactionItem({ txn }: { txn: any }) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <p className="font-semibold text-gray-900 line-clamp-1 max-w-xs" title={orderName}>{orderName}</p>
+              <p className="font-semibold text-gray-900" title={orderName}>{orderName}</p>
               {isSaleTxn && (
                 <button 
                   onClick={() => setShowDetails(!showDetails)}

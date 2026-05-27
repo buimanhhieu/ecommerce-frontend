@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package, MessageCircle, X, Store } from 'lucide-react';
+import { ShoppingCart, User as UserIcon, Menu, Search, LogOut, Package, MessageCircle, X, Store, Wallet } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useAuthStore } from '@/stores/authStore';
@@ -257,6 +257,9 @@ export default function Header() {
                         </Link>
                         <Link to="/orders" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
                           <Package className="h-4 w-4 stroke-[2]" /> Đơn hàng
+                        </Link>
+                        <Link to="/wallet" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-secondary/5 transition-colors" onClick={() => setIsMenuOpen(false)}>
+                          <Wallet className="h-4 w-4 stroke-[2]" /> Ví của tôi
                         </Link>
                       </>
                     )}
