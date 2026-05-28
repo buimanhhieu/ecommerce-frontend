@@ -706,7 +706,8 @@ export default function CheckoutPage() {
               {/* Per-shop blocks (Shopee style) */}
               {shopGroups.map((g) => {
                 const shopName = shopNameCache[g.sellerId] ?? (g.sellerId === 'unknown' ? 'Sản phẩm' : `Shop ${g.sellerId.slice(-6)}`);
-                const eligibleVouchers = savedVouchers.filter((v) => v.sellerId === g.sellerId);
+                // Lấy tất cả voucher đã lưu, cho phép dùng voucher chiến dịch (platform)
+                const eligibleVouchers = savedVouchers;
                 return (
                   <div key={g.sellerId} className="bg-white rounded-2xl shadow-sm p-6">
                     {/* Shop header */}
@@ -996,7 +997,9 @@ export default function CheckoutPage() {
           const shop = shopGroups.find((g) => g.sellerId === voucherPickerForShop);
           const shopName = shopNameCache[voucherPickerForShop] ?? `Shop ${voucherPickerForShop.slice(-6)}`;
           const subtotal = shop?.subtotal ?? 0;
-          const shopVouchers = savedVouchers.filter((v) => v.sellerId === voucherPickerForShop);
+          
+          // Hiển thị tất cả voucher đã lưu cho người dùng chọn
+          const shopVouchers = savedVouchers;
           return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
               <div className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl">
