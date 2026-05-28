@@ -6,7 +6,6 @@ import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
 import type { Order } from '@/features/order/services/orderService';
 import ShippingLabelModal from '@/features/order/components/ShippingLabelModal';
-import DisputeDetailsModal from '@/features/order/components/DisputeDetailsModal';
 import { exportOrdersToExcel } from '@/features/order/utils/exportOrders';
 import { printOrderLabels } from '@/features/order/utils/printLabels';
 
