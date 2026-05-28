@@ -508,11 +508,11 @@ export default function OrderDetailPage() {
               <>
                 <button
                   onClick={() => setShowDisputeModal(true)}
-                  disabled={(order as any).isDisputeResolved}
-                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors ${(order as any).isDisputeResolved ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
-                  aria-label={(order as any).isDisputeResolved ? "Khiếu nại đã đóng" : "Trả hàng/Hoàn tiền"}
+                  disabled={(order as any).isDisputeResolved || (order as any).disputeResolved}
+                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors ${(order as any).isDisputeResolved || (order as any).disputeResolved ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
+                  aria-label={(order as any).isDisputeResolved || (order as any).disputeResolved ? "Khiếu nại đã đóng" : "Trả hàng/Hoàn tiền"}
                 >
-                  {(order as any).isDisputeResolved ? 'Khiếu nại đã đóng' : 'Trả hàng / Hoàn tiền'}
+                  {(order as any).isDisputeResolved || (order as any).disputeResolved ? 'Khiếu nại đã đóng' : 'Trả hàng / Hoàn tiền'}
                 </button>
                 <button
                   onClick={handleRebuy}
