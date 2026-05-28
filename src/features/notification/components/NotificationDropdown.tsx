@@ -16,7 +16,9 @@ function getNotifIcon(type: Notification['type']) {
 }
 
 function timeAgo(dateStr: string) {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  // Backend gửi LocalDateTime theo giờ UTC nhưng không có hậu tố 'Z' → ép parse theo UTC
+  const hasZone = /[zZ]$/.test(dateStr) || /[+-]\d{2}:\d{2}$/.test(dateStr);
+  const diff = Date.now() - new Date(hasZone ? dateStr : `${dateStr}Z`).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return 'Vừa xong';
   if (mins < 60) return `${mins} phút trước`;
