@@ -218,7 +218,7 @@ const ForwardModal: React.FC<Props> = ({
 
   const previewText = () => {
     if (message.recalled) return 'Tin nhắn đã thu hồi';
-    switch (message.type) {
+    switch (message.type as any) {
       case 'IMAGE': return '📷 Hình ảnh';
       case 'VIDEO': return '🎥 Video';
       case 'PDF':   return '📄 Tài liệu';
