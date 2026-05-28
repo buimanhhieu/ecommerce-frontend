@@ -12,6 +12,7 @@ interface Props {
   message: GroupMessage;
   currentGroupId: string;
   onClose: () => void;
+  profileCache?: Record<string, { name: string; fullName?: string; avatarUrl?: string }>;
 }
 
 interface Target {
@@ -21,7 +22,7 @@ interface Target {
   avatarUrl?: string;
 }
 
-const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }) => {
+const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose, profileCache }) => {
   const user = useAuthStore((s) => s.user);
   const isSeller = user?.role === 'SELLER';
   const [search, setSearch] = useState('');
@@ -29,12 +30,31 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
   const [sending, setSending] = useState(false);
   const [targets, setTargets] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
+  const [resolvedSenderName, setResolvedSenderName] = useState('Bạn');
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
       try {
+        let senderName = 'Bạn';
+        if (message.senderId !== user?.id) {
+          // Try to get from cache first
+          const cached = profileCache?.[message.senderId];
+          if (cached) {
+            senderName = cached.fullName || cached.name || 'Thành viên';
+          } else {
+            try {
+              const profile = await userService.getProfileById(message.senderId);
+              senderName = profile.fullName || 'Thành viên';
+            } catch {
+              senderName = 'Thành viên';
+            }
+          }
+        }
+        if (!cancelled) {
+          setResolvedSenderName(senderName);
+        }
         const [groups, conversations] = await Promise.all([
           groupService.getMyGroups(),
           chatService.getConversations(),
@@ -48,15 +68,24 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
             if (!otherId) {
               otherId = c.userId === user?.id ? c.sellerId : c.userId;
             }
-            let label = otherId ?? c.id;
+            let label = otherId ? (isSeller ? 'Người mua' : 'Người bán') : c.id;
             let avatarUrl: string | undefined;
             if (otherId) {
-              try {
-                const profile = await userService.getProfileById(otherId);
-                label = profile.fullName || otherId;
-                avatarUrl = profile.avatarUrl;
-              } catch {
-                // keep id as label
+              // 1. Try to get from passed profileCache
+              const cached = profileCache?.[otherId];
+              if (cached) {
+                label = cached.fullName || cached.name || label;
+                avatarUrl = cached.avatarUrl;
+              } else {
+                // 2. Try to fetch from API
+                try {
+                  const profile = await userService.getProfileById(otherId);
+                  label = profile.fullName || label;
+                  avatarUrl = profile.avatarUrl;
+                } catch {
+                  // keep nice fallback label
+                  label = (isSeller ? 'Người mua' : 'Người bán') + ` (${otherId.slice(0, 8)})`;
+                }
               }
             }
             return { id: c.id, type: 'conv' as const, label, avatarUrl };
@@ -65,7 +94,6 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
 
         if (!cancelled) {
           const groupTargets: Target[] = groups
-            .filter((g) => g.groupId !== currentGroupId)
             .map((g) => ({ id: g.groupId, type: 'group' as const, label: g.name, avatarUrl: g.avatarUrl }));
           setTargets([...groupTargets, ...convTargets]);
         }
@@ -75,7 +103,7 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
     };
     load();
     return () => { cancelled = true; };
-  }, [currentGroupId, isSeller]);
+  }, [currentGroupId, isSeller, profileCache]);
 
 
   const previewText = () => {
@@ -85,6 +113,11 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
       case 'VIDEO': return '🎥 Video';
       case 'PDF':   return '📄 Tài liệu';
       case 'AUDIO': return '🎤 Giọng nói';
+      case 'POLL':  return '📊 Khảo sát / Bình chọn';
+      case 'REMINDER': return '⏰ Nhắc nhở';
+      case 'CALL':  return '📞 Cuộc gọi';
+      case 'CONTACT': return '👤 Danh thiếp';
+      case 'GIF':   return '🖼️ Ảnh GIF';
       default: return message.content.slice(0, 80);
     }
   };
@@ -97,11 +130,15 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose }
         await groupMessageService.sendGroupMessage(selected.id, {
           type: message.type as never,
           content: message.content,
+          isForwarded: true,
+          forwardedFrom: resolvedSenderName,
         });
       } else {
         await chatService.sendMessage(selected.id, {
           type: message.type as 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO',
           content: message.content,
+          isForwarded: true,
+          forwardedFrom: resolvedSenderName,
         });
       }
       onClose();

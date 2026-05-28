@@ -12,6 +12,8 @@ function normalizeMessage(raw: Record<string, unknown>): Message {
     recalled: (raw.recalled ?? false) as boolean,
     reactions: (raw.reactions ?? {}) as Record<string, string[]>,
     createdAt: (raw.createdAt ?? new Date().toISOString()) as string,
+    isForwarded: raw.isForwarded as boolean | undefined,
+    forwardedFrom: raw.forwardedFrom as string | undefined,
   };
 }
 

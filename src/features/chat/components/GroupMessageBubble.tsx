@@ -482,6 +482,13 @@ export default function GroupMessageBubble({
       )}
 
       <div className={`flex flex-col max-w-[70%] ${isOwn ? 'items-end' : 'items-start'}`}>
+        {message.isForwarded && (
+          <div className="flex items-center gap-1 opacity-70 text-[10px] text-gray-400 font-medium mb-0.5 select-none">
+            <span>➡️</span>
+            <span>{message.forwardedFrom} đã chuyển tiếp một tin nhắn</span>
+          </div>
+        )}
+
         {/* Sender name + admin badge */}
         {!isOwn && (
           <div className="flex items-center gap-1 mb-0.5 ml-1">

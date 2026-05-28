@@ -780,6 +780,12 @@ const MessageBubble: React.FC<Props> = ({
 
       {/* Bubble + reactions + time */}
       <div className={`max-w-[70%] flex flex-col gap-1 ${isMine ? 'items-end' : 'items-start'}`}>
+        {message.isForwarded && (
+          <div className="flex items-center gap-1 opacity-70 text-[10px] text-gray-400 font-medium mb-0.5 select-none">
+            <span>➡️</span>
+            <span>{message.forwardedFrom} đã chuyển tiếp một tin nhắn</span>
+          </div>
+        )}
         {renderContent()}
         <ReactionsBar
           reactions={message.reactions ?? {}}

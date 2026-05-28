@@ -55,11 +55,15 @@ export interface Message {
   isDeleted?: boolean;
   reactions?: Record<string, string[]>; // { emoji: [userId, ...] }
   createdAt: string;
+  isForwarded?: boolean;
+  forwardedFrom?: string;
 }
 
 export interface SendMessagePayload {
   type: MessageType;
   content: string;
+  isForwarded?: boolean;
+  forwardedFrom?: string;
 }
 
 export interface CreateConversationPayload {

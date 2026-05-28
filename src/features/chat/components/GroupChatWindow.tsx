@@ -544,6 +544,7 @@ export default function GroupChatWindow({
         <GroupForwardModal
           message={forwardingMsg}
           currentGroupId={groupId}
+          profileCache={profileCache}
           onClose={() => setForwardingMsg(null)}
         />
       )}

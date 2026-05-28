@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
-import { X, Forward, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Forward, Search, Users, MessageCircle } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { groupService } from '../services/groupService';
+import { groupMessageService } from '../services/groupMessageService';
 import type { Conversation, Message } from '../types';
 
 interface Props {
@@ -11,6 +13,13 @@ interface Props {
   isSeller: boolean;
   onForward: (targetConversationId: string, message: Message) => void;
   onClose: () => void;
+}
+
+interface Target {
+  id: string;
+  type: 'group' | 'conv';
+  label: string;
+  avatarUrl?: string;
 }
 
 const ForwardModal: React.FC<Props> = ({
@@ -24,27 +33,92 @@ const ForwardModal: React.FC<Props> = ({
 }) => {
   const user = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ id: string; type: 'group' | 'conv' } | null>(null);
   const [sending, setSending] = useState(false);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const targets = conversations.filter((c) => c.id !== currentConversationId);
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const groups = await groupService.getMyGroups();
+        const groupTargets: Target[] = groups.map((g) => ({
+          id: g.groupId,
+          type: 'group' as const,
+          label: g.name,
+          avatarUrl: g.avatarUrl,
+        }));
 
-  const filtered = targets.filter((conv) => {
+        const convTargets: Target[] = conversations
+          .filter((c) => c.id !== currentConversationId)
+          .map((c) => {
+            let otherId = c.participants?.find((id) => id !== user?.id);
+            if (!otherId) {
+              otherId = c.userId === user?.id ? c.sellerId : c.userId;
+            }
+            const profile = otherId ? profileCache[otherId] : undefined;
+            const label = profile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
+            return {
+              id: c.id,
+              type: 'conv' as const,
+              label,
+              avatarUrl: profile?.avatarUrl,
+            };
+          });
+
+        setTargets([...groupTargets, ...convTargets]);
+      } catch {
+        const convTargets: Target[] = conversations
+          .filter((c) => c.id !== currentConversationId)
+          .map((c) => {
+            let otherId = c.participants?.find((id) => id !== user?.id);
+            if (!otherId) {
+              otherId = c.userId === user?.id ? c.sellerId : c.userId;
+            }
+            const profile = otherId ? profileCache[otherId] : undefined;
+            const label = profile?.fullName || (isSeller ? 'Người mua' : 'Người bán');
+            return {
+              id: c.id,
+              type: 'conv' as const,
+              label,
+              avatarUrl: profile?.avatarUrl,
+            };
+          });
+        setTargets(convTargets);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [conversations, currentConversationId, isSeller, profileCache, user?.id]);
+
+  const filtered = targets.filter((t) => {
     if (!search.trim()) return true;
-    let otherId = conv.participants?.find((id) => id !== user?.id);
-    if (!otherId) {
-      otherId = conv.userId === user?.id ? conv.sellerId : conv.userId;
-    }
-    const name = (otherId ? profileCache[otherId]?.fullName : undefined) ?? '';
-    return name.toLowerCase().includes(search.toLowerCase());
+    return t.label.toLowerCase().includes(search.toLowerCase());
   });
 
   const handleSend = async () => {
     if (!selected || sending) return;
     setSending(true);
     try {
-      await onForward(selected, message);
+      if (selected.type === 'group') {
+        const senderName = message.senderId === user?.id
+          ? 'Bạn'
+          : (profileCache[message.senderId]?.fullName || (isSeller ? 'Người bán' : 'Người mua'));
+
+        await groupMessageService.sendGroupMessage(selected.id, {
+          type: message.type as any,
+          content: message.content,
+          isForwarded: true,
+          forwardedFrom: senderName,
+        });
+      } else {
+        await onForward(selected.id, message);
+      }
       onClose();
+    } catch {
+      // silent
     } finally {
       setSending(false);
     }
@@ -55,11 +129,14 @@ const ForwardModal: React.FC<Props> = ({
     switch (message.type) {
       case 'IMAGE': return '📷 Hình ảnh';
       case 'VIDEO': return '🎥 Video';
-      case 'PDF':   return '📄 Tài liệu PDF';
-      case 'INVOICE': return '🧾 Hoá đơn';
-      case 'PRODUCT': return '🛍️ Sản phẩm';
-      case 'VOUCHER': return '🎟️ Voucher';
-      default: return message.content.slice(0, 60);
+      case 'PDF':   return '📄 Tài liệu';
+      case 'AUDIO': return '🎤 Giọng nói';
+      case 'POLL':  return '📊 Khảo sát / Bình chọn';
+      case 'REMINDER': return '⏰ Nhắc nhở';
+      case 'CALL':  return '📞 Cuộc gọi';
+      case 'CONTACT': return '👤 Danh thiếp';
+      case 'GIF':   return '🖼️ Ảnh GIF';
+      default: return message.content.slice(0, 80);
     }
   };
 
@@ -78,8 +155,8 @@ const ForwardModal: React.FC<Props> = ({
         </div>
 
         {/* Message preview */}
-        <div className="mx-5 mt-3 mb-2 px-3 py-2 bg-gray-50 rounded-xl border border-gray-200">
-          <p className="text-xs text-gray-400 mb-0.5">Nội dung chuyển tiếp</p>
+        <div className="mx-5 mt-3 mb-2 px-3 py-2 bg-orange-50 rounded-xl border border-orange-100">
+          <p className="text-xs text-orange-400 mb-0.5">Nội dung chuyển tiếp</p>
           <p className="text-sm text-gray-700 line-clamp-2">{previewText()}</p>
         </div>
 
@@ -97,40 +174,45 @@ const ForwardModal: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Conversation list */}
-        <div className="overflow-y-auto max-h-64 px-5 pb-2">
-          {filtered.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào khác</p>
+        {/* Target list */}
+        <div className="overflow-y-auto max-h-60 px-5 pb-2">
+          {loading ? (
+            <div className="space-y-2 py-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="animate-pulse flex items-center gap-3 px-3 py-2.5">
+                  <div className="w-9 h-9 rounded-full bg-gray-200 shrink-0" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                    <div className="h-2.5 bg-gray-100 rounded w-1/4" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào</p>
           ) : (
-            filtered.map((conv) => {
-              let otherId = conv.participants?.find((id) => id !== user?.id);
-              if (!otherId) {
-                otherId = conv.userId === user?.id ? conv.sellerId : conv.userId;
-              }
-              const profile = otherId ? profileCache[otherId] : undefined;
-              const name = profile?.fullName ?? (isSeller ? 'Người mua' : 'Người bán');
-              const isSelected = selected === conv.id;
-
+            filtered.map((t) => {
+              const isSelected = selected?.id === t.id;
               return (
                 <button
-                  key={conv.id}
-                  onClick={() => setSelected(isSelected ? null : conv.id)}
+                  key={`${t.type}-${t.id}`}
+                  onClick={() => setSelected(isSelected ? null : { id: t.id, type: t.type })}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 transition-colors ${
                     isSelected ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
-                    {profile?.avatarUrl ? (
-                      <img src={profile.avatarUrl} alt={name} className="w-full h-full object-cover" />
+                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
+                    {t.avatarUrl ? (
+                      <img src={t.avatarUrl} alt={t.label} className="w-full h-full object-cover" />
+                    ) : t.type === 'group' ? (
+                      <Users className="w-4 h-4 text-gray-500" />
                     ) : (
-                      name.charAt(0).toUpperCase()
+                      <MessageCircle className="w-4 h-4 text-gray-500" />
                     )}
                   </div>
                   <div className="flex-1 text-left min-w-0">
-                    <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{name}</p>
-                    {conv.lastMessage && (
-                      <p className="text-xs text-gray-400 truncate">{conv.lastMessage}</p>
-                    )}
+                    <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{t.label}</p>
+                    <p className="text-xs text-gray-400">{t.type === 'group' ? 'Nhóm' : 'Nhắn tin'}</p>
                   </div>
                   {isSelected && (
                     <div className="w-5 h-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">

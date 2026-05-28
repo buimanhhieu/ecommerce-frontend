@@ -418,11 +418,23 @@ export default function ChatPage() {
   }, [activeConversationId, storeUpdateReactions]);
 
   const handleForward = useCallback(async (targetConversationId: string, message: Message) => {
+    const currentConv = conversations?.find((c) => c.id === activeConversationId);
+    const otherId = currentConv
+      ? (currentConv.conversationType === 'DIRECT' ? currentConv.sellerId : (isSeller ? currentConv.userId : currentConv.sellerId))
+      : undefined;
+    const fallbackName = (otherId ? profileCache[otherId]?.fullName : undefined) || (isSeller ? 'Người mua' : 'Người bán');
+
+    const senderName = message.senderId === user?.id
+      ? 'Bạn'
+      : (profileCache[message.senderId]?.fullName || fallbackName || 'Người dùng');
+
     await chatService.sendMessage(targetConversationId, {
       type: message.type,
       content: message.content,
+      isForwarded: true,
+      forwardedFrom: senderName,
     });
-  }, []);
+  }, [user?.id, profileCache, conversations, activeConversationId, isSeller]);
 
   const handleReport = useCallback((message: Message) => {
     setReportTargetMessage(message);

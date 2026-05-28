@@ -73,6 +73,8 @@ export interface GroupMessage {
   isPinned: boolean;
   important?: boolean;
   createdAt: string;
+  isForwarded?: boolean;
+  forwardedFrom?: string;
   // shard keys (internal)
   PK?: string;
   SK?: string;
@@ -135,4 +137,6 @@ export interface SendGroupMessagePayload {
   content: string;
   replyTo?: ReplyTo | null;
   mentions?: string[];
+  isForwarded?: boolean;
+  forwardedFrom?: string;
 }
