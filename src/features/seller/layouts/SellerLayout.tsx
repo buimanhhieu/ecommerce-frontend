@@ -225,7 +225,7 @@ export default function SellerLayout() {
       </div>
 
       <AiChatWidget />
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right" richColors duration={2000} style={{ top: '80px' }} />
     </div>
   );
 }
