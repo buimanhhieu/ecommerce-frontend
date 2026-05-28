@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MapPin, ShoppingBag, CreditCard, Truck, CheckCircle2, ChevronRight, AlertCircle, Ticket, X, Plus, Check } from 'lucide-react';
-import { useMySavedVouchers } from '@/features/shop/hooks/useShop';
+import { useShopVouchers, useSaveVoucher } from '@/features/shop/hooks/useShop';
 import type { Voucher } from '@/features/shop/types';
 import { useCartStore, CartItem as LocalCartItem } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -24,7 +24,7 @@ import { useRef } from 'react';
 import { useShippingFee } from '@/features/order/hooks/useShippingFee';
 import { shopService } from '@/features/shop/services/shopService';
 
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || '');
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY || 'pk_test_TYooMQauvdEDq54NiTphI7jx');
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -94,7 +94,8 @@ export default function CheckoutPage() {
   const [vouchersByShop, setVouchersByShop] = useState<Record<string, Voucher | null>>({});
   const [shopNameCache, setShopNameCache] = useState<Record<string, string>>({});
 
-  const { data: savedVouchers = [] } = useMySavedVouchers(isAuthenticated);
+  const { data: shopVouchers = [], isLoading: isVouchersLoading } = useShopVouchers(voucherPickerForShop ?? undefined);
+  const saveVoucher = useSaveVoucher(voucherPickerForShop ?? undefined);
   const { data: addresses = [], isLoading: addressesLoading } = useAddresses();
   const { data: bankAccounts = [] } = useBankAccounts();
   const { data: creditCards = [] } = useCreditCards();
@@ -235,8 +236,6 @@ export default function CheckoutPage() {
       return;
     }
 
-    // Thanh toán không phải COD chỉ hỗ trợ đơn 1 shop (Stripe/MoMo/PayOS/saved bank/card
-    // đều tạo 1 phiên cho 1 amount). Multi-shop → ép buộc dùng COD.
     if (paymentMethod !== 'COD' && isMultiShop) {
       setOrderError('Thanh toán online (Stripe/MoMo/PayOS/Bank) hiện chỉ hỗ trợ đơn 1 shop. Vui lòng chọn COD cho đơn nhiều shop.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -272,7 +271,6 @@ export default function CheckoutPage() {
     setIsProcessingPayment(true);
 
     try {
-      // Tạo N order tuần tự, mỗi shop 1 order. Nếu shop trước fail, dừng và báo.
       const createdOrders: Array<{ id: string }> = [];
       for (const g of shopGroups) {
         const order = await createOrder.mutateAsync({
@@ -297,12 +295,11 @@ export default function CheckoutPage() {
       }
 
       if (paymentMethod === 'ONLINE') {
-        // Chỉ chạy ở đây khi single-shop (đã guard ở trên)
         const order = createdOrders[0];
         try {
           const res = await paymentService.createPaymentIntent({
             orderId: order.id,
-            amount: shopGroups[0].total, // single-shop guarded, finalTotal == shopGroups[0].total
+            amount: shopGroups[0].total,
             currency: 'vnd',
           });
           if (!res.clientSecret) {
@@ -321,7 +318,6 @@ export default function CheckoutPage() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (paymentMethod === 'MOMO' || paymentMethod === 'PAYOS') {
-        // Single-shop guarded ở trên → dùng order đầu tiên (duy nhất)
         const order = createdOrders[0];
         try {
           const token = localStorage.getItem('access_token');
@@ -348,7 +344,6 @@ export default function CheckoutPage() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (paymentMethod.startsWith('BANK_') || paymentMethod.startsWith('CARD_')) {
-        // Handle saved bank/card — single shop guaranteed
         await clearCheckedOutItems();
         toast.success('Thanh toán bằng tài khoản/thẻ đã lưu thành công! Đơn hàng đã được xác nhận.');
         navigate(`/orders/${createdOrders[0].id}`);
@@ -499,6 +494,104 @@ export default function CheckoutPage() {
                   </div>
                 )}
               </div>
+
+              {/* Per-shop blocks (Shopee style) */}
+              {shopGroups.map((g) => {
+                const shopName = shopNameCache[g.sellerId] ?? (g.sellerId === 'unknown' ? 'Sản phẩm' : `Shop ${g.sellerId.slice(-6)}`);
+                return (
+                  <div key={g.sellerId} className="bg-white rounded-2xl shadow-sm p-6">
+                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-100">
+                      <ShoppingBag className="w-4 h-4 text-orange-500" />
+                      <h2 className="font-semibold text-gray-900">{shopName}</h2>
+                      <span className="text-xs text-gray-400">({g.items.length} sản phẩm)</span>
+                    </div>
+
+                    <ul className="space-y-3 mb-4">
+                      {g.items.map((item: CartItemResponse | LocalCartItem) => {
+                        const key = 'productId' in item ? (item as LocalCartItem).productId : (item as CartItemResponse).id;
+                        const imageUrl = 'image' in item ? (item as LocalCartItem).image : undefined;
+                        return (
+                          <li key={key} className="flex items-center gap-3">
+                            <div className="w-14 h-14 rounded-xl bg-gray-100 overflow-hidden shrink-0">
+                              {imageUrl ? (
+                                <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <ShoppingBag className="w-5 h-5 text-gray-300" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
+                              <p className="text-xs text-gray-500">x{item.quantity}</p>
+                            </div>
+                            <p className="text-sm font-semibold text-gray-900 shrink-0">{formatPrice(item.price * item.quantity)}</p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    <div className="mb-3 rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2">
+                      {g.voucher ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Ticket className="h-4 w-4 text-orange-500 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-orange-700 truncate">{g.voucher.code}</p>
+                              {g.discount > 0 ? (
+                                <p className="text-xs text-green-600">Giảm {formatPrice(g.discount)}</p>
+                              ) : (
+                                <p className="text-xs text-red-500">Không đủ điều kiện</p>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setVouchersByShop((p) => ({ ...p, [g.sellerId]: null }))}
+                            className="p-1 hover:bg-orange-100 rounded"
+                          >
+                            <X className="h-4 w-4 text-orange-500" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setVoucherPickerForShop(g.sellerId)}
+                          className="flex w-full items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
+                        >
+                          <Ticket className="h-4 w-4" />
+                          Chọn voucher của shop
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 text-sm border-t border-gray-100 pt-3">
+                      <div className="flex justify-between text-gray-600">
+                        <span>Tạm tính sản phẩm</span>
+                        <span>{formatPrice(g.subtotal)}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>Phí vận chuyển</span>
+                        {g.shopShipError ? (
+                          <span className="text-red-500 text-xs">{g.shopShipError}</span>
+                        ) : (
+                          <span>{formatPrice(g.shopShip)}</span>
+                        )}
+                      </div>
+                      {g.discount > 0 && (
+                        <div className="flex justify-between text-green-600">
+                          <span>Voucher</span>
+                          <span>- {formatPrice(g.discount)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between font-semibold text-gray-900 pt-1">
+                        <span>Tổng đơn shop này</span>
+                        <span className="text-orange-500">{formatPrice(g.total)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
 
               {/* Payment Method */}
               <div className="bg-white rounded-2xl shadow-sm p-6">
@@ -683,8 +776,6 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-
-
                 {paymentCategory === 'ONLINE' && paymentMethod === 'ONLINE' && (
                   <Elements stripe={stripePromise}>
                     <StripePaymentForm
@@ -702,112 +793,6 @@ export default function CheckoutPage() {
                   </Elements>
                 )}
               </div>
-
-              {/* Per-shop blocks (Shopee style) */}
-              {shopGroups.map((g) => {
-                const shopName = shopNameCache[g.sellerId] ?? (g.sellerId === 'unknown' ? 'Sản phẩm' : `Shop ${g.sellerId.slice(-6)}`);
-                // Lấy tất cả voucher đã lưu, cho phép dùng voucher chiến dịch (platform)
-                const eligibleVouchers = savedVouchers;
-                return (
-                  <div key={g.sellerId} className="bg-white rounded-2xl shadow-sm p-6">
-                    {/* Shop header */}
-                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-100">
-                      <ShoppingBag className="w-4 h-4 text-orange-500" />
-                      <h2 className="font-semibold text-gray-900">{shopName}</h2>
-                      <span className="text-xs text-gray-400">({g.items.length} sản phẩm)</span>
-                    </div>
-
-                    {/* Items */}
-                    <ul className="space-y-3 mb-4">
-                      {g.items.map((item: CartItemResponse | LocalCartItem) => {
-                        const key = 'productId' in item ? (item as LocalCartItem).productId : (item as CartItemResponse).id;
-                        const imageUrl = 'image' in item ? (item as LocalCartItem).image : undefined;
-                        return (
-                          <li key={key} className="flex items-center gap-3">
-                            <div className="w-14 h-14 rounded-xl bg-gray-100 overflow-hidden shrink-0">
-                              {imageUrl ? (
-                                <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" loading="lazy" />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                  <ShoppingBag className="w-5 h-5 text-gray-300" />
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
-                              <p className="text-xs text-gray-500">x{item.quantity}</p>
-                            </div>
-                            <p className="text-sm font-semibold text-gray-900 shrink-0">{formatPrice(item.price * item.quantity)}</p>
-                          </li>
-                        );
-                      })}
-                    </ul>
-
-                    {/* Voucher selector cho shop này */}
-                    <div className="mb-3 rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2">
-                      {g.voucher ? (
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Ticket className="h-4 w-4 text-orange-500 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-orange-700 truncate">{g.voucher.code}</p>
-                              {g.discount > 0 ? (
-                                <p className="text-xs text-green-600">Giảm {formatPrice(g.discount)}</p>
-                              ) : (
-                                <p className="text-xs text-red-500">Không đủ điều kiện</p>
-                              )}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setVouchersByShop((p) => ({ ...p, [g.sellerId]: null }))}
-                            className="p-1 hover:bg-orange-100 rounded"
-                          >
-                            <X className="h-4 w-4 text-orange-500" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setVoucherPickerForShop(g.sellerId)}
-                          className="flex w-full items-center gap-2 text-sm font-medium text-orange-600 hover:text-orange-700"
-                        >
-                          <Ticket className="h-4 w-4" />
-                          {eligibleVouchers.length > 0
-                            ? `Chọn voucher của shop (${eligibleVouchers.length})`
-                            : 'Shop chưa có voucher đã lưu'}
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Per-shop breakdown */}
-                    <div className="space-y-1.5 text-sm border-t border-gray-100 pt-3">
-                      <div className="flex justify-between text-gray-600">
-                        <span>Tạm tính sản phẩm</span>
-                        <span>{formatPrice(g.subtotal)}</span>
-                      </div>
-                      <div className="flex justify-between text-gray-600">
-                        <span>Phí vận chuyển</span>
-                        {g.shopShipError ? (
-                          <span className="text-red-500 text-xs">{g.shopShipError}</span>
-                        ) : (
-                          <span>{formatPrice(g.shopShip)}</span>
-                        )}
-                      </div>
-                      {g.discount > 0 && (
-                        <div className="flex justify-between text-green-600">
-                          <span>Voucher</span>
-                          <span>- {formatPrice(g.discount)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between font-semibold text-gray-900 pt-1">
-                        <span>Tổng đơn shop này</span>
-                        <span className="text-orange-500">{formatPrice(g.total)}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
 
             {/* Right: Summary */}
@@ -997,9 +982,6 @@ export default function CheckoutPage() {
           const shop = shopGroups.find((g) => g.sellerId === voucherPickerForShop);
           const shopName = shopNameCache[voucherPickerForShop] ?? `Shop ${voucherPickerForShop.slice(-6)}`;
           const subtotal = shop?.subtotal ?? 0;
-          
-          // Hiển thị tất cả voucher đã lưu cho người dùng chọn
-          const shopVouchers = savedVouchers;
           return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
               <div className="max-h-[80vh] w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl">
@@ -1010,40 +992,97 @@ export default function CheckoutPage() {
                   </button>
                 </div>
                 <div className="max-h-[60vh] overflow-y-auto p-4 space-y-3">
-                  {shopVouchers.length === 0 ? (
+                  {isVouchersLoading ? (
+                    <div className="flex flex-col items-center justify-center py-12 gap-2">
+                      <span className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+                      <p className="text-xs text-gray-400">Đang tải voucher...</p>
+                    </div>
+                  ) : shopVouchers.length === 0 ? (
                     <p className="py-8 text-center text-sm text-gray-400">
-                      Shop này chưa có voucher nào trong danh sách đã lưu của bạn.
+                      Shop này hiện chưa có voucher nào.
                     </p>
                   ) : (
                     shopVouchers.map((v) => {
                       const valid = subtotal >= (v.minOrderAmount || 0);
+                      const isSaving = saveVoucher.isPending && saveVoucher.variables === v.id;
+                      const isApplied = vouchersByShop[voucherPickerForShop!]?.id === v.id;
                       return (
-                        <button
+                        <div
                           key={v.id}
-                          type="button"
-                          disabled={!valid}
                           onClick={() => {
-                            setVouchersByShop((p) => ({ ...p, [voucherPickerForShop!]: v }));
-                            setVoucherPickerForShop(null);
+                            if (v.saved && valid) {
+                              setVouchersByShop((p) => ({
+                                ...p,
+                                [voucherPickerForShop!]: isApplied ? null : v,
+                              }));
+                              setVoucherPickerForShop(null);
+                            }
                           }}
-                          className={`flex w-full items-start justify-between rounded-lg border-2 p-3 text-left transition-colors ${
-                            valid ? 'border-orange-200 hover:border-orange-400' : 'border-gray-200 opacity-50 cursor-not-allowed'
-                          }`}
+                          className={`flex items-center justify-between rounded-xl border-2 p-4 transition-all ${
+                            v.saved && valid ? 'cursor-pointer hover:border-orange-300' : ''
+                          } ${
+                            valid && v.saved
+                              ? isApplied
+                                ? 'border-orange-400 bg-orange-50/20'
+                                : 'border-orange-100 bg-orange-50/10 hover:border-orange-200'
+                              : 'border-gray-150 bg-gray-50/30'
+                          } ${!valid ? 'opacity-65' : ''}`}
                         >
-                          <div>
-                            <p className="font-bold text-orange-600">{v.code}</p>
-                            <p className="text-xs text-gray-600">
+                          <div className="flex-1 min-w-0 pr-3">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="font-bold text-orange-600 text-xs bg-orange-50 px-2 py-0.5 rounded border border-orange-200">{v.code}</span>
+                              {v.saved && (
+                                <span className="text-[10px] font-semibold text-green-600 bg-green-50 px-1.5 py-0.5 rounded border border-green-100">Đã lưu</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-700 font-medium">
                               {v.discountType === 'PERCENT' ? `Giảm ${v.discountValue}%` : `Giảm ${formatPrice(v.discountValue)}`}
                               {v.maxDiscount && v.discountType === 'PERCENT' ? ` (tối đa ${formatPrice(v.maxDiscount)})` : ''}
                             </p>
                             {v.minOrderAmount > 0 && (
-                              <p className="mt-0.5 text-xs text-gray-500">Đơn tối thiểu {formatPrice(v.minOrderAmount)}</p>
+                              <p className="mt-1 text-[11px] text-gray-500">Đơn tối thiểu {formatPrice(v.minOrderAmount)}</p>
                             )}
                             {!valid && (
-                              <p className="mt-1 text-xs text-red-500">Chưa đạt đơn tối thiểu</p>
+                              <p className="mt-1 text-[11px] font-semibold text-red-500">Chưa đạt đơn tối thiểu</p>
                             )}
                           </div>
-                        </button>
+                          <div className="shrink-0">
+                            {v.saved ? (
+                              <div
+                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                                  !valid
+                                    ? 'border-gray-200 bg-gray-50 text-gray-300 cursor-not-allowed'
+                                    : isApplied
+                                    ? 'border-orange-500 bg-orange-500 text-white'
+                                    : 'border-gray-300 bg-white hover:border-orange-400'
+                                }`}
+                              >
+                                {isApplied && (
+                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                )}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  saveVoucher.mutate(v.id);
+                                }}
+                                className="bg-orange-500 hover:bg-orange-600 active:bg-orange-700 disabled:opacity-50 text-white px-5 py-2 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 shadow-sm shadow-orange-100"
+                              >
+                                {isSaving ? (
+                                  <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                    Lưu...
+                                  </>
+                                ) : (
+                                  'Lưu'
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       );
                     })
                   )}
