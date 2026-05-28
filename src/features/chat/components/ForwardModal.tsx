@@ -3,6 +3,7 @@ import { X, Forward, Search, Users, MessageCircle } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { groupService } from '../services/groupService';
 import { groupMessageService } from '../services/groupMessageService';
+import { chatService } from '../services/chatService';
 import type { Conversation, Message } from '../types';
 
 interface Props {
@@ -33,10 +34,13 @@ const ForwardModal: React.FC<Props> = ({
 }) => {
   const user = useAuthStore((s) => s.user);
   const [search, setSearch] = useState('');
-  const [selected, setSelected] = useState<{ id: string; type: 'group' | 'conv' } | null>(null);
-  const [sending, setSending] = useState(false);
   const [targets, setTargets] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // States for inline sending
+  const [targetStatus, setTargetStatus] = useState<Record<string, 'idle' | 'sending' | 'sent' | 'confirmed'>>({});
+  const [sentMessageIds, setSentMessageIds] = useState<Record<string, string>>({});
+  const [timers, setTimers] = useState<Record<string, NodeJS.Timeout>>({});
 
   useEffect(() => {
     const load = async () => {
@@ -93,34 +97,122 @@ const ForwardModal: React.FC<Props> = ({
     load();
   }, [conversations, currentConversationId, isSeller, profileCache, user?.id]);
 
+  useEffect(() => {
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, [timers]);
+
   const filtered = targets.filter((t) => {
     if (!search.trim()) return true;
     return t.label.toLowerCase().includes(search.toLowerCase());
   });
 
-  const handleSend = async () => {
-    if (!selected || sending) return;
-    setSending(true);
-    try {
-      if (selected.type === 'group') {
-        const senderName = message.senderId === user?.id
-          ? 'Bạn'
-          : (profileCache[message.senderId]?.fullName || (isSeller ? 'Người bán' : 'Người mua'));
+  const handleSendItem = async (t: Target) => {
+    const key = `${t.type}-${t.id}`;
+    setTargetStatus((prev) => ({ ...prev, [key]: 'sending' }));
 
-        await groupMessageService.sendGroupMessage(selected.id, {
+    try {
+      let sentId = '';
+      const senderName = message.senderId === user?.id
+        ? 'Bạn'
+        : (profileCache[message.senderId]?.fullName || (isSeller ? 'Người bán' : 'Người mua'));
+
+      if (t.type === 'group') {
+        const sentMsg = await groupMessageService.sendGroupMessage(t.id, {
           type: message.type as any,
           content: message.content,
           isForwarded: true,
           forwardedFrom: senderName,
         });
+        sentId = sentMsg.id;
       } else {
-        await onForward(selected.id, message);
+        const sentMsg = await chatService.sendMessage(t.id, {
+          type: message.type,
+          content: message.content,
+          isForwarded: true,
+          forwardedFrom: senderName,
+        });
+        sentId = sentMsg.id;
       }
-      onClose();
-    } catch {
-      // silent
-    } finally {
-      setSending(false);
+
+      setSentMessageIds((prev) => ({ ...prev, [key]: sentId }));
+      setTargetStatus((prev) => ({ ...prev, [key]: 'sent' }));
+
+      const timer = setTimeout(() => {
+        setTargetStatus((prev) => {
+          if (prev[key] === 'sent') {
+            return { ...prev, [key]: 'confirmed' };
+          }
+          return prev;
+        });
+      }, 5000);
+
+      setTimers((prev) => ({ ...prev, [key]: timer }));
+    } catch (err) {
+      setTargetStatus((prev) => ({ ...prev, [key]: 'idle' }));
+    }
+  };
+
+  const handleUndoItem = async (t: Target) => {
+    const key = `${t.type}-${t.id}`;
+    const sentId = sentMessageIds[key];
+    if (!sentId) return;
+
+    if (timers[key]) {
+      clearTimeout(timers[key]);
+    }
+
+    setTargetStatus((prev) => ({ ...prev, [key]: 'sending' }));
+
+    try {
+      if (t.type === 'group') {
+        await groupMessageService.recallGroupMessage(t.id, sentId);
+      } else {
+        await chatService.recallMessage(t.id, sentId);
+      }
+      setTargetStatus((prev) => ({ ...prev, [key]: 'idle' }));
+    } catch (err) {
+      setTargetStatus((prev) => ({ ...prev, [key]: 'confirmed' }));
+    }
+  };
+
+  const renderRowButton = (t: Target) => {
+    const key = `${t.type}-${t.id}`;
+    const status = targetStatus[key] || 'idle';
+
+    switch (status) {
+      case 'sending':
+        return (
+          <div className="w-20 h-7 flex items-center justify-center shrink-0">
+            <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        );
+      case 'sent':
+        return (
+          <button
+            onClick={(e) => { e.stopPropagation(); handleUndoItem(t); }}
+            className="w-20 py-1 rounded-full border border-gray-300 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 transition-colors shrink-0"
+          >
+            Hoàn tác
+          </button>
+        );
+      case 'confirmed':
+        return (
+          <span className="w-20 py-1 text-center text-xs font-semibold text-gray-400 shrink-0 select-none">
+            Đã gửi
+          </span>
+        );
+      case 'idle':
+      default:
+        return (
+          <button
+            onClick={(e) => { e.stopPropagation(); handleSendItem(t); }}
+            className="w-20 py-1 rounded-full bg-orange-500 hover:bg-orange-600 text-xs font-semibold text-white transition-colors shrink-0"
+          >
+            Gửi
+          </button>
+        );
     }
   };
 
@@ -142,9 +234,9 @@ const ForwardModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col h-[520px]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
           <div className="flex items-center gap-2">
             <Forward className="w-5 h-5 text-orange-500" />
             <h3 className="font-semibold text-gray-900">Chuyển tiếp tin nhắn</h3>
@@ -155,13 +247,13 @@ const ForwardModal: React.FC<Props> = ({
         </div>
 
         {/* Message preview */}
-        <div className="mx-5 mt-3 mb-2 px-3 py-2 bg-orange-50 rounded-xl border border-orange-100">
+        <div className="mx-5 mt-3 mb-2 px-3 py-2 bg-orange-50 rounded-xl border border-orange-100 shrink-0">
           <p className="text-xs text-orange-400 mb-0.5">Nội dung chuyển tiếp</p>
           <p className="text-sm text-gray-700 line-clamp-2">{previewText()}</p>
         </div>
 
         {/* Search */}
-        <div className="px-5 py-2">
+        <div className="px-5 py-2 shrink-0">
           <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-full px-3 py-2">
             <Search className="w-4 h-4 text-gray-400 shrink-0" />
             <input
@@ -175,7 +267,7 @@ const ForwardModal: React.FC<Props> = ({
         </div>
 
         {/* Target list */}
-        <div className="overflow-y-auto max-h-60 px-5 pb-2">
+        <div className="overflow-y-auto flex-1 px-5 pb-2">
           {loading ? (
             <div className="space-y-2 py-2">
               {[1, 2, 3].map((i) => (
@@ -191,57 +283,37 @@ const ForwardModal: React.FC<Props> = ({
           ) : filtered.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-6">Không có cuộc trò chuyện nào</p>
           ) : (
-            filtered.map((t) => {
-              const isSelected = selected?.id === t.id;
-              return (
-                <button
-                  key={`${t.type}-${t.id}`}
-                  onClick={() => setSelected(isSelected ? null : { id: t.id, type: t.type })}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 transition-colors ${
-                    isSelected ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
-                    {t.avatarUrl ? (
-                      <img src={t.avatarUrl} alt={t.label} className="w-full h-full object-cover" />
-                    ) : t.type === 'group' ? (
-                      <Users className="w-4 h-4 text-gray-500" />
-                    ) : (
-                      <MessageCircle className="w-4 h-4 text-gray-500" />
-                    )}
-                  </div>
-                  <div className="flex-1 text-left min-w-0">
-                    <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{t.label}</p>
-                    <p className="text-xs text-gray-400">{t.type === 'group' ? 'Nhóm' : 'Nhắn tin'}</p>
-                  </div>
-                  {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    </div>
+            filtered.map((t) => (
+              <div
+                key={`${t.type}-${t.id}`}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl mb-1 hover:bg-gray-50 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 overflow-hidden shrink-0">
+                  {t.avatarUrl ? (
+                    <img src={t.avatarUrl} alt={t.label} className="w-full h-full object-cover" />
+                  ) : t.type === 'group' ? (
+                    <Users className="w-4 h-4 text-gray-500" />
+                  ) : (
+                    <MessageCircle className="w-4 h-4 text-gray-500" />
                   )}
-                </button>
-              );
-            })
+                </div>
+                <div className="flex-1 text-left min-w-0">
+                  <p className="text-sm font-medium truncate text-gray-800">{t.label}</p>
+                  <p className="text-xs text-gray-400">{t.type === 'group' ? 'Nhóm' : 'Nhắn tin'}</p>
+                </div>
+                {renderRowButton(t)}
+              </div>
+            ))
           )}
         </div>
 
         {/* Actions */}
-        <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
+        <div className="px-5 py-4 border-t border-gray-100 flex gap-3 shrink-0 justify-end">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
+            className="px-6 py-2 rounded-xl bg-orange-500 text-white text-sm font-semibold hover:bg-orange-600 transition-colors"
           >
-            Huỷ
-          </button>
-          <button
-            onClick={handleSend}
-            disabled={!selected || sending}
-            className="flex-1 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-          >
-            <Forward className="w-4 h-4" />
-            {sending ? 'Đang gửi...' : 'Chuyển tiếp'}
+            Xong
           </button>
         </div>
       </div>
