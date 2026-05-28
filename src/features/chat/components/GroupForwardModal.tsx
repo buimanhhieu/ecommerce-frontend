@@ -5,7 +5,8 @@ import { userService } from '@/features/user/services/userService';
 import { groupService } from '../services/groupService';
 import { groupMessageService } from '../services/groupMessageService';
 import { chatService } from '../services/chatService';
-import type { Conversation, GroupMessage } from '../types';
+import type { Conversation } from '../types';
+import type { GroupMessage } from '../types/group';
 
 interface Props {
   message: GroupMessage;
@@ -125,7 +126,7 @@ const GroupForwardModal: React.FC<Props> = ({ message, currentGroupId, onClose, 
           isForwarded: true,
           forwardedFrom: resolvedSenderName,
         });
-        sentId = sentMsg.id;
+        sentId = sentMsg.messageId;
       } else {
         const sentMsg = await chatService.sendMessage(t.id, {
           type: message.type as 'TEXT' | 'IMAGE' | 'VIDEO' | 'PDF' | 'AUDIO',

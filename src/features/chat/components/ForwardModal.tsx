@@ -125,7 +125,7 @@ const ForwardModal: React.FC<Props> = ({
           isForwarded: true,
           forwardedFrom: senderName,
         });
-        sentId = sentMsg.id;
+        sentId = sentMsg.messageId;
       } else {
         const sentMsg = await chatService.sendMessage(t.id, {
           type: message.type,
