@@ -64,25 +64,42 @@ function PollCard({
     );
   }
 
+  const getOptionText = (text: any): string => {
+    if (!text) return '';
+    if (typeof text === 'string') {
+      const trimmed = text.trim();
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (parsed && typeof parsed.text === 'string') {
+            return parsed.text;
+          }
+        } catch (e) {}
+      }
+      return text;
+    }
+    if (typeof text === 'object') {
+      return text.text || text.label || JSON.stringify(text);
+    }
+    return String(text);
+  };
+
   const isClosed = !!poll.closedAt;
   const myVote: string[] = poll.myVote ?? [];
-  const totalVotes = poll.options.reduce((sum, o) => sum + o.voteCount, 0);
+  const totalVotes = poll.options.reduce((sum, o) => sum + Math.max(0, o.voteCount), 0);
   const hasVoted = myVote.length > 0;
 
   const handleOptionClick = (optionId: string) => {
     if (isClosed || message.recalled) return;
     if (myVote.includes(optionId)) {
-      // Already voted for this option — unvote
       onUnvote?.(pollId);
     } else {
       if (poll.isMultiple) {
-        // Toggle this option in multi-vote (send all selected)
         const next = myVote.includes(optionId)
           ? myVote.filter((id) => id !== optionId)
           : [...myVote, optionId];
         onVote?.(pollId, next);
       } else {
-        // Single choice
         onVote?.(pollId, [optionId]);
       }
     }
@@ -111,7 +128,8 @@ function PollCard({
       {/* Options */}
       <div className="px-3 py-2 space-y-1.5">
         {poll.options.map((opt) => {
-          const pct = totalVotes > 0 ? Math.round((opt.voteCount / totalVotes) * 100) : 0;
+          const optVoteCount = Math.max(0, opt.voteCount);
+          const pct = totalVotes > 0 ? Math.round((optVoteCount / totalVotes) * 100) : 0;
           const isMyChoice = myVote.includes(opt.optionId);
           const canVote = !isClosed && !message.recalled;
 
@@ -138,7 +156,7 @@ function PollCard({
                 )}
                 <div className="relative flex items-center justify-between gap-2">
                   <span className={`text-xs font-medium ${isMyChoice ? 'text-orange-700' : 'text-gray-700'}`}>
-                    {opt.text}
+                    {getOptionText(opt.text)}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
                     {isMyChoice && <CheckCircle2 className="w-3 h-3 text-orange-500" />}
@@ -328,15 +346,6 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
       );
     case 'POLL': {
       const poll = ctx.pollCache?.[msg.content];
-      if (poll) {
-        poll.options = poll.options.map(opt => {
-          if (typeof opt.text === 'object') {
-            console.error('POLL OPTION TEXT IS OBJECT:', opt.text);
-            return { ...opt, text: JSON.stringify(opt.text) };
-          }
-          return opt;
-        });
-      }
       return (
         <PollCard
           message={msg}

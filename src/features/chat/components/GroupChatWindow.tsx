@@ -221,7 +221,11 @@ export default function GroupChatWindow({
       return { ...prev, [pollId]: { ...existing, myVote: optionIds } };
     });
     try {
-      await pollService.vote(groupId, pollId, optionIds);
+      const updated = await pollService.vote(groupId, pollId, optionIds);
+      setPollCache((prev) => ({
+        ...prev,
+        [pollId]: { ...prev[pollId], ...updated, myVote: optionIds }
+      }));
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể bình chọn');
       // Revert
@@ -241,7 +245,11 @@ export default function GroupChatWindow({
       return { ...prev, [pollId]: { ...existing, myVote: [] } };
     });
     try {
-      await pollService.unvote(groupId, pollId);
+      const updated = await pollService.unvote(groupId, pollId);
+      setPollCache((prev) => ({
+        ...prev,
+        [pollId]: { ...prev[pollId], ...updated, myVote: [] }
+      }));
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Không thể bỏ phiếu');
     }
