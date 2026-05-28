@@ -8,6 +8,7 @@ export interface Order {
   status: 'PENDING' | 'CONFIRMED' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED' | 'DISPUTED' | 'REFUNDED';
   createdAt: string;
   updatedAt?: string;
+  isDisputeResolved?: boolean;
   items?: OrderItem[];
   shippingAddress?: ShippingAddress;
   paymentMethod?: string;
