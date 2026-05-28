@@ -207,6 +207,25 @@ export default function AdminDisputesPage() {
               <p className="text-gray-800 font-medium whitespace-pre-wrap leading-relaxed bg-white p-3 rounded-lg border border-red-100">
                 {viewingOrder.disputeReason || "Không để lại ghi chú chi tiết"}
               </p>
+
+              {viewingOrder.disputeEvidenceUrls && viewingOrder.disputeEvidenceUrls.length > 0 && (
+                <div className="mt-4">
+                  <h5 className="font-semibold text-gray-800 mb-2">Bằng chứng đính kèm (Hình ảnh/Video):</h5>
+                  <div className="flex gap-2 flex-wrap">
+                    {viewingOrder.disputeEvidenceUrls.map((url: string, index: number) => (
+                      <div key={index} className="w-20 h-20 rounded-lg overflow-hidden border border-gray-300 shadow-sm">
+                        {url.includes('.mp4') || url.includes('.mov') ? (
+                          <video src={url} className="w-full h-full object-cover" controls />
+                        ) : (
+                          <a href={url} target="_blank" rel="noreferrer">
+                            <img src={url} alt={`evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Financial Info */}
