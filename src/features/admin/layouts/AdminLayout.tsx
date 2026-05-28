@@ -26,6 +26,7 @@ const menuItems = [
   { key: '/admin', icon: <DashboardOutlined />, label: 'Tổng quan' },
   { key: '/admin/seller-applications', icon: <FileTextOutlined />, label: 'Duyệt Seller' },
   { key: '/admin/users', icon: <UserOutlined />, label: 'Quản lý User' },
+  { key: '/admin/disputes', icon: <AlertOutlined />, label: 'Khiếu nại Đơn Hàng' },
   { key: '/admin/appeals', icon: <AlertOutlined />, label: 'Đơn Kháng Nghị' },
   { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
   { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },

@@ -12,6 +12,8 @@ const STATUS_TABS: { key: Order['status'] | ''; label: string }[] = [
   { key: 'SHIPPING', label: 'Đang giao' },
   { key: 'DELIVERED', label: 'Đã giao' },
   { key: 'CANCELLED', label: 'Đã hủy' },
+  { key: 'DISPUTED', label: 'Khiếu nại' },
+  { key: 'REFUNDED', label: 'Đã hoàn tiền' },
 ];
 
 function formatPrice(price: number) {
@@ -37,6 +39,8 @@ const STATUS_CONFIG: Record<
   SHIPPING:  { label: 'Đang giao',    className: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
   DELIVERED: { label: 'Đã giao',      className: 'bg-green-100 text-green-700 border-green-200' },
   CANCELLED: { label: 'Đã hủy',       className: 'bg-red-100 text-red-700 border-red-200' },
+  DISPUTED:  { label: 'Khiếu nại',    className: 'bg-orange-100 text-orange-700 border-orange-200' },
+  REFUNDED:  { label: 'Đã hoàn tiền', className: 'bg-purple-100 text-purple-700 border-purple-200' },
 };
 
 const OrderSkeleton = () => (

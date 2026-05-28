@@ -63,3 +63,19 @@ export function useConfirmDelivery() {
     },
   });
 }
+
+export function useRequestDispute() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => orderService.requestDispute(id, reason),
+    onSuccess: (_, { id }) => {
+      toast.success('Gửi yêu cầu trả hàng/khiếu nại thành công!');
+      qc.invalidateQueries({ queryKey: ORDERS_KEY });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, id] });
+    },
+    onError: (error: any) => {
+      const msg = error?.response?.data?.error || error?.response?.data?.message || error.message || 'Lỗi khiếu nại.';
+      toast.error(`Lỗi: ${msg}`);
+    },
+  });
+}

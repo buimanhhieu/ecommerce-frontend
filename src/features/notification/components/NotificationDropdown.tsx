@@ -27,6 +27,7 @@ function timeAgo(dateStr: string) {
 
 export default function NotificationDropdown() {
   const [open, setOpen] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { notifications, unreadCount } = useNotificationStore();
   const markRead = useMarkNotificationRead();
@@ -98,7 +99,10 @@ export default function NotificationDropdown() {
               notifications.slice(0, 20).map((notif) => (
                 <div
                   key={notif.id}
-                  onClick={() => !notif.isRead && handleMarkRead(notif.id)}
+                  onClick={() => {
+                    if (!notif.isRead) handleMarkRead(notif.id);
+                    setExpandedId(expandedId === notif.id ? null : notif.id);
+                  }}
                   className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 ${
                     !notif.isRead ? 'bg-blue-50/40' : ''
                   }`}
@@ -110,7 +114,9 @@ export default function NotificationDropdown() {
                     <p className={`text-sm leading-tight ${!notif.isRead ? 'font-semibold text-secondary' : 'font-medium text-secondary/80'}`}>
                       {notif.title}
                     </p>
-                    <p className="text-xs text-secondary/60 mt-0.5 line-clamp-2">{notif.message}</p>
+                    <p className={`text-xs text-secondary/60 mt-0.5 whitespace-pre-wrap ${expandedId === notif.id ? '' : 'line-clamp-2'}`}>
+                      {notif.message}
+                    </p>
                     <p className="text-[11px] text-secondary/40 mt-1">{timeAgo(notif.createdAt)}</p>
                   </div>
                   {!notif.isRead && (

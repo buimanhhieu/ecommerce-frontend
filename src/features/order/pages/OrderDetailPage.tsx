@@ -8,9 +8,11 @@ import {
   PackageCheck,
   XCircle,
   Star,
+  X,
+  Package,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useOrderById, useCancelOrder, useConfirmDelivery } from '../hooks/useOrders';
+import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
 import { useCreateReview } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
@@ -50,6 +52,8 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   SHIPPING:  { label: 'Đang giao',    className: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
   DELIVERED: { label: 'Đã giao',      className: 'bg-green-100 text-green-700 border-green-200' },
   CANCELLED: { label: 'Đã hủy',       className: 'bg-red-100 text-red-700 border-red-200' },
+  DISPUTED:  { label: 'Đang khiếu nại', className: 'bg-orange-100 text-orange-700 border-orange-200' },
+  REFUNDED:  { label: 'Đã hoàn tiền', className: 'bg-purple-100 text-purple-700 border-purple-200' },
 };
 
 const FALLBACK_BADGE = { label: 'Không xác định', className: 'bg-gray-100 text-gray-600 border-gray-200' };
@@ -175,6 +179,29 @@ export default function OrderDetailPage() {
   const { data: order, isLoading, isError } = useOrderById(id ?? '');
   const cancelOrderMutation = useCancelOrder();
   const confirmDeliveryMutation = useConfirmDelivery();
+  const requestDisputeMutation = useRequestDispute();
+  
+  const [showDisputeModal, setShowDisputeModal] = useState(false);
+  const [disputeStep, setDisputeStep] = useState<1 | 2>(1);
+  const [disputeSituation, setDisputeSituation] = useState('');
+  const [disputeCategory, setDisputeCategory] = useState('');
+  const [disputeReason, setDisputeReason] = useState('');
+  const [showReasonList, setShowReasonList] = useState(false);
+
+  const DISPUTE_SITUATIONS = [
+    'Tôi đã nhận hàng & hàng có vấn đề (bể vỡ, sai mẫu, lỗi, khác mô tả...)',
+    'Tôi chưa nhận hàng/nhận thiếu hàng',
+  ];
+
+  const DISPUTE_REASONS = [
+    'Hàng lỗi, không hoạt động',
+    'Hàng hết hạn sử dụng',
+    'Khác với mô tả',
+    'Hàng đã qua sử dụng',
+    'Hàng giả, nhái',
+    'Hàng nguyên vẹn nhưng không còn nhu cầu',
+  ];
+
   const { isAuthenticated } = useAuthStore();
   const addItem = useCartStore((s) => s.addItem);
   const serverAddToCart = useAddToCart();
@@ -187,6 +214,24 @@ export default function OrderDetailPage() {
   const handleConfirmDelivery = () => {
     if (!id) return;
     confirmDeliveryMutation.mutate(id);
+  };
+
+  const handleDispute = () => {
+    if (!id || !disputeSituation || !disputeCategory) {
+      toast.error('Vui lòng chọn đầy đủ tình huống và lý do khiếu nại');
+      return;
+    }
+    const finalReason = `[${disputeSituation}] ${disputeCategory}${disputeReason.trim() ? ' - ' + disputeReason.trim() : ''}`;
+    requestDisputeMutation.mutate({ id, reason: finalReason }, {
+      onSuccess: () => {
+        setShowDisputeModal(false);
+        setDisputeStep(1);
+        setDisputeSituation('');
+        setDisputeCategory('');
+        setDisputeReason('');
+        setShowReasonList(false);
+      }
+    });
   };
 
   const handleRebuy = () => {
@@ -316,6 +361,22 @@ export default function OrderDetailPage() {
                 })}
               </div>
             </div>
+          ) : order.status === 'DISPUTED' ? (
+            <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5 flex items-center gap-3">
+              <Clock className="w-6 h-6 text-orange-500 shrink-0" />
+              <div>
+                <p className="font-semibold text-orange-700">Đơn hàng đang chờ xử lý khiếu nại</p>
+                <p className="text-sm text-orange-500 mt-0.5">Lý do: {order.disputeReason}</p>
+              </div>
+            </div>
+          ) : order.status === 'REFUNDED' ? (
+            <div className="bg-purple-50 border border-purple-200 rounded-2xl p-5 flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-purple-500 shrink-0" />
+              <div>
+                <p className="font-semibold text-purple-700">Đơn hàng đã được hoàn tiền</p>
+                <p className="text-sm text-purple-500 mt-0.5">Tiền đã được chuyển về thẻ / ví của bạn.</p>
+              </div>
+            </div>
           ) : (
             <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center gap-3">
               <XCircle className="w-6 h-6 text-red-500 shrink-0" />
@@ -413,15 +474,16 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* Actions */}
           <div className="flex gap-3">
-            <button
-              onClick={() => navigate('/products')}
-              className="flex-1 py-3 rounded-xl border-2 border-orange-500 text-orange-500 font-semibold hover:bg-orange-50 transition-colors"
-              aria-label="Tiếp tục mua sắm"
-            >
-              Tiếp tục mua sắm
-            </button>
+            {order.status !== 'DELIVERED' && (
+              <button
+                onClick={() => navigate('/products')}
+                className="flex-1 py-3 rounded-xl border-2 border-orange-500 text-orange-500 font-semibold hover:bg-orange-50 transition-colors"
+                aria-label="Tiếp tục mua sắm"
+              >
+                Tiếp tục mua sắm
+              </button>
+            )}
             {order.status === 'PENDING' && (
               <button
                 onClick={handleCancelOrder}
@@ -443,13 +505,22 @@ export default function OrderDetailPage() {
               </button>
             )}
             {order.status === 'DELIVERED' && (
-              <button
-                onClick={handleRebuy}
-                className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors shadow-md shadow-orange-200"
-                aria-label="Mua lại đơn hàng này"
-              >
-                Mua lại
-              </button>
+              <>
+                <button
+                  onClick={() => setShowDisputeModal(true)}
+                  className="flex-1 py-3 rounded-xl border-2 border-red-500 text-red-500 font-semibold hover:bg-red-50 transition-colors"
+                  aria-label="Trả hàng/Hoàn tiền"
+                >
+                  Trả hàng / Hoàn tiền
+                </button>
+                <button
+                  onClick={handleRebuy}
+                  className="flex-1 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors shadow-md shadow-orange-200"
+                  aria-label="Mua lại đơn hàng này"
+                >
+                  Mua lại
+                </button>
+              </>
             )}
           </div>
 
@@ -457,6 +528,179 @@ export default function OrderDetailPage() {
           {order.status === 'DELIVERED' && <ReviewSection order={order} />}
         </div>
       </div>
+
+      {/* Multi-step Dispute Modal */}
+      {showDisputeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-gray-50 rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Step 1: Choose Situation */}
+            {disputeStep === 1 && (
+              <>
+                <div className="flex items-center justify-between px-4 py-4 bg-white border-b border-gray-100 shrink-0">
+                  <div className="w-10"></div>
+                  <h3 className="text-lg font-bold text-gray-900 text-center flex-1">Chọn tình huống đang gặp</h3>
+                  <button onClick={() => { setShowDisputeModal(false); setDisputeStep(1); setDisputeSituation(''); setDisputeCategory(''); }} className="w-10 p-2 flex justify-end text-gray-500 hover:bg-gray-100 rounded-full transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-white">
+                  {DISPUTE_SITUATIONS.map((sit, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        setDisputeSituation(sit);
+                        setDisputeStep(2);
+                      }}
+                      className="flex items-center justify-between p-4 border border-gray-100 rounded-xl cursor-pointer hover:bg-orange-50 hover:border-orange-200 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 text-orange-500">
+                          {idx === 0 ? <Package className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                        </div>
+                        <div className="text-sm font-medium text-gray-800 leading-relaxed pr-4">
+                          {sit}
+                        </div>
+                      </div>
+                      <ChevronLeft className="w-5 h-5 text-gray-400 rotate-180" />
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* Step 2: Refund Form */}
+            {disputeStep === 2 && (
+              <>
+                <div className="flex items-center justify-between px-4 py-4 bg-white border-b border-gray-100 shrink-0">
+                  <button onClick={() => setDisputeStep(1)} className="w-10 p-2 flex justify-start text-gray-500 hover:bg-gray-100 rounded-full transition-colors">
+                    <ChevronLeft className="w-6 h-6" />
+                  </button>
+                  <h3 className="text-lg font-bold text-gray-900 text-center flex-1">Yêu cầu Trả hàng/Hoàn tiền</h3>
+                  <button onClick={() => { setShowDisputeModal(false); setDisputeStep(1); setDisputeSituation(''); setDisputeCategory(''); }} className="w-10 p-2 flex justify-end text-gray-500 hover:bg-gray-100 rounded-full transition-colors">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {/* Product Info */}
+                  <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                    <div className="flex gap-3 overflow-x-auto pb-1">
+                      {order.items?.map((item) => (
+                        <div key={item.id} className="relative w-16 h-16 shrink-0 rounded-lg border border-gray-200 overflow-hidden bg-gray-50">
+                          {item.productImage ? (
+                            <img src={item.productImage} alt={item.productName} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center"><Package className="w-5 h-5 text-gray-300" /></div>
+                          )}
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[9px] text-center py-0.5 truncate px-1">
+                            {formatPrice(item.price)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-4">
+                    <div className="flex justify-between items-center border-b border-gray-50 pb-3">
+                      <span className="text-sm font-medium text-gray-600">Phương án</span>
+                      <span className="text-sm font-semibold text-gray-900">Trả hàng và Hoàn tiền</span>
+                    </div>
+
+                    <div className="border-b border-gray-50 pb-3 relative">
+                      <div className="flex justify-between items-center cursor-pointer" onClick={() => setShowReasonList(!showReasonList)}>
+                        <span className="text-sm font-semibold text-gray-900">Lý do <span className="text-red-500">*</span></span>
+                        <div className="flex items-center text-gray-400">
+                          <span className={`text-sm mr-2 max-w-[200px] truncate ${disputeCategory ? 'text-gray-900 font-medium' : 'text-gray-400'}`}>
+                            {disputeCategory || 'Chọn lý do'}
+                          </span>
+                          <ChevronLeft className={`w-4 h-4 transition-transform ${showReasonList ? 'rotate-90' : 'rotate-180'}`} />
+                        </div>
+                      </div>
+                      
+                      {showReasonList && (
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 shadow-xl rounded-xl z-10 overflow-hidden max-h-60 overflow-y-auto">
+                          {DISPUTE_REASONS.map((r, i) => (
+                            <label key={i} className="flex items-center justify-between p-3 border-b border-gray-50 last:border-0 cursor-pointer hover:bg-orange-50/50 transition-colors">
+                              <span className="text-sm font-medium text-gray-700">{r}</span>
+                              <input
+                                type="radio"
+                                name="reason_select_inline"
+                                checked={disputeCategory === r}
+                                onChange={() => {
+                                  setDisputeCategory(r);
+                                  setShowReasonList(false);
+                                }}
+                                className="w-4 h-4 text-orange-500 border-gray-300 focus:ring-orange-500"
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium text-gray-600">Số tiền hoàn lại</span>
+                      <span className="text-lg font-bold text-orange-500">{formatPrice(order.totalPrice)}</span>
+                    </div>
+                    <div className="flex justify-between items-center border-t border-gray-50 pt-3">
+                      <span className="text-sm font-medium text-gray-600">Hoàn tiền vào</span>
+                      <span className="text-sm font-semibold text-gray-900">
+                        {order.paymentMethod?.toUpperCase() === 'STRIPE' ? 'Thẻ tín dụng (Stripe)' : 
+                         order.paymentMethod?.toUpperCase() === 'MOMO' ? 'Ví điện tử MoMo' : 
+                         'Số dư TK ZORA'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-4">
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <label className="text-sm font-semibold text-gray-900">Mô tả chi tiết</label>
+                        <span className="text-xs text-gray-400">{disputeReason.length}/2000</span>
+                      </div>
+                      <textarea
+                        value={disputeReason}
+                        onChange={(e) => setDisputeReason(e.target.value.slice(0, 2000))}
+                        placeholder="Ghi chú thêm (không bắt buộc)..."
+                        className="w-full h-24 p-3 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors resize-none outline-none"
+                      />
+                    </div>
+                    
+                    <div className="flex gap-3 pt-2">
+                      <button className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
+                        <div className="text-xl mb-1">📷</div>
+                        <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Hình ảnh<br/>0/6</span>
+                      </button>
+                      <button className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
+                        <div className="text-xl mb-1">🎥</div>
+                        <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Video<br/>0/1</span>
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-gray-400 leading-relaxed">
+                      Hãy đăng tải hình ảnh (dưới 10MB/ảnh), video (dưới 100MB/video) thấy rõ tình trạng sản phẩm nhận được.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-white border-t border-gray-100 shrink-0">
+                  <button
+                    onClick={handleDispute}
+                    disabled={!disputeCategory || requestDisputeMutation.isPending}
+                    className="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:bg-gray-300 disabled:cursor-not-allowed shadow-md shadow-orange-200"
+                  >
+                    {requestDisputeMutation.isPending ? 'Đang xử lý...' : 'Gửi yêu cầu'}
+                  </button>
+                </div>
+              </>
+            )}
+
+          </div>
+        </div>
+      )}
     </div>
   );
 }

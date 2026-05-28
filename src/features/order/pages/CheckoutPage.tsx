@@ -236,8 +236,6 @@ export default function CheckoutPage() {
       return;
     }
 
-    // Thanh toán không phải COD chỉ hỗ trợ đơn 1 shop (Stripe/MoMo/PayOS/saved bank/card
-    // đều tạo 1 phiên cho 1 amount). Multi-shop → ép buộc dùng COD.
     if (paymentMethod !== 'COD' && isMultiShop) {
       setOrderError('Thanh toán online (Stripe/MoMo/PayOS/Bank) hiện chỉ hỗ trợ đơn 1 shop. Vui lòng chọn COD cho đơn nhiều shop.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -273,7 +271,6 @@ export default function CheckoutPage() {
     setIsProcessingPayment(true);
 
     try {
-      // Tạo N order tuần tự, mỗi shop 1 order. Nếu shop trước fail, dừng và báo.
       const createdOrders: Array<{ id: string }> = [];
       for (const g of shopGroups) {
         const order = await createOrder.mutateAsync({
@@ -298,12 +295,11 @@ export default function CheckoutPage() {
       }
 
       if (paymentMethod === 'ONLINE') {
-        // Chỉ chạy ở đây khi single-shop (đã guard ở trên)
         const order = createdOrders[0];
         try {
           const res = await paymentService.createPaymentIntent({
             orderId: order.id,
-            amount: shopGroups[0].total, // single-shop guarded, finalTotal == shopGroups[0].total
+            amount: shopGroups[0].total,
             currency: 'vnd',
           });
           if (!res.clientSecret) {
@@ -322,7 +318,6 @@ export default function CheckoutPage() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (paymentMethod === 'MOMO' || paymentMethod === 'PAYOS') {
-        // Single-shop guarded ở trên → dùng order đầu tiên (duy nhất)
         const order = createdOrders[0];
         try {
           const token = localStorage.getItem('access_token');
@@ -349,7 +344,6 @@ export default function CheckoutPage() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       } else if (paymentMethod.startsWith('BANK_') || paymentMethod.startsWith('CARD_')) {
-        // Handle saved bank/card — single shop guaranteed
         await clearCheckedOutItems();
         toast.success('Thanh toán bằng tài khoản/thẻ đã lưu thành công! Đơn hàng đã được xác nhận.');
         navigate(`/orders/${createdOrders[0].id}`);
@@ -506,14 +500,12 @@ export default function CheckoutPage() {
                 const shopName = shopNameCache[g.sellerId] ?? (g.sellerId === 'unknown' ? 'Sản phẩm' : `Shop ${g.sellerId.slice(-6)}`);
                 return (
                   <div key={g.sellerId} className="bg-white rounded-2xl shadow-sm p-6">
-                    {/* Shop header */}
                     <div className="flex items-center gap-2 mb-4 pb-3 border-b border-gray-100">
                       <ShoppingBag className="w-4 h-4 text-orange-500" />
                       <h2 className="font-semibold text-gray-900">{shopName}</h2>
                       <span className="text-xs text-gray-400">({g.items.length} sản phẩm)</span>
                     </div>
 
-                    {/* Items */}
                     <ul className="space-y-3 mb-4">
                       {g.items.map((item: CartItemResponse | LocalCartItem) => {
                         const key = 'productId' in item ? (item as LocalCartItem).productId : (item as CartItemResponse).id;
@@ -539,7 +531,6 @@ export default function CheckoutPage() {
                       })}
                     </ul>
 
-                    {/* Voucher selector cho shop này */}
                     <div className="mb-3 rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2">
                       {g.voucher ? (
                         <div className="flex items-center justify-between gap-2">
@@ -574,7 +565,6 @@ export default function CheckoutPage() {
                       )}
                     </div>
 
-                    {/* Per-shop breakdown */}
                     <div className="space-y-1.5 text-sm border-t border-gray-100 pt-3">
                       <div className="flex justify-between text-gray-600">
                         <span>Tạm tính sản phẩm</span>
@@ -602,6 +592,7 @@ export default function CheckoutPage() {
                   </div>
                 );
               })}
+
               {/* Payment Method */}
               <div className="bg-white rounded-2xl shadow-sm p-6">
                 <div className="flex items-center gap-2 mb-5">
@@ -785,8 +776,6 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-
-
                 {paymentCategory === 'ONLINE' && paymentMethod === 'ONLINE' && (
                   <Elements stripe={stripePromise}>
                     <StripePaymentForm
@@ -804,7 +793,6 @@ export default function CheckoutPage() {
                   </Elements>
                 )}
               </div>
-
             </div>
 
             {/* Right: Summary */}
