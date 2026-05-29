@@ -28,14 +28,22 @@ function formatPrice(price: number) {
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
   });
 }
 
+function calculateDeadline(dateStr: string, daysToAdd: number) {
+  const date = new Date(dateStr);
+  date.setDate(date.getDate() + daysToAdd);
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `23:59 ngày ${dd}/${mm}/${yyyy}`;
+}
 const STATUS_STEPS: {
   key: Order['status'];
   label: string;
@@ -545,6 +553,22 @@ export default function OrderDetailPage() {
               {order.refundRequest?.status && (
                 <div className="bg-white rounded-xl p-2 pb-4">
                   <DisputeTimeline status={order.refundRequest.status} type={order.refundRequest.type} />
+                  
+                  {order.refundRequest.status === 'WAITING_FOR_RETURN' && order.refundRequest.updatedAt && (
+                    <div className="mt-3 mx-2 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Bạn có thời hạn đến <span className="font-bold">{calculateDeadline(order.refundRequest.updatedAt, 6)}</span> để gửi hàng cho bưu tá. Quá hạn, khiếu nại sẽ bị tự động hủy.
+                      </p>
+                    </div>
+                  )}
+
+                  {order.refundRequest.status === 'RETURN_RECEIVED' && order.refundRequest.updatedAt && (
+                    <div className="mt-3 mx-2 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Người bán có thời hạn đến <span className="font-bold">{calculateDeadline(order.refundRequest.updatedAt, 2)}</span> để phản hồi. Quá hạn, hệ thống sẽ tự động hoàn tiền cho bạn.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -715,10 +739,13 @@ export default function OrderDetailPage() {
                 <button
                   onClick={() => setShowDisputeModal(true)}
                   disabled={!!order.refundRequest || (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000)}
-                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors ${!!order.refundRequest || (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
+                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors flex flex-col items-center justify-center ${!!order.refundRequest || (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
                   aria-label={!!order.refundRequest ? "Đã yêu cầu hoàn tiền" : "Trả hàng/Hoàn tiền"}
                 >
-                  {!!order.refundRequest ? 'Đã yêu cầu hoàn tiền' : (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'Đã hết hạn khiếu nại' : 'Trả hàng / Hoàn tiền'}
+                  <span>{!!order.refundRequest ? 'Đã yêu cầu hoàn tiền' : (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'Đã hết hạn khiếu nại' : 'Trả hàng / Hoàn tiền'}</span>
+                  {!order.refundRequest && !(new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) && (
+                    <span className="text-[10px] font-normal opacity-80 mt-0.5">Hạn chót: {calculateDeadline(order.deliveredAt || order.createdAt, 15)}</span>
+                  )}
                 </button>
                 <button
                   onClick={handleRebuy}

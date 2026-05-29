@@ -481,6 +481,22 @@ export default function SellerOrdersPage() {
                 <div className="bg-white border border-orange-100 rounded-xl p-4 shadow-sm">
                   <h4 className="font-semibold text-gray-800 mb-2">Tiến trình xử lý</h4>
                   <DisputeTimeline status={disputeViewingOrder.refundRequest.status} type={disputeViewingOrder.refundRequest.type} />
+                  
+                  {disputeViewingOrder.refundRequest.status === 'WAITING_FOR_RETURN' && disputeViewingOrder.refundRequest.updatedAt && (
+                    <div className="mt-4 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Khách hàng có thời hạn đến <span className="font-bold">{calculateDeadline(disputeViewingOrder.refundRequest.updatedAt, 6)}</span> để gửi hàng cho bưu tá.
+                      </p>
+                    </div>
+                  )}
+
+                  {disputeViewingOrder.refundRequest.status === 'RETURN_RECEIVED' && disputeViewingOrder.refundRequest.updatedAt && (
+                    <div className="mt-4 px-4 py-2.5 bg-red-50 border-l-4 border-red-500 rounded-r-lg">
+                      <p className="text-sm text-red-800 font-medium">
+                        Bạn có thời hạn đến <span className="font-bold">{calculateDeadline(disputeViewingOrder.refundRequest.updatedAt, 2)}</span> để phản hồi/khiếu nại ngược. Quá hạn, hệ thống sẽ tự động đồng ý hoàn tiền cho khách!
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -724,6 +740,15 @@ const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
   CONFIRMED: ['SHIPPING', 'CANCELLED'],
   SHIPPING: ['DELIVERED'],
 };
+
+function calculateDeadline(dateStr: string, daysToAdd: number) {
+  const date = new Date(dateStr);
+  date.setDate(date.getDate() + daysToAdd);
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `23:59 ngày ${dd}/${mm}/${yyyy}`;
+}
 
 function OrderDetailDrawer({
   order,

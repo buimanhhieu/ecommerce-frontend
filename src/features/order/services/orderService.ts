@@ -24,6 +24,7 @@ export interface Order {
     reason: string;
     evidenceUrls?: string[];
     createdAt: string;
+    updatedAt?: string;
     items?: {
       orderItemId: string;
       quantity: number;
