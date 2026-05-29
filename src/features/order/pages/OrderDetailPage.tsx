@@ -12,12 +12,15 @@ import {
   Package,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute } from '../hooks/useOrders';
+import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute, useChooseLogistics } from '../hooks/useOrders';
 import { Order, orderService } from '../services/orderService';
 import { useCreateReview } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
+import ReturnShippingLabelModal from '../components/ReturnShippingLabelModal';
+import DisputeTimeline from '../components/DisputeTimeline';
+import { Printer } from 'lucide-react';
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -25,14 +28,22 @@ function formatPrice(price: number) {
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
   });
 }
 
+function calculateDeadline(dateStr: string, daysToAdd: number) {
+  const date = new Date(dateStr);
+  date.setDate(date.getDate() + daysToAdd);
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `23:59 ngày ${dd}/${mm}/${yyyy}`;
+}
 const STATUS_STEPS: {
   key: Order['status'];
   label: string;
@@ -152,6 +163,92 @@ function ReviewSection({ order }: { order: Order }) {
   );
 }
 
+// ─── Return Logistics Section ─────────────────────────────────────────────────
+
+function ReturnLogisticsModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+  const [method, setMethod] = useState<'PICKUP' | 'DROP_OFF' | 'SELF_ARRANGE'>('PICKUP');
+  const [carrier, setCarrier] = useState('');
+  const [trackingCode, setTrackingCode] = useState('');
+  const { mutate, isPending } = useChooseLogistics();
+
+  const handleSubmit = () => {
+    if (method === 'SELF_ARRANGE' && (!carrier || !trackingCode)) {
+      toast.error('Vui lòng nhập hãng vận chuyển và mã vận đơn');
+      return;
+    }
+    mutate({ id: orderId, payload: { shippingMethod: method, carrier: method === 'SELF_ARRANGE' ? carrier : 'ZORA Express', trackingCode: method === 'SELF_ARRANGE' ? trackingCode : '' } }, {
+      onSuccess: () => {
+        toast.success('Đã xác nhận phương thức trả hàng');
+        onClose();
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
+          <h3 className="text-lg font-bold text-gray-900">Phương thức gửi trả hàng</h3>
+          <button onClick={onClose} className="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        
+        <div className="p-6 overflow-y-auto max-h-[80vh] space-y-5">
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Yêu cầu trả hàng của bạn đã được Người bán chấp nhận. Vui lòng chọn phương thức gửi trả hàng trong vòng 6 ngày. Nếu quá hạn, khiếu nại sẽ bị hủy.
+          </p>
+
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-200 cursor-pointer hover:border-orange-500 transition-colors">
+              <input type="radio" checked={method === 'PICKUP'} onChange={() => setMethod('PICKUP')} className="w-4 h-4 text-orange-500 focus:ring-orange-500 border-gray-300" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-gray-900">Bưu tá đến lấy (Pickup)</p>
+                <p className="text-xs text-gray-500 mt-0.5">Miễn phí. ĐVVC sẽ liên hệ trước khi đến lấy hàng.</p>
+              </div>
+            </label>
+            <label className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-200 cursor-pointer hover:border-orange-500 transition-colors">
+              <input type="radio" checked={method === 'DROP_OFF'} onChange={() => setMethod('DROP_OFF')} className="w-4 h-4 text-orange-500 focus:ring-orange-500 border-gray-300" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-gray-900">Gửi tại bưu cục (Drop-off)</p>
+                <p className="text-xs text-gray-500 mt-0.5">Bạn tự mang hàng ra bưu cục gần nhất để gửi.</p>
+              </div>
+            </label>
+            <label className="flex items-center gap-3 p-3 bg-white rounded-xl border border-gray-200 cursor-pointer hover:border-orange-500 transition-colors">
+              <input type="radio" checked={method === 'SELF_ARRANGE'} onChange={() => setMethod('SELF_ARRANGE')} className="w-4 h-4 text-orange-500 focus:ring-orange-500 border-gray-300" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-gray-900">Tự sắp xếp (Kèm mã vận đơn)</p>
+                <p className="text-xs text-gray-500 mt-0.5">Bạn tự thuê ĐVVC ngoài và cung cấp mã vận đơn.</p>
+              </div>
+            </label>
+          </div>
+
+          {method === 'SELF_ARRANGE' && (
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Hãng vận chuyển</label>
+                <input value={carrier} onChange={e => setCarrier(e.target.value)} placeholder="VD: Viettel Post, GHTK..." className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-orange-500 transition-colors bg-white" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">Mã vận đơn</label>
+                <input value={trackingCode} onChange={e => setTrackingCode(e.target.value)} placeholder="Nhập mã vận đơn..." className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-orange-500 font-mono transition-colors bg-white" />
+              </div>
+            </div>
+          )}
+
+          <button
+            onClick={handleSubmit}
+            disabled={isPending}
+            className="w-full py-3.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition-colors shadow-md shadow-orange-200 disabled:opacity-50 mt-4"
+          >
+            {isPending ? 'Đang xử lý...' : 'Xác nhận giao hàng'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const DetailSkeleton = () => (
   <div className="animate-pulse space-y-6">
     <div className="bg-white rounded-2xl shadow-sm p-6">
@@ -181,6 +278,7 @@ export default function OrderDetailPage() {
   const confirmDeliveryMutation = useConfirmDelivery();
   const requestDisputeMutation = useRequestDispute();
   
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [disputeStep, setDisputeStep] = useState<1 | 2>(1);
   const [disputeSituation, setDisputeSituation] = useState('');
@@ -189,6 +287,9 @@ export default function OrderDetailPage() {
   const [showReasonList, setShowReasonList] = useState(false);
   const [evidenceUrls, setEvidenceUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [selectedItems, setSelectedItems] = useState<Record<string, number>>({});
+  const [showPrintModal, setShowPrintModal] = useState(false);
+  const [showLogisticsModal, setShowLogisticsModal] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -212,8 +313,14 @@ export default function OrderDetailPage() {
   const serverAddToCart = useAddToCart();
 
   const handleCancelOrder = () => {
-    if (!id) return;
-    cancelOrderMutation.mutate(id);
+    setShowCancelModal(true);
+  };
+
+  const confirmCancelOrder = () => {
+    if (!id || !order) return;
+    cancelOrderMutation.mutate(id, {
+      onSuccess: () => setShowCancelModal(false)
+    });
   };
 
   const handleConfirmDelivery = () => {
@@ -226,12 +333,25 @@ export default function OrderDetailPage() {
       toast.error('Vui lòng chọn đầy đủ tình huống và lý do khiếu nại');
       return;
     }
+    if (Object.keys(selectedItems).length === 0) {
+      toast.error('Vui lòng chọn ít nhất 1 sản phẩm để trả hàng/hoàn tiền');
+      return;
+    }
     if (evidenceUrls.length === 0) {
       toast.error('Vui lòng cung cấp ít nhất 1 hình ảnh hoặc video làm bằng chứng');
       return;
     }
     const finalReason = `[${disputeSituation}] ${disputeCategory}${disputeReason.trim() ? ' - ' + disputeReason.trim() : ''}`;
-    requestDisputeMutation.mutate({ id, reason: finalReason, evidenceUrls }, {
+    const finalType = disputeSituation === DISPUTE_SITUATIONS[1] ? 'REFUND_ONLY' : 'RETURN_AND_REFUND';
+    const itemsPayload = Object.entries(selectedItems).map(([id, qty]) => ({ orderItemId: id, quantity: qty }));
+
+    requestDisputeMutation.mutate({ 
+      id, 
+      type: finalType,
+      reason: finalReason, 
+      evidenceUrls,
+      items: itemsPayload
+    }, {
       onSuccess: () => {
         setShowDisputeModal(false);
         setDisputeStep(1);
@@ -240,6 +360,7 @@ export default function OrderDetailPage() {
         setDisputeReason('');
         setShowReasonList(false);
         setEvidenceUrls([]);
+        setSelectedItems({});
       }
     });
   };
@@ -374,7 +495,7 @@ export default function OrderDetailPage() {
 
         <div className="space-y-5">
           {/* Status Timeline */}
-          {!isCancelled ? (
+          {(!isCancelled && order.status !== 'DISPUTED' && order.status !== 'REFUNDED') ? (
             <div className="bg-white rounded-2xl shadow-sm p-6">
               <h2 className="font-semibold text-gray-900 mb-6">Trạng thái đơn hàng</h2>
               <div className="relative flex justify-between">
@@ -412,12 +533,71 @@ export default function OrderDetailPage() {
               </div>
             </div>
           ) : order.status === 'DISPUTED' ? (
-            <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5 flex items-center gap-3">
-              <Clock className="w-6 h-6 text-orange-500 shrink-0" />
-              <div>
-                <p className="font-semibold text-orange-700">Đơn hàng đang chờ xử lý khiếu nại</p>
-                <p className="text-sm text-orange-500 mt-0.5">Lý do: {order.disputeReason}</p>
+            <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <Clock className="w-6 h-6 text-orange-500 shrink-0" />
+                <div>
+                  <p className="font-semibold text-orange-700">
+                    {order.refundRequest?.status === 'WAITING_FOR_RETURN' 
+                      ? 'Đang chờ bạn gửi trả hàng' 
+                      : order.refundRequest?.status === 'RETURN_SHIPPING'
+                      ? 'Đang vận chuyển trả hàng'
+                      : 'Đơn hàng đang chờ xử lý khiếu nại'}
+                  </p>
+                  <p className="text-sm text-orange-500 mt-0.5">
+                    Lý do: {order.refundRequest?.reason || 'Chưa rõ'}
+                  </p>
+                </div>
               </div>
+
+              {order.refundRequest?.status && (
+                <div className="bg-white rounded-xl p-2 pb-4">
+                  <DisputeTimeline status={order.refundRequest.status} type={order.refundRequest.type} />
+                  
+                  {order.refundRequest.status === 'WAITING_FOR_RETURN' && order.refundRequest.updatedAt && (
+                    <div className="mt-3 mx-2 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Bạn có thời hạn đến <span className="font-bold">{calculateDeadline(order.refundRequest.updatedAt, 6)}</span> để gửi hàng cho bưu tá. Quá hạn, khiếu nại sẽ bị tự động hủy.
+                      </p>
+                    </div>
+                  )}
+
+                  {order.refundRequest.status === 'RETURN_RECEIVED' && order.refundRequest.updatedAt && (
+                    <div className="mt-3 mx-2 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Người bán có thời hạn đến <span className="font-bold">{calculateDeadline(order.refundRequest.updatedAt, 2)}</span> để phản hồi. Quá hạn, hệ thống sẽ tự động hoàn tiền cho bạn.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {order.refundRequest?.status === 'WAITING_FOR_RETURN' && (
+                <button
+                  onClick={() => setShowLogisticsModal(true)}
+                  className="mt-2 w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors shadow-sm shadow-orange-200"
+                >
+                  Chọn phương thức trả hàng
+                </button>
+              )}
+              {order.refundRequest?.returnShipment && (
+                <div className="mt-2 bg-white rounded-xl border border-orange-100 p-4">
+                  <div className="flex justify-between items-start mb-3">
+                    <h4 className="text-orange-800 font-semibold">Thông tin gửi trả hàng</h4>
+                    <button 
+                      onClick={() => setShowPrintModal(true)}
+                      className="flex items-center gap-1.5 text-xs font-semibold bg-orange-100 text-orange-700 px-3 py-1.5 rounded-lg hover:bg-orange-200 transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> In phiếu
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-sm text-gray-600">Đơn vị vận chuyển: <span className="font-semibold text-gray-900">{order.refundRequest.returnShipment.carrier}</span></p>
+                    <p className="text-sm text-gray-600">Mã vận đơn: <span className="font-mono font-bold text-gray-900">{order.refundRequest.returnShipment.trackingCode}</span></p>
+                    <p className="text-sm text-gray-600">Trạng thái: <span className="font-semibold text-gray-900">{order.refundRequest.returnShipment.status === 'PENDING' ? 'Đang giao hàng' : order.refundRequest.returnShipment.status}</span></p>
+                  </div>
+                </div>
+              )}
             </div>
           ) : order.status === 'REFUNDED' ? (
             <div className="bg-purple-50 border border-purple-200 rounded-2xl p-5 flex items-center gap-3">
@@ -534,7 +714,7 @@ export default function OrderDetailPage() {
                 Tiếp tục mua sắm
               </button>
             )}
-            {order.status === 'PENDING' && (
+            {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
               <button
                 onClick={handleCancelOrder}
                 disabled={cancelOrderMutation.isPending}
@@ -558,11 +738,14 @@ export default function OrderDetailPage() {
               <>
                 <button
                   onClick={() => setShowDisputeModal(true)}
-                  disabled={(order as any).isDisputeResolved || (order as any).disputeResolved}
-                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors ${(order as any).isDisputeResolved || (order as any).disputeResolved ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
-                  aria-label={(order as any).isDisputeResolved || (order as any).disputeResolved ? "Khiếu nại đã đóng" : "Trả hàng/Hoàn tiền"}
+                  disabled={!!order.refundRequest || (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000)}
+                  className={`flex-1 py-3 rounded-xl border-2 font-semibold transition-colors flex flex-col items-center justify-center ${!!order.refundRequest || (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'border-gray-300 text-gray-400 bg-gray-50 cursor-not-allowed' : 'border-red-500 text-red-500 hover:bg-red-50'}`}
+                  aria-label={!!order.refundRequest ? "Đã yêu cầu hoàn tiền" : "Trả hàng/Hoàn tiền"}
                 >
-                  {(order as any).isDisputeResolved || (order as any).disputeResolved ? 'Khiếu nại đã đóng' : 'Trả hàng / Hoàn tiền'}
+                  <span>{!!order.refundRequest ? 'Đã yêu cầu hoàn tiền' : (new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) ? 'Đã hết hạn khiếu nại' : 'Trả hàng / Hoàn tiền'}</span>
+                  {!order.refundRequest && !(new Date().getTime() - new Date(order.deliveredAt || order.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000) && (
+                    <span className="text-[10px] font-normal opacity-80 mt-0.5">Hạn chót: {calculateDeadline(order.deliveredAt || order.createdAt, 15)}</span>
+                  )}
                 </button>
                 <button
                   onClick={handleRebuy}
@@ -579,6 +762,49 @@ export default function OrderDetailPage() {
           {order.status === 'DELIVERED' && <ReviewSection order={order} />}
         </div>
       </div>
+
+      {showPrintModal && (
+        <ReturnShippingLabelModal order={order} onClose={() => setShowPrintModal(false)} />
+      )}
+
+      {showLogisticsModal && (
+        <ReturnLogisticsModal orderId={order.id} onClose={() => setShowLogisticsModal(false)} />
+      )}
+
+      {/* Cancel Order Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-100 mx-auto mb-2">
+              <XCircle className="w-6 h-6 text-red-500" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 text-center">Xác nhận hủy đơn</h2>
+            <div className="text-gray-600 text-center whitespace-pre-line text-sm leading-relaxed">
+              {order.paymentStatus === 'PAID' 
+                ? "Đơn hàng này đã được thanh toán.\nViệc hủy đơn sẽ tự động kích hoạt hoàn tiền.\n\nSố tiền sẽ được hoàn trả vào Thẻ/Ví của bạn\ntrong vòng vài phút đến 1-3 ngày làm việc.\n\nBạn có chắc chắn muốn hủy?" 
+                : "Bạn có chắc chắn muốn hủy đơn hàng này không?\nHành động này không thể hoàn tác."}
+            </div>
+            <div className="flex items-center gap-3 mt-4">
+              <button
+                onClick={() => setShowCancelModal(false)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition-colors"
+                disabled={cancelOrderMutation.isPending}
+              >
+                Không, quay lại
+              </button>
+              <button
+                onClick={confirmCancelOrder}
+                className="flex-1 py-2.5 rounded-xl bg-red-500 text-white font-semibold hover:bg-red-600 transition-colors shadow-md shadow-red-200 flex items-center justify-center"
+                disabled={cancelOrderMutation.isPending}
+              >
+                {cancelOrderMutation.isPending ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                ) : 'Đồng ý hủy'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Multi-step Dispute Modal */}
       {showDisputeModal && (
@@ -636,20 +862,38 @@ export default function OrderDetailPage() {
                 
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                   {/* Product Info */}
-                  <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
-                    <div className="flex gap-3 overflow-x-auto pb-1">
-                      {order.items?.map((item) => (
-                        <div key={item.id} className="relative w-16 h-16 shrink-0 rounded-lg border border-gray-200 overflow-hidden bg-gray-50">
-                          {item.productImage ? (
-                            <img src={item.productImage} alt={item.productName} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center"><Package className="w-5 h-5 text-gray-300" /></div>
-                          )}
-                          <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[9px] text-center py-0.5 truncate px-1">
-                            {formatPrice(item.price)}
+                  <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-3">
+                    <p className="text-sm font-semibold text-gray-900">Chọn sản phẩm trả lại <span className="text-red-500">*</span></p>
+                    <div className="space-y-3">
+                      {order.items?.map((item) => {
+                        const isSelected = !!selectedItems[item.id];
+                        return (
+                          <div key={item.id} className={`flex items-center gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${isSelected ? 'border-orange-500 bg-orange-50/30' : 'border-gray-100 hover:border-gray-200'}`} onClick={() => {
+                            if (isSelected) {
+                              const newSel = { ...selectedItems };
+                              delete newSel[item.id];
+                              setSelectedItems(newSel);
+                            } else {
+                              setSelectedItems({ ...selectedItems, [item.id]: item.quantity });
+                            }
+                          }}>
+                            <div className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${isSelected ? 'bg-orange-500 border-orange-500' : 'border-gray-300 bg-white'}`}>
+                              {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
+                            </div>
+                            <div className="w-12 h-12 shrink-0 rounded-lg border border-gray-200 overflow-hidden bg-white">
+                              {item.productImage ? (
+                                <img src={item.productImage} alt={item.productName} className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center"><Package className="w-4 h-4 text-gray-300" /></div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-900 truncate">{item.productName}</p>
+                              <p className="text-xs text-gray-500 mt-0.5">{formatPrice(item.price)} x {item.quantity}</p>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 

@@ -55,20 +55,24 @@ function timeAgo(dateStr: string): string {
   return `${Math.floor(hrs / 24)} ngày trước`;
 }
 
-const STATUS_LABEL: Record<Order['status'], string> = {
+const orderStatusLabels: Record<Order['status'], string> = {
   PENDING: 'Chờ xác nhận',
   CONFIRMED: 'Đã xác nhận',
   SHIPPING: 'Đang giao',
   DELIVERED: 'Đã giao',
-  CANCELLED: 'Đã huỷ',
+  CANCELLED: 'Đã hủy',
+  DISPUTED: 'Khiếu nại',
+  REFUNDED: 'Hoàn tiền',
 };
 
-const STATUS_COLOR: Record<Order['status'], string> = {
-  PENDING: 'bg-yellow-100 text-yellow-700',
-  CONFIRMED: 'bg-blue-100 text-blue-700',
-  SHIPPING: 'bg-purple-100 text-purple-700',
-  DELIVERED: 'bg-green-100 text-green-700',
-  CANCELLED: 'bg-red-100 text-red-700',
+const orderStatusColors: Record<Order['status'], string> = {
+  PENDING: 'bg-yellow-100 text-yellow-800',
+  CONFIRMED: 'bg-blue-100 text-blue-800',
+  SHIPPING: 'bg-purple-100 text-purple-800',
+  DELIVERED: 'bg-green-100 text-green-800',
+  CANCELLED: 'bg-red-100 text-red-800',
+  DISPUTED: 'bg-orange-100 text-orange-800',
+  REFUNDED: 'bg-gray-100 text-gray-800',
 };
 
 // ─── "Danh sách cần làm" stats grid ──────────────────────────────────────────
@@ -326,8 +330,8 @@ function RecentOrdersWidget() {
                   {formatPrice(order.totalPrice)} · {timeAgo(order.createdAt)}
                 </p>
               </div>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${STATUS_COLOR[order.status]}`}>
-                {STATUS_LABEL[order.status]}
+              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${orderStatusColors[order.status]}`}>
+                {orderStatusLabels[order.status]}
               </span>
               {order.status === 'PENDING' && (
                 <button
