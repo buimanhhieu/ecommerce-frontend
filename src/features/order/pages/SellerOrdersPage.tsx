@@ -405,6 +405,25 @@ export default function SellerOrdersPage() {
                 <p className="text-gray-800 font-medium whitespace-pre-wrap leading-relaxed bg-white p-3 rounded-lg border border-red-100">
                   {disputeViewingOrder.disputeReason || "Không để lại ghi chú chi tiết"}
                 </p>
+
+                {disputeViewingOrder.disputeEvidenceUrls && disputeViewingOrder.disputeEvidenceUrls.length > 0 && (
+                  <div className="mt-4">
+                    <h5 className="font-semibold text-gray-800 mb-2 text-sm">Bằng chứng (Hình ảnh/Video):</h5>
+                    <div className="flex gap-2 flex-wrap">
+                      {disputeViewingOrder.disputeEvidenceUrls.map((url: string, index: number) => (
+                        <div key={index} className="w-16 h-16 rounded-lg overflow-hidden border border-gray-300 shadow-sm">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover" controls />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -648,6 +667,25 @@ function OrderDetailDrawer({
                 <p className="text-sm font-medium text-gray-900 whitespace-pre-wrap leading-relaxed">
                   {order.disputeReason || 'Khách hàng không ghi rõ lý do'}
                 </p>
+
+                {order.disputeEvidenceUrls && order.disputeEvidenceUrls.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-red-50">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Bằng chứng (Hình ảnh/Video):</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {order.disputeEvidenceUrls.map((url: string, index: number) => (
+                        <div key={index} className="w-12 h-12 rounded-lg overflow-hidden border border-gray-300 shadow-sm">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover" controls />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
