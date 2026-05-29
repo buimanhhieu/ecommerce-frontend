@@ -18,6 +18,7 @@ export interface Order {
   estimatedDeliveryDate?: string;
   deliveredAt?: string;
   disputeReason?: string;
+  disputeEvidenceUrls?: string[];
 }
 
 export interface SellerOrdersResponse {
@@ -124,8 +125,16 @@ export const orderService = {
   confirmDelivery: (id: string) =>
     api.patch<Order>(`/api/orders/${id}/deliver`).then((r) => r.data),
 
-  requestDispute: (id: string, reason: string) =>
-    api.post<Order>(`/api/orders/${id}/dispute`, { reason }).then((r) => r.data),
+  uploadEvidence: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post<{ url: string }>('/api/orders/upload-evidence', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data.url);
+  },
+
+  requestDispute: (id: string, payload: { reason: string; evidenceUrls: string[] }) =>
+    api.post<Order>(`/api/orders/${id}/dispute`, payload).then((r) => r.data),
 
   sellerApproveRefund: (id: string) =>
     api.post<Order>(`/api/orders/${id}/seller-approve-refund`).then((r) => r.data),

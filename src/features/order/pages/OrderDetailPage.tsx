@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute } from '../hooks/useOrders';
-import { Order } from '../services/orderService';
+import { Order, orderService } from '../services/orderService';
 import { useCreateReview } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
 import { useCartStore } from '@/stores/cartStore';
@@ -187,6 +187,11 @@ export default function OrderDetailPage() {
   const [disputeCategory, setDisputeCategory] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
   const [showReasonList, setShowReasonList] = useState(false);
+  const [evidenceUrls, setEvidenceUrls] = useState<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const DISPUTE_SITUATIONS = [
     'Tôi đã nhận hàng & hàng có vấn đề (bể vỡ, sai mẫu, lỗi, khác mô tả...)',
@@ -221,8 +226,12 @@ export default function OrderDetailPage() {
       toast.error('Vui lòng chọn đầy đủ tình huống và lý do khiếu nại');
       return;
     }
+    if (evidenceUrls.length === 0) {
+      toast.error('Vui lòng cung cấp ít nhất 1 hình ảnh hoặc video làm bằng chứng');
+      return;
+    }
     const finalReason = `[${disputeSituation}] ${disputeCategory}${disputeReason.trim() ? ' - ' + disputeReason.trim() : ''}`;
-    requestDisputeMutation.mutate({ id, reason: finalReason }, {
+    requestDisputeMutation.mutate({ id, reason: finalReason, evidenceUrls }, {
       onSuccess: () => {
         setShowDisputeModal(false);
         setDisputeStep(1);
@@ -230,8 +239,49 @@ export default function OrderDetailPage() {
         setDisputeCategory('');
         setDisputeReason('');
         setShowReasonList(false);
+        setEvidenceUrls([]);
       }
     });
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, type: 'image' | 'video') => {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    // Filter files and check size
+    const validFiles = Array.from(files).filter(file => {
+      if (type === 'image') {
+        if (file.size > 10 * 1024 * 1024) {
+          toast.error(`Ảnh ${file.name} vượt quá giới hạn 10MB`);
+          return false;
+        }
+      } else {
+        if (file.size > 30 * 1024 * 1024) {
+          toast.error(`Video ${file.name} vượt quá giới hạn 30MB`);
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (validFiles.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      const uploadPromises = validFiles.map(f => orderService.uploadEvidence(f));
+      const urls = await Promise.all(uploadPromises);
+      setEvidenceUrls(prev => [...prev, ...urls]);
+      toast.success('Tải file lên thành công');
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Lỗi khi tải file lên');
+    } finally {
+      setIsUploading(false);
+      if (event.target) event.target.value = '';
+    }
+  };
+
+  const removeEvidence = (index: number) => {
+    setEvidenceUrls(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleRebuy = () => {
@@ -671,18 +721,48 @@ export default function OrderDetailPage() {
                       />
                     </div>
                     
-                    <div className="flex gap-3 pt-2">
-                      <button className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
-                        <div className="text-xl mb-1">📷</div>
-                        <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Hình ảnh<br/>0/6</span>
-                      </button>
-                      <button className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
-                        <div className="text-xl mb-1">🎥</div>
-                        <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Video<br/>0/1</span>
-                      </button>
+                    <div className="flex gap-3 pt-2 flex-wrap">
+                      {evidenceUrls.map((url, i) => (
+                        <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-gray-200">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover" />
+                          ) : (
+                            <img src={url} alt="evidence" className="w-full h-full object-cover" />
+                          )}
+                          <button
+                            onClick={() => removeEvidence(i)}
+                            className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 hover:bg-red-500 transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      
+                      {isUploading && (
+                        <div className="flex items-center justify-center w-20 h-20 border border-gray-200 rounded-lg bg-gray-50">
+                          <span className="text-xs text-gray-500 animate-pulse">Đang tải...</span>
+                        </div>
+                      )}
+
+                      <input type="file" ref={imageInputRef} className="hidden" accept="image/*" multiple onChange={(e) => handleFileUpload(e, 'image')} />
+                      <input type="file" ref={videoInputRef} className="hidden" accept="video/*" onChange={(e) => handleFileUpload(e, 'video')} />
+
+                      {evidenceUrls.filter(u => !u.includes('.mp4') && !u.includes('.mov')).length < 6 && (
+                        <button onClick={() => imageInputRef.current?.click()} className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
+                          <div className="text-xl mb-1">📷</div>
+                          <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Hình ảnh<br/>{evidenceUrls.filter(u => !u.includes('.mp4') && !u.includes('.mov')).length}/6</span>
+                        </button>
+                      )}
+                      
+                      {!evidenceUrls.some(u => u.includes('.mp4') || u.includes('.mov')) && (
+                        <button onClick={() => videoInputRef.current?.click()} className="flex flex-col items-center justify-center w-20 h-20 border border-dashed border-gray-300 rounded-lg text-gray-400 hover:text-orange-500 hover:border-orange-300 hover:bg-orange-50/50 transition-colors">
+                          <div className="text-xl mb-1">🎥</div>
+                          <span className="text-[9px] text-center px-1 font-medium leading-tight">Thêm Video<br/>0/1</span>
+                        </button>
+                      )}
                     </div>
                     <p className="text-[10px] text-gray-400 leading-relaxed">
-                      Hãy đăng tải hình ảnh (dưới 10MB/ảnh), video (dưới 100MB/video) thấy rõ tình trạng sản phẩm nhận được.
+                      Hãy đăng tải hình ảnh (dưới 10MB/ảnh), video (dưới 30MB/video) thấy rõ tình trạng sản phẩm nhận được. Bắt buộc cung cấp ít nhất 1 bằng chứng.
                     </p>
                   </div>
                 </div>

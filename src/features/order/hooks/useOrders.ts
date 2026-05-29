@@ -67,7 +67,8 @@ export function useConfirmDelivery() {
 export function useRequestDispute() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) => orderService.requestDispute(id, reason),
+    mutationFn: ({ id, reason, evidenceUrls }: { id: string; reason: string; evidenceUrls: string[] }) => 
+      orderService.requestDispute(id, { reason, evidenceUrls }),
     onSuccess: (_, { id }) => {
       toast.success('Gửi yêu cầu trả hàng/khiếu nại thành công!');
       qc.invalidateQueries({ queryKey: ORDERS_KEY });
