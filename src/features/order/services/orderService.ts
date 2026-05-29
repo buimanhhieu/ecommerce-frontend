@@ -17,8 +17,25 @@ export interface Order {
   shippingProvider?: string;
   estimatedDeliveryDate?: string;
   deliveredAt?: string;
-  disputeReason?: string;
-  disputeEvidenceUrls?: string[];
+  refundRequest?: {
+    id: string;
+    type: 'REFUND_ONLY' | 'RETURN_AND_REFUND';
+    status: 'REQUESTED' | 'UNDER_REVIEW' | 'WAITING_FOR_RETURN' | 'RETURN_SHIPPING' | 'RETURN_RECEIVED' | 'REFUNDED' | 'REJECTED';
+    reason: string;
+    evidenceUrls?: string[];
+    createdAt: string;
+    items?: {
+      orderItemId: string;
+      quantity: number;
+    }[];
+    returnShipment?: {
+      shippingMethod: 'PICKUP' | 'DROP_OFF' | 'SELF_ARRANGE';
+      trackingCode?: string;
+      carrier?: string;
+      status: string;
+      shippedAt?: string;
+    };
+  };
 }
 
 export interface SellerOrdersResponse {
@@ -133,8 +150,26 @@ export const orderService = {
     }).then((r) => r.data.url);
   },
 
-  requestDispute: (id: string, payload: { reason: string; evidenceUrls: string[] }) =>
+  requestDispute: (id: string, payload: {
+    type: 'REFUND_ONLY' | 'RETURN_AND_REFUND';
+    reason: string;
+    evidenceUrls: string[];
+    items: { orderItemId: string; quantity: number }[];
+  }) =>
     api.post<Order>(`/api/orders/${id}/dispute`, payload).then((r) => r.data),
+
+  chooseLogistics: (id: string, payload: {
+    shippingMethod: 'PICKUP' | 'DROP_OFF' | 'SELF_ARRANGE';
+    trackingCode?: string;
+    carrier?: string;
+  }) =>
+    api.post<Order>(`/api/orders/${id}/dispute/logistics`, payload).then((r) => r.data),
+
+  confirmReturnReceived: (id: string) => api.post<Order>(`/api/orders/${id}/confirm-received`).then(r => r.data),
+  escalateDispute: async (id: string, payload?: any) => {
+    const { data } = await api.post(`/api/orders/${id}/dispute/escalate`, payload || {});
+    return data;
+  },
 
   sellerApproveRefund: (id: string) =>
     api.post<Order>(`/api/orders/${id}/seller-approve-refund`).then((r) => r.data),

@@ -7,6 +7,8 @@ const STATUS_LABELS: Record<Order['status'], string> = {
   SHIPPING: 'Đang giao',
   DELIVERED: 'Hoàn thành',
   CANCELLED: 'Đã huỷ',
+  DISPUTED: 'Khiếu nại',
+  REFUNDED: 'Hoàn tiền',
 };
 
 export function exportOrdersToExcel(orders: Order[], filename = 'don-hang') {
