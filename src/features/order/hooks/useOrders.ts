@@ -48,6 +48,22 @@ export function useCancelOrder() {
   });
 }
 
+export function useUpdatePaymentMethod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, method }: { id: string, method: string }) => orderService.updatePaymentMethod(id, method),
+    onSuccess: (_, { id }) => {
+      toast.success('Đã thay đổi phương thức thanh toán!');
+      qc.invalidateQueries({ queryKey: ORDERS_KEY });
+      qc.invalidateQueries({ queryKey: [...ORDERS_KEY, id] });
+    },
+    onError: (error: any) => {
+      const msg = error?.response?.data?.error || error?.response?.data?.message || error.message || 'Lỗi khi thay đổi phương thức thanh toán.';
+      toast.error(`Lỗi: ${msg}`);
+    },
+  });
+}
+
 export function useConfirmDelivery() {
   const qc = useQueryClient();
   return useMutation({

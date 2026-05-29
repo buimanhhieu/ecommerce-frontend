@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -10,9 +10,10 @@ import {
   Star,
   X,
   Package,
+  RefreshCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute, useChooseLogistics } from '../hooks/useOrders';
+import { useOrderById, useCancelOrder, useConfirmDelivery, useRequestDispute, useChooseLogistics, useUpdatePaymentMethod } from '../hooks/useOrders';
 import { Order, orderService } from '../services/orderService';
 import { useCreateReview } from '@/features/product/hooks/useProducts';
 import { useAuthStore } from '@/stores/authStore';
@@ -44,6 +45,44 @@ function calculateDeadline(dateStr: string, daysToAdd: number) {
   const yyyy = date.getFullYear();
   return `23:59 ngày ${dd}/${mm}/${yyyy}`;
 }
+
+function getPaymentDeadline(createdAt: string, paymentMethod?: string): Date | null {
+  if (!paymentMethod || paymentMethod === 'COD') return null;
+  const timeString = createdAt.endsWith('Z') ? createdAt : `${createdAt}Z`;
+  const date = new Date(timeString);
+  if (paymentMethod === 'PAYOS') {
+    date.setHours(date.getHours() + 12);
+  } else if (paymentMethod === 'STRIPE' || paymentMethod === 'MOMO' || paymentMethod === 'ONLINE') {
+    date.setMinutes(date.getMinutes() + 30);
+  }
+  return date;
+}
+
+const PaymentCountdownTimer = ({ deadline }: { deadline: Date }) => {
+  const [timeLeft, setTimeLeft] = useState<number>(deadline.getTime() - Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeLeft(deadline.getTime() - Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [deadline]);
+
+  if (timeLeft <= 0) {
+    return <span className="font-medium">Đã quá hạn</span>;
+  }
+
+  const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+
+  return (
+    <span className="font-mono">
+      {hours.toString().padStart(2, '0')}:{minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
+    </span>
+  );
+};
+
 const STATUS_STEPS: {
   key: Order['status'];
   label: string;
@@ -277,8 +316,10 @@ export default function OrderDetailPage() {
   const cancelOrderMutation = useCancelOrder();
   const confirmDeliveryMutation = useConfirmDelivery();
   const requestDisputeMutation = useRequestDispute();
+  const updatePaymentMethodMutation = useUpdatePaymentMethod();
   
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [disputeStep, setDisputeStep] = useState<1 | 2>(1);
   const [disputeSituation, setDisputeSituation] = useState('');
@@ -298,6 +339,29 @@ export default function OrderDetailPage() {
     'Tôi đã nhận hàng & hàng có vấn đề (bể vỡ, sai mẫu, lỗi, khác mô tả...)',
     'Tôi chưa nhận hàng/nhận thiếu hàng',
   ];
+
+  const handleRepay = async () => {
+    if (!order) return;
+    try {
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`http://localhost:8080/api/payments/create?method=${order.paymentMethod}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ orderId: order.id, amount: order.totalPrice, currency: 'vnd' })
+      });
+      const data = await res.json();
+      if (data.clientSecret) {
+        window.location.href = data.clientSecret;
+      } else {
+        toast.error('Không thể tạo lại link thanh toán. Vui lòng thử phương thức khác.');
+      }
+    } catch (error) {
+      toast.error('Lỗi kết nối cổng thanh toán.');
+    }
+  };
 
   const DISPUTE_REASONS = [
     'Hàng lỗi, không hoạt động',
@@ -467,7 +531,19 @@ export default function OrderDetailPage() {
     );
   }
 
-  const badge = STATUS_BADGE[order.status] ?? FALLBACK_BADGE;
+  const isUnpaidOnline = order.paymentStatus === 'PENDING' && order.paymentMethod !== 'COD';
+  const isOverdueCancelled = order.status === 'CANCELLED' && isUnpaidOnline;
+  const isPendingUnpaid = order.status === 'PENDING' && isUnpaidOnline;
+  
+  const paymentDeadline = order ? getPaymentDeadline(order.createdAt, order.paymentMethod) : null;
+  const isOverdue = paymentDeadline ? paymentDeadline.getTime() < Date.now() : false;
+
+  let badge = STATUS_BADGE[order.status] ?? FALLBACK_BADGE;
+  if (isOverdueCancelled) {
+    badge = { label: 'Đã quá hạn', className: 'bg-red-100 text-red-700 border-red-200' };
+  } else if (isPendingUnpaid) {
+    badge = { label: 'Chờ thanh toán', className: 'bg-red-100 text-red-700 border-red-200' };
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -492,6 +568,51 @@ export default function OrderDetailPage() {
             {badge.label}
           </span>
         </div>
+
+        {isPendingUnpaid && (
+          <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
+            <div className="flex items-start gap-3">
+              <Clock className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-red-800">
+                  Vui lòng hoàn tất thanh toán trước <PaymentCountdownTimer deadline={getPaymentDeadline(order.createdAt, order.paymentMethod)!} />
+                </p>
+                <p className="text-xs text-red-600 mt-1">Quá hạn, đơn hàng sẽ bị tự động hủy.</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowPaymentModal(true)}
+                disabled={isOverdue}
+                className="whitespace-nowrap px-4 py-2 bg-white text-red-600 border border-red-200 hover:bg-red-50 text-sm font-medium rounded-lg transition-colors shadow-sm flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RefreshCcw className="w-4 h-4" />
+                Đổi phương thức
+              </button>
+              <button
+                onClick={handleRepay}
+                disabled={isOverdue}
+                className="whitespace-nowrap px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Thanh toán ngay
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isOverdueCancelled && (
+          <div className="mb-6 bg-red-50 border border-red-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-in fade-in">
+            <div className="flex items-start gap-3">
+              <Clock className="w-5 h-5 text-red-500 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-red-800">
+                  Đơn hàng đã quá hạn thanh toán
+                </p>
+                <p className="text-xs text-red-600 mt-1">Hệ thống đã tự động khóa đơn hàng này.</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-5">
           {/* Status Timeline */}
@@ -607,7 +728,7 @@ export default function OrderDetailPage() {
                 <p className="text-sm text-purple-500 mt-0.5">Tiền đã được chuyển về thẻ / ví của bạn.</p>
               </div>
             </div>
-          ) : (
+          ) : !isOverdueCancelled ? (
             <div className="bg-red-50 border border-red-200 rounded-2xl p-5 flex items-center gap-3">
               <XCircle className="w-6 h-6 text-red-500 shrink-0" />
               <div>
@@ -615,7 +736,7 @@ export default function OrderDetailPage() {
                 <p className="text-sm text-red-500 mt-0.5">Đơn hàng này không thể khôi phục</p>
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Order Info */}
           <div className="bg-white rounded-2xl shadow-sm p-6">
@@ -1023,6 +1144,66 @@ export default function OrderDetailPage() {
               </>
             )}
 
+          </div>
+        </div>
+      )}
+
+      {/* Payment Method Modal */}
+      {showPaymentModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <h3 className="font-bold text-gray-900 text-lg">Đổi phương thức thanh toán</h3>
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="p-4 space-y-3">
+              {[
+                { id: 'COD', label: 'Thanh toán khi nhận hàng (COD)', desc: 'Thanh toán bằng tiền mặt khi nhận hàng' },
+                { id: 'MOMO', label: 'Ví MoMo', desc: 'Thanh toán qua ứng dụng MoMo' },
+                { id: 'PAYOS', label: 'Chuyển khoản ngân hàng (PayOS)', desc: 'Quét mã QR qua ứng dụng ngân hàng' },
+                { id: 'STRIPE', label: 'Thẻ Tín dụng / Ghi nợ (Stripe)', desc: 'Thanh toán bằng thẻ Visa/Mastercard' },
+              ].map(method => (
+                <button
+                  key={method.id}
+                  onClick={() => {
+                    updatePaymentMethodMutation.mutate({ id: order.id, method: method.id }, {
+                      onSuccess: () => {
+                        setShowPaymentModal(false);
+                      }
+                    });
+                  }}
+                  disabled={order.paymentMethod === method.id || updatePaymentMethodMutation.isPending}
+                  className={`w-full text-left p-3 rounded-xl border transition-colors flex items-center justify-between ${
+                    order.paymentMethod === method.id 
+                      ? 'bg-orange-50 border-orange-200 opacity-50 cursor-not-allowed'
+                      : 'bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/30'
+                  }`}
+                >
+                  <div>
+                    <p className="font-medium text-sm text-gray-900">{method.label}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">{method.desc}</p>
+                  </div>
+                  {order.paymentMethod === method.id && (
+                    <span className="text-[10px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded-full font-medium">Hiện tại</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            
+            <div className="p-4 bg-gray-50 border-t border-gray-100">
+              <button
+                onClick={() => setShowPaymentModal(false)}
+                className="w-full py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
+              >
+                Hủy
+              </button>
+            </div>
           </div>
         </div>
       )}
