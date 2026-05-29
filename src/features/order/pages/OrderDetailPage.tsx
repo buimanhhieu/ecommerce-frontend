@@ -270,6 +270,7 @@ export default function OrderDetailPage() {
   const confirmDeliveryMutation = useConfirmDelivery();
   const requestDisputeMutation = useRequestDispute();
   
+  const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDisputeModal, setShowDisputeModal] = useState(false);
   const [disputeStep, setDisputeStep] = useState<1 | 2>(1);
   const [disputeSituation, setDisputeSituation] = useState('');
@@ -304,8 +305,14 @@ export default function OrderDetailPage() {
   const serverAddToCart = useAddToCart();
 
   const handleCancelOrder = () => {
-    if (!id) return;
-    cancelOrderMutation.mutate(id);
+    setShowCancelModal(true);
+  };
+
+  const confirmCancelOrder = () => {
+    if (!id || !order) return;
+    cancelOrderMutation.mutate(id, {
+      onSuccess: () => setShowCancelModal(false)
+    });
   };
 
   const handleConfirmDelivery = () => {
@@ -683,7 +690,7 @@ export default function OrderDetailPage() {
                 Tiếp tục mua sắm
               </button>
             )}
-            {order.status === 'PENDING' && (
+            {(order.status === 'PENDING' || order.status === 'CONFIRMED') && (
               <button
                 onClick={handleCancelOrder}
                 disabled={cancelOrderMutation.isPending}
@@ -735,6 +742,41 @@ export default function OrderDetailPage() {
 
       {showLogisticsModal && (
         <ReturnLogisticsModal orderId={order.id} onClose={() => setShowLogisticsModal(false)} />
+      )}
+
+      {/* Cancel Order Modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-100 mx-auto mb-2">
+              <XCircle className="w-6 h-6 text-red-500" />
+            </div>
+            <h2 className="text-xl font-bold text-gray-900 text-center">Xác nhận hủy đơn</h2>
+            <div className="text-gray-600 text-center whitespace-pre-line text-sm leading-relaxed">
+              {order.paymentStatus === 'PAID' 
+                ? "Đơn hàng này đã được thanh toán.\nViệc hủy đơn sẽ tự động kích hoạt hoàn tiền.\n\nSố tiền sẽ được hoàn trả vào Thẻ/Ví của bạn\ntrong vòng vài phút đến 1-3 ngày làm việc.\n\nBạn có chắc chắn muốn hủy?" 
+                : "Bạn có chắc chắn muốn hủy đơn hàng này không?\nHành động này không thể hoàn tác."}
+            </div>
+            <div className="flex items-center gap-3 mt-4">
+              <button
+                onClick={() => setShowCancelModal(false)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-50 transition-colors"
+                disabled={cancelOrderMutation.isPending}
+              >
+                Không, quay lại
+              </button>
+              <button
+                onClick={confirmCancelOrder}
+                className="flex-1 py-2.5 rounded-xl bg-red-500 text-white font-semibold hover:bg-red-600 transition-colors shadow-md shadow-red-200 flex items-center justify-center"
+                disabled={cancelOrderMutation.isPending}
+              >
+                {cancelOrderMutation.isPending ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                ) : 'Đồng ý hủy'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Multi-step Dispute Modal */}
