@@ -103,10 +103,10 @@ export const orderService = {
     api.post<Order>('/api/orders', payload).then((r) => r.data),
 
   getMyOrders: () =>
-    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
+    api.get<PageResponse<Order>>('/api/orders/my', { params: { size: 100 } }).then((r) => r.data.content),
 
   getOrders: () =>
-    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
+    api.get<PageResponse<Order>>('/api/orders/my', { params: { size: 100 } }).then((r) => r.data.content),
 
   getOrderById: (id: string) =>
     api.get<Order>(`/api/orders/${id}`).then((r) => r.data),
@@ -116,6 +116,9 @@ export const orderService = {
 
   cancelOrder: (id: string) =>
     api.patch<Order>(`/api/orders/${id}/cancel`).then((r) => r.data),
+
+  updatePaymentMethod: (id: string, paymentMethod: string) =>
+    api.patch<Order>(`/api/orders/${id}/payment-method`, null, { params: { paymentMethod } }).then((r) => r.data),
 
   // ─── Seller ─────────────────────────────────────────────────────
 
