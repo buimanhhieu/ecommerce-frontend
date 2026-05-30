@@ -170,18 +170,6 @@ Frontend được deploy lên **Vercel** (xem `vercel.json`). Cấu hình:
 
 ---
 
-## Lưu ý đã biết
-
-Xem `/CLAUDE.md` ở repo root để biết danh sách bug và feature gap đã được audit, ví dụ:
-
-- Mất cart khi đăng nhập (local cart không merge lên server)
-- Sort sản phẩm không có hiệu lực
-- Danh mục trang chủ còn là mock data
-- Variants chưa chọn được khi thêm vào giỏ
-- Payment ONLINE chưa được implement phía backend
-
----
-
 ## Liên kết
 
 - Backend: [`../ecommerce-platform/`](../ecommerce-platform/)
