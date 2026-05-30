@@ -103,7 +103,7 @@ export default function OrderListPage() {
   const [activeTab, setActiveTab] = useState<Order['status'] | 'UNPAID' | ''>('');
 
   const filtered = (orders ?? []).filter((o) => {
-    const isUnpaidOnline = o.paymentStatus === 'PENDING' && o.paymentMethod !== 'COD';
+    const isUnpaidOnline = o.paymentStatus === 'PENDING' && !!o.paymentMethod && o.paymentMethod !== 'COD';
     const isOverdueCancelled = o.status === 'CANCELLED' && isUnpaidOnline;
     const isPendingUnpaid = o.status === 'PENDING' && isUnpaidOnline;
     const isUnpaidTab = isPendingUnpaid || isOverdueCancelled;
@@ -128,7 +128,7 @@ export default function OrderListPage() {
         <div className="flex overflow-x-auto gap-1 mb-6 border-b border-gray-200 pb-0">
           {STATUS_TABS.map((tab) => {
             const count = (orders ?? []).filter((o) => {
-              const isUnpaidOnline = o.paymentStatus === 'PENDING' && o.paymentMethod !== 'COD';
+              const isUnpaidOnline = o.paymentStatus === 'PENDING' && !!o.paymentMethod && o.paymentMethod !== 'COD';
               const isOverdueCancelled = o.status === 'CANCELLED' && isUnpaidOnline;
               const isPendingUnpaid = o.status === 'PENDING' && isUnpaidOnline;
               const isUnpaidTab = isPendingUnpaid || isOverdueCancelled;
@@ -185,9 +185,10 @@ export default function OrderListPage() {
         ) : (
           <div className="space-y-4">
             {filtered.map((order) => {
-              const isUnpaidOnline = order.paymentStatus === 'PENDING' && order.paymentMethod !== 'COD';
+              const isUnpaidOnline = order.paymentStatus === 'PENDING' && !!order.paymentMethod && order.paymentMethod !== 'COD';
               const isOverdueCancelled = order.status === 'CANCELLED' && isUnpaidOnline;
               const isPendingUnpaid = order.status === 'PENDING' && isUnpaidOnline;
+              const paymentDeadline = getPaymentDeadline(order.createdAt, order.paymentMethod);
               
               let status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.PENDING;
               if (isOverdueCancelled) {
@@ -216,9 +217,9 @@ export default function OrderListPage() {
                     </span>
                   </div>
 
-                  {isPendingUnpaid && (
+                  {isPendingUnpaid && paymentDeadline && (
                     <div className="mb-2">
-                      <PaymentCountdownTimer deadline={getPaymentDeadline(order.createdAt, order.paymentMethod)!} />
+                      <PaymentCountdownTimer deadline={paymentDeadline} />
                     </div>
                   )}
                   {isOverdueCancelled && (
