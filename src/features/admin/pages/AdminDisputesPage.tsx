@@ -66,8 +66,8 @@ export default function AdminDisputesPage() {
 
   const submitAction = () => {
     if (!actionOrderId) return;
-    if (actionType === 'REJECT' && !adminNote.trim()) {
-      message.error("Vui lòng nhập lý do từ chối để gửi email cho khách hàng!");
+    if (!adminNote.trim()) {
+      message.error(actionType === 'REJECT' ? "Vui lòng nhập lý do từ chối để thông báo cho khách hàng!" : "Vui lòng nhập lý do hoàn tiền để thông báo cho Seller!");
       return;
     }
     setLoadingId(actionOrderId);
@@ -97,14 +97,26 @@ export default function AdminDisputesPage() {
       ),
     },
     {
-      title: 'Lý do khiếu nại (Từ Người Mua)',
-      dataIndex: 'disputeReason',
-      key: 'disputeReason',
-      render: (reason: string) => (
+      title: 'Lý do khiếu nại',
+      key: 'reason',
+      render: (_: any, record: any) => (
         <div className="max-w-xs p-2 bg-red-50 text-red-700 border border-red-100 rounded text-sm">
-          {reason || 'Không có lý do rõ ràng'}
+          {record.refundRequest?.reason || record.disputeReason || 'Không có lý do rõ ràng'}
         </div>
       ),
+    },
+    {
+      title: 'Trạng thái YC',
+      key: 'status',
+      render: (_: any, record: any) => {
+        const s = record.refundRequest?.status;
+        if (s === 'UNDER_REVIEW') return <Tag color="orange">Admin Phân Xử</Tag>;
+        if (s === 'DISPUTED_BY_SELLER') return <Tag color="red">Seller Khiếu Nại</Tag>;
+        if (s === 'REQUESTED') return <Tag color="blue">Đang Thương Lượng</Tag>;
+        if (s === 'RETURN_SHIPPING') return <Tag color="cyan">Đang Trả Hàng</Tag>;
+        if (s === 'RETURN_RECEIVED') return <Tag color="green">Đã Nhận Hàng Hoàn</Tag>;
+        return <Tag color="default">{s || record.status}</Tag>;
+      }
     },
     {
       title: 'Phương thức',
@@ -190,23 +202,86 @@ export default function AdminDisputesPage() {
         title={<span className="text-lg font-bold text-gray-800">Chi tiết Khiếu nại - Đơn #{viewingOrder?.id?.slice(0, 8).toUpperCase()}</span>}
         open={!!viewingOrder}
         onCancel={() => setViewingOrder(null)}
-        footer={[
-          <Button key="close" onClick={() => setViewingOrder(null)}>Đóng</Button>,
-          <Button key="reject" style={{ backgroundColor: '#52c41a', color: 'white' }} onClick={() => { handleReject(viewingOrder?.id); setViewingOrder(null); }}>Bảo vệ Seller (Từ chối)</Button>,
-          <Button key="approve" danger type="primary" onClick={() => { handleApprove(viewingOrder?.id); setViewingOrder(null); }}>Hoàn tiền (Ủng hộ Buyer)</Button>,
-        ]}
-        width={700}
+        footer={(() => {
+          const isResolved = ['REFUNDED', 'DELIVERED', 'REJECTED'].includes(viewingOrder?.status || viewingOrder?.refundRequest?.status);
+          if (isResolved) {
+            return [
+              <Button key="close" onClick={() => setViewingOrder(null)}>Đóng</Button>
+            ];
+          }
+          return [
+            <Button key="close" onClick={() => setViewingOrder(null)}>Đóng</Button>,
+            <Button key="reject" style={{ backgroundColor: '#52c41a', color: 'white' }} onClick={() => { handleReject(viewingOrder?.id); setViewingOrder(null); }}>Bảo vệ Seller (Từ chối)</Button>,
+            <Button key="approve" danger type="primary" onClick={() => { handleApprove(viewingOrder?.id); setViewingOrder(null); }}>Hoàn tiền (Ủng hộ Buyer)</Button>,
+          ];
+        })()}
+        width={900}
       >
         {viewingOrder && (
           <div className="space-y-6 pt-4">
-            {/* Reason block */}
-            <div className="bg-red-50 p-4 rounded-xl border border-red-200 shadow-sm">
-              <h4 className="text-red-700 font-semibold mb-2 flex items-center gap-2">
-                <ExclamationCircleOutlined /> Lời nhắn / Lý do từ Người Mua:
-              </h4>
-              <p className="text-gray-800 font-medium whitespace-pre-wrap leading-relaxed bg-white p-3 rounded-lg border border-red-100">
-                {viewingOrder.disputeReason || "Không để lại ghi chú chi tiết"}
-              </p>
+            {/* Side-by-side Evidence Block */}
+            <div className="grid grid-cols-2 gap-4">
+              {/* Cánh Trái (Người Mua) */}
+              <div className="bg-blue-50 p-4 rounded-xl border border-blue-200 shadow-sm">
+                <h4 className="text-blue-700 font-semibold mb-2 flex items-center gap-2">
+                  <ExclamationCircleOutlined /> Người Mua (Yêu cầu trả hàng)
+                </h4>
+                <div className="mb-3">
+                  <span className="text-xs text-gray-500 font-semibold uppercase">Lý do:</span>
+                  <p className="text-gray-800 text-sm mt-1 bg-white p-2 rounded border border-blue-100 min-h-[60px]">
+                    {viewingOrder.refundRequest?.reason || "Không để lại ghi chú chi tiết"}
+                  </p>
+                </div>
+                {viewingOrder.refundRequest?.evidenceUrls?.length > 0 && (
+                  <div>
+                    <span className="text-xs text-gray-500 font-semibold uppercase mb-1 block">Bằng chứng:</span>
+                    <div className="flex gap-2 flex-wrap">
+                      {viewingOrder.refundRequest.evidenceUrls.map((url: string, index: number) => (
+                        <div key={index} className="w-16 h-16 rounded overflow-hidden border border-gray-300 shadow-sm bg-gray-100">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover cursor-pointer" onClick={() => window.open(url, '_blank')} />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`buyer-evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Cánh Phải (Người Bán) */}
+              <div className="bg-red-50 p-4 rounded-xl border border-red-200 shadow-sm">
+                <h4 className="text-red-700 font-semibold mb-2 flex items-center gap-2">
+                  <CloseCircleOutlined /> Người Bán (Khiếu nại ngược)
+                </h4>
+                <div className="mb-3">
+                  <span className="text-xs text-gray-500 font-semibold uppercase">Lý do:</span>
+                  <p className="text-gray-800 text-sm mt-1 bg-white p-2 rounded border border-red-100 min-h-[60px]">
+                    {viewingOrder.refundRequest?.sellerDisputeReason || "Không để lại ghi chú chi tiết"}
+                  </p>
+                </div>
+                {viewingOrder.refundRequest?.sellerEvidenceUrls?.length > 0 && (
+                  <div>
+                    <span className="text-xs text-gray-500 font-semibold uppercase mb-1 block">Bằng chứng (Unboxing):</span>
+                    <div className="flex gap-2 flex-wrap">
+                      {viewingOrder.refundRequest.sellerEvidenceUrls.map((url: string, index: number) => (
+                        <div key={index} className="w-16 h-16 rounded overflow-hidden border border-gray-300 shadow-sm bg-gray-100">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover cursor-pointer" onClick={() => window.open(url, '_blank')} />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`seller-evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Financial Info */}
@@ -281,15 +356,15 @@ export default function AdminDisputesPage() {
         </div>
         <div className="mt-4">
           <p className="mb-2 font-medium">
-            {actionType === 'APPROVE'
-              ? 'Lý do/Ghi chú (Tùy chọn):'
-              : <span className="text-red-500">Lý do từ chối*</span>}
+            <span className="text-red-500">
+              {actionType === 'APPROVE' ? 'Lý do hoàn tiền (Bắt buộc để báo cho Seller)*' : 'Lý do từ chối (Bắt buộc để báo cho Khách)*'}
+            </span>
           </p>
           <Input.TextArea
             rows={4}
             value={adminNote}
             onChange={(e) => setAdminNote(e.target.value)}
-            placeholder={actionType === 'APPROVE' ? "Nhập ghi chú nội bộ..." : "Nhập lý do từ chối khiếu nại (khách hàng sẽ đọc được)..."}
+            placeholder={actionType === 'APPROVE' ? "Nhập lý do chấp thuận hoàn tiền (Seller sẽ đọc được)..." : "Nhập lý do từ chối khiếu nại (Khách hàng sẽ đọc được)..."}
           />
         </div>
       </Modal>

@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Package, ChevronRight, ClipboardList } from 'lucide-react';
 import { useOrders } from '../hooks/useOrders';
 import { Order } from '../services/orderService';
 import EmptyState from '@/components/common/EmptyState';
 
-const STATUS_TABS: { key: Order['status'] | ''; label: string }[] = [
+const STATUS_TABS: { key: Order['status'] | 'UNPAID' | ''; label: string }[] = [
   { key: '', label: 'Tất cả' },
+  { key: 'UNPAID', label: 'Chờ thanh toán' },
   { key: 'PENDING', label: 'Chờ xác nhận' },
   { key: 'CONFIRMED', label: 'Đã xác nhận' },
   { key: 'SHIPPING', label: 'Đang giao' },
@@ -57,12 +58,62 @@ const OrderSkeleton = () => (
   </div>
 );
 
+function getPaymentDeadline(createdAt: string, paymentMethod?: string): Date | null {
+  if (!paymentMethod || paymentMethod === 'COD') return null;
+  const timeString = createdAt.endsWith('Z') ? createdAt : `${createdAt}Z`;
+  const date = new Date(timeString);
+  if (paymentMethod === 'PAYOS') {
+    date.setHours(date.getHours() + 12);
+  } else if (paymentMethod === 'STRIPE' || paymentMethod === 'MOMO' || paymentMethod === 'ONLINE') {
+    date.setMinutes(date.getMinutes() + 30);
+  }
+  return date;
+}
+
+const PaymentCountdownTimer = ({ deadline }: { deadline: Date }) => {
+  const [timeLeft, setTimeLeft] = useState<number>(deadline.getTime() - Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeLeft(deadline.getTime() - Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [deadline]);
+
+  if (timeLeft <= 0) {
+    return <span className="text-red-600 font-medium">Đã quá hạn</span>;
+  }
+
+  const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+  const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+  const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
+
+  const isUrgent = hours === 0;
+
+  return (
+    <span className={`font-mono text-sm ${isUrgent ? 'text-red-500 font-bold' : 'text-orange-500 font-medium'}`}>
+      Còn lại: {hours.toString().padStart(2, '0')}:{minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
+    </span>
+  );
+};
+
 export default function OrderListPage() {
   const navigate = useNavigate();
   const { data: orders, isLoading, isError } = useOrders();
-  const [activeTab, setActiveTab] = useState<Order['status'] | ''>('');
+  const [activeTab, setActiveTab] = useState<Order['status'] | 'UNPAID' | ''>('');
 
-  const filtered = activeTab ? (orders ?? []).filter((o) => o.status === activeTab) : (orders ?? []);
+  const filtered = (orders ?? []).filter((o) => {
+    const isUnpaidOnline = o.paymentStatus === 'PENDING' && o.paymentMethod !== 'COD';
+    const isOverdueCancelled = o.status === 'CANCELLED' && isUnpaidOnline;
+    const isPendingUnpaid = o.status === 'PENDING' && isUnpaidOnline;
+    const isUnpaidTab = isPendingUnpaid || isOverdueCancelled;
+
+    if (!activeTab) return true;
+    if (activeTab === 'UNPAID') return isUnpaidTab;
+    if (activeTab === 'PENDING') return o.status === 'PENDING' && !isPendingUnpaid;
+    if (activeTab === 'CANCELLED') return o.status === 'CANCELLED' && !isOverdueCancelled;
+    return o.status === activeTab;
+  });
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -76,7 +127,18 @@ export default function OrderListPage() {
         {/* Status tabs */}
         <div className="flex overflow-x-auto gap-1 mb-6 border-b border-gray-200 pb-0">
           {STATUS_TABS.map((tab) => {
-            const count = tab.key ? (orders ?? []).filter((o) => o.status === tab.key).length : (orders ?? []).length;
+            const count = (orders ?? []).filter((o) => {
+              const isUnpaidOnline = o.paymentStatus === 'PENDING' && o.paymentMethod !== 'COD';
+              const isOverdueCancelled = o.status === 'CANCELLED' && isUnpaidOnline;
+              const isPendingUnpaid = o.status === 'PENDING' && isUnpaidOnline;
+              const isUnpaidTab = isPendingUnpaid || isOverdueCancelled;
+
+              if (!tab.key) return true;
+              if (tab.key === 'UNPAID') return isUnpaidTab;
+              if (tab.key === 'PENDING') return o.status === 'PENDING' && !isPendingUnpaid;
+              if (tab.key === 'CANCELLED') return o.status === 'CANCELLED' && !isOverdueCancelled;
+              return o.status === tab.key;
+            }).length;
             return (
               <button
                 key={tab.key}
@@ -123,7 +185,16 @@ export default function OrderListPage() {
         ) : (
           <div className="space-y-4">
             {filtered.map((order) => {
-              const status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.PENDING;
+              const isUnpaidOnline = order.paymentStatus === 'PENDING' && order.paymentMethod !== 'COD';
+              const isOverdueCancelled = order.status === 'CANCELLED' && isUnpaidOnline;
+              const isPendingUnpaid = order.status === 'PENDING' && isUnpaidOnline;
+              
+              let status = STATUS_CONFIG[order.status] ?? STATUS_CONFIG.PENDING;
+              if (isOverdueCancelled) {
+                status = { label: 'Đã quá hạn', className: 'bg-red-100 text-red-700 border-red-200' };
+              } else if (isPendingUnpaid) {
+                status = { label: 'Chờ thanh toán', className: 'bg-red-100 text-red-700 border-red-200' };
+              }
               return (
                 <button
                   key={order.id}
@@ -144,6 +215,17 @@ export default function OrderListPage() {
                       {status.label}
                     </span>
                   </div>
+
+                  {isPendingUnpaid && (
+                    <div className="mb-2">
+                      <PaymentCountdownTimer deadline={getPaymentDeadline(order.createdAt, order.paymentMethod)!} />
+                    </div>
+                  )}
+                  {isOverdueCancelled && (
+                    <div className="mb-2">
+                      <span className="text-red-600 font-medium text-sm">Đã quá hạn</span>
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between mt-3">
                     <p className="text-lg font-bold text-gray-900">

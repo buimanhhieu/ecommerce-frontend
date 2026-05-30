@@ -17,7 +17,26 @@ export interface Order {
   shippingProvider?: string;
   estimatedDeliveryDate?: string;
   deliveredAt?: string;
-  disputeReason?: string;
+  refundRequest?: {
+    id: string;
+    type: 'REFUND_ONLY' | 'RETURN_AND_REFUND';
+    status: 'REQUESTED' | 'UNDER_REVIEW' | 'WAITING_FOR_RETURN' | 'RETURN_SHIPPING' | 'RETURN_RECEIVED' | 'REFUNDED' | 'REJECTED';
+    reason: string;
+    evidenceUrls?: string[];
+    createdAt: string;
+    updatedAt?: string;
+    items?: {
+      orderItemId: string;
+      quantity: number;
+    }[];
+    returnShipment?: {
+      shippingMethod: 'PICKUP' | 'DROP_OFF' | 'SELF_ARRANGE';
+      trackingCode?: string;
+      carrier?: string;
+      status: string;
+      shippedAt?: string;
+    };
+  };
 }
 
 export interface SellerOrdersResponse {
@@ -84,10 +103,10 @@ export const orderService = {
     api.post<Order>('/api/orders', payload).then((r) => r.data),
 
   getMyOrders: () =>
-    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
+    api.get<PageResponse<Order>>('/api/orders/my', { params: { size: 100 } }).then((r) => r.data.content),
 
   getOrders: () =>
-    api.get<PageResponse<Order>>('/api/orders/my').then((r) => r.data.content),
+    api.get<PageResponse<Order>>('/api/orders/my', { params: { size: 100 } }).then((r) => r.data.content),
 
   getOrderById: (id: string) =>
     api.get<Order>(`/api/orders/${id}`).then((r) => r.data),
@@ -97,6 +116,9 @@ export const orderService = {
 
   cancelOrder: (id: string) =>
     api.patch<Order>(`/api/orders/${id}/cancel`).then((r) => r.data),
+
+  updatePaymentMethod: (id: string, paymentMethod: string) =>
+    api.patch<Order>(`/api/orders/${id}/payment-method`, null, { params: { paymentMethod } }).then((r) => r.data),
 
   // ─── Seller ─────────────────────────────────────────────────────
 
@@ -124,8 +146,34 @@ export const orderService = {
   confirmDelivery: (id: string) =>
     api.patch<Order>(`/api/orders/${id}/deliver`).then((r) => r.data),
 
-  requestDispute: (id: string, reason: string) =>
-    api.post<Order>(`/api/orders/${id}/dispute`, { reason }).then((r) => r.data),
+  uploadEvidence: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post<{ url: string }>('/api/orders/upload-evidence', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data.url);
+  },
+
+  requestDispute: (id: string, payload: {
+    type: 'REFUND_ONLY' | 'RETURN_AND_REFUND';
+    reason: string;
+    evidenceUrls: string[];
+    items: { orderItemId: string; quantity: number }[];
+  }) =>
+    api.post<Order>(`/api/orders/${id}/dispute`, payload).then((r) => r.data),
+
+  chooseLogistics: (id: string, payload: {
+    shippingMethod: 'PICKUP' | 'DROP_OFF' | 'SELF_ARRANGE';
+    trackingCode?: string;
+    carrier?: string;
+  }) =>
+    api.post<Order>(`/api/orders/${id}/dispute/logistics`, payload).then((r) => r.data),
+
+  confirmReturnReceived: (id: string) => api.post<Order>(`/api/orders/${id}/confirm-received`).then(r => r.data),
+  escalateDispute: async (id: string, payload?: any) => {
+    const { data } = await api.post(`/api/orders/${id}/dispute/escalate`, payload || {});
+    return data;
+  },
 
   sellerApproveRefund: (id: string) =>
     api.post<Order>(`/api/orders/${id}/seller-approve-refund`).then((r) => r.data),

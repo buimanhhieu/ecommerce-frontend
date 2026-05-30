@@ -1,13 +1,15 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { ShoppingBag, Search, ChevronLeft, ChevronRight, Eye, Bell, RefreshCw, CheckSquare, Printer, FileSpreadsheet, CheckCircle2, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSellerOrders, useUpdateOrderStatus, useShipOrder, useSellerApproveRefund } from '@/features/order/hooks/useSellerOrders';
+import { useConfirmReturnReceived, useEscalateDispute } from '@/features/order/hooks/useOrders';
 import { formatPrice, formatDate } from '@/utils/format';
 import EmptyState from '@/components/common/EmptyState';
-import type { Order } from '@/features/order/services/orderService';
+import { orderService, type Order } from '@/features/order/services/orderService';
 import ShippingLabelModal from '@/features/order/components/ShippingLabelModal';
 import { exportOrdersToExcel } from '@/features/order/utils/exportOrders';
 import { printOrderLabels } from '@/features/order/utils/printLabels';
+import DisputeTimeline from '../components/DisputeTimeline';
 
 const PAGE_SIZE = 10;
 
@@ -403,8 +405,31 @@ export default function SellerOrdersPage() {
                   <AlertTriangle className="w-5 h-5" /> Lời nhắn / Lý do từ Người Mua:
                 </h4>
                 <p className="text-gray-800 font-medium whitespace-pre-wrap leading-relaxed bg-white p-3 rounded-lg border border-red-100">
-                  {disputeViewingOrder.disputeReason || "Không để lại ghi chú chi tiết"}
+                  {disputeViewingOrder.refundRequest?.reason || "Không để lại ghi chú chi tiết"}
                 </p>
+
+                {(() => {
+                  const ev = disputeViewingOrder.refundRequest?.evidenceUrls || [];
+                  if (ev.length === 0) return null;
+                  return (
+                    <div className="mt-4">
+                      <h5 className="font-semibold text-gray-800 mb-2 text-sm">Bằng chứng (Hình ảnh/Video):</h5>
+                      <div className="flex gap-2 flex-wrap">
+                        {ev.map((url: string, index: number) => (
+                        <div key={index} className="w-16 h-16 rounded-lg overflow-hidden border border-gray-300 shadow-sm">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover" controls />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -426,8 +451,11 @@ export default function SellerOrdersPage() {
                 <div>
                   <h4 className="font-semibold text-gray-800 mb-3 border-b pb-2">Danh sách sản phẩm trong đơn</h4>
                   <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
-                    {disputeViewingOrder.items.map((item: any) => (
-                      <div key={item.id} className="flex gap-4 items-center bg-white p-3 rounded-lg border border-gray-100 shadow-sm">
+                    {disputeViewingOrder.items.map((item: any) => {
+                      const refundItem = disputeViewingOrder.refundRequest?.items?.find((r: any) => r.orderItemId === item.id);
+                      const isDisputed = !!refundItem;
+                      return (
+                      <div key={item.id} className={`flex gap-4 items-center p-3 rounded-lg border shadow-sm ${isDisputed ? 'bg-orange-50 border-orange-200' : 'bg-white border-gray-100'}`}>
                         {item.productImage ? (
                           <img src={item.productImage} alt={item.productName} className="w-16 h-16 object-cover rounded-md border border-gray-200" />
                         ) : (
@@ -435,7 +463,8 @@ export default function SellerOrdersPage() {
                         )}
                         <div className="flex-1">
                           <p className="font-medium text-gray-900 line-clamp-2">{item.productName}</p>
-                          <p className="text-sm text-gray-500">SL: {item.quantity}</p>
+                          <p className="text-sm text-gray-500">SL: {isDisputed ? refundItem.quantity : item.quantity}</p>
+                          {isDisputed && <span className="inline-block mt-1 text-[10px] font-bold bg-orange-100 text-orange-600 px-2 py-0.5 rounded">Đang khiếu nại</span>}
                         </div>
                         <div className="text-right">
                           <p className="font-semibold text-orange-500">
@@ -443,8 +472,40 @@ export default function SellerOrdersPage() {
                           </p>
                         </div>
                       </div>
-                    ))}
+                    )})}
                   </div>
+                </div>
+              )}
+
+              {disputeViewingOrder.refundRequest?.status && (
+                <div className="bg-white border border-orange-100 rounded-xl p-4 shadow-sm">
+                  <h4 className="font-semibold text-gray-800 mb-2">Tiến trình xử lý</h4>
+                  <DisputeTimeline status={disputeViewingOrder.refundRequest.status} type={disputeViewingOrder.refundRequest.type} />
+                  
+                  {disputeViewingOrder.refundRequest.status === 'WAITING_FOR_RETURN' && disputeViewingOrder.refundRequest.updatedAt && (
+                    <div className="mt-4 px-4 py-2.5 bg-orange-50 border-l-4 border-orange-500 rounded-r-lg">
+                      <p className="text-sm text-orange-800 font-medium">
+                        Khách hàng có thời hạn đến <span className="font-bold">{calculateDeadline(disputeViewingOrder.refundRequest.updatedAt, 6)}</span> để gửi hàng cho bưu tá.
+                      </p>
+                    </div>
+                  )}
+
+                  {disputeViewingOrder.refundRequest.status === 'RETURN_RECEIVED' && disputeViewingOrder.refundRequest.updatedAt && (
+                    <div className="mt-4 px-4 py-2.5 bg-red-50 border-l-4 border-red-500 rounded-r-lg">
+                      <p className="text-sm text-red-800 font-medium">
+                        Bạn có thời hạn đến <span className="font-bold">{calculateDeadline(disputeViewingOrder.refundRequest.updatedAt, 2)}</span> để phản hồi/khiếu nại ngược. Quá hạn, hệ thống sẽ tự động đồng ý hoàn tiền cho khách!
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {disputeViewingOrder.refundRequest?.returnShipment && (
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <h4 className="text-blue-800 font-semibold mb-2">Thông tin trả hàng</h4>
+                  <p className="text-sm">ĐVVC: <span className="font-semibold">{disputeViewingOrder.refundRequest.returnShipment.carrier}</span></p>
+                  <p className="text-sm">Mã vận đơn: <span className="font-semibold font-mono">{disputeViewingOrder.refundRequest.returnShipment.trackingCode}</span></p>
+                  <p className="text-sm">Trạng thái: <span className="font-semibold">{disputeViewingOrder.refundRequest.returnShipment.status}</span></p>
                 </div>
               )}
             </div>
@@ -456,16 +517,25 @@ export default function SellerOrdersPage() {
               >
                 Đóng
               </button>
-              <button
-                onClick={() => {
-                  toast.info('Vui lòng đợi Admin phân xử hoặc nhắn tin trực tiếp với khách hàng.');
-                  setDisputeViewingOrder(null);
-                }}
-                className="px-6 py-2.5 rounded-xl border border-red-300 bg-white text-red-600 font-semibold hover:bg-red-50 transition-colors"
-              >
-                Nhờ Admin phân xử
-              </button>
-              <SellerApproveRefundButton orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+              {disputeViewingOrder.refundRequest?.status === 'RETURN_SHIPPING' ? (
+                <ConfirmReturnButton orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+              ) : disputeViewingOrder.refundRequest?.status === 'WAITING_FOR_RETURN' ? (
+                <div className="flex-1 rounded-xl bg-gray-100 py-2.5 px-4 text-sm font-semibold text-gray-500 text-center border border-gray-200 flex items-center justify-center">
+                  Đang chờ người mua gửi hàng...
+                </div>
+              ) : disputeViewingOrder.refundRequest?.status === 'RETURN_RECEIVED' ? (
+                <>
+                  <SellerEscalateDisputeModal orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+                  <SellerApproveRefundButton orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+                </>
+              ) : (
+                <>
+                  <SellerEscalateDisputeModal orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+                  {(!disputeViewingOrder.refundRequest || disputeViewingOrder.refundRequest.status === 'REQUESTED') && (
+                    <SellerApproveRefundButton orderId={disputeViewingOrder.id} onClose={() => setDisputeViewingOrder(null)} />
+                  )}
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -491,8 +561,176 @@ function SellerApproveRefundButton({ orderId, onClose }: { orderId: string, onCl
       disabled={isPending}
       className="px-6 py-2.5 rounded-xl bg-orange-500 text-white font-bold hover:bg-orange-600 transition-colors shadow-md shadow-orange-200 disabled:opacity-50"
     >
-      {isPending ? 'Đang xử lý...' : 'Đồng ý hoàn tiền (Trừ tiền vào ví)'}
+      {isPending ? 'Đang xử lý...' : 'Hàng nguyên vẹn (Đồng ý hoàn tiền)'}
     </button>
+  );
+}
+
+function ConfirmReturnButton({ orderId, onClose }: { orderId: string, onClose: () => void }) {
+  const { mutate: confirmReceived, isPending } = useConfirmReturnReceived();
+  return (
+    <button
+      onClick={() => {
+        confirmReceived(orderId, {
+          onSuccess: () => {
+            toast.success('Đã nhận hàng. Vui lòng kiểm tra và quyết định hoàn tiền hoặc khiếu nại.');
+            onClose();
+          }
+        });
+      }}
+      disabled={isPending}
+      className="px-6 py-2.5 rounded-xl border border-blue-500 bg-blue-50 text-blue-700 font-bold hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50"
+    >
+      {isPending ? 'Đang xử lý...' : 'Xác nhận Bưu tá ĐÃ GIAO HÀNG'}
+    </button>
+  );
+}
+
+function SellerEscalateDisputeModal({ orderId, onClose }: { orderId: string, onClose: () => void }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [evidenceUrls, setEvidenceUrls] = useState<string[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { mutate: escalate, isPending } = useEscalateDispute();
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploading(true);
+    try {
+      // Dùng chung api upload của order
+      const uploadPromises = Array.from(files).map(file => orderService.uploadEvidence(file));
+      const urls = await Promise.all(uploadPromises);
+      setEvidenceUrls(prev => [...prev, ...urls]);
+      toast.success('Tải bằng chứng lên thành công!');
+    } catch (error) {
+      toast.error('Lỗi khi tải bằng chứng. Vui lòng thử lại.');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSubmit = () => {
+    if (!reason.trim()) {
+      toast.error('Vui lòng nhập lý do khiếu nại.');
+      return;
+    }
+    if (evidenceUrls.length === 0) {
+      toast.error('Vui lòng cung cấp ít nhất 1 hình ảnh hoặc video mở hộp.');
+      return;
+    }
+
+    escalate({ id: orderId, payload: { sellerDisputeReason: reason, sellerEvidenceUrls: evidenceUrls } }, {
+      onSuccess: () => {
+        setIsOpen(false);
+        onClose();
+      }
+    });
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="px-6 py-2.5 rounded-xl border border-red-500 text-red-600 font-bold hover:bg-red-50 transition-colors bg-white disabled:opacity-50"
+      >
+        Hàng lỗi/bị tráo (Khiếu nại Khách)
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between p-6 border-b border-gray-100">
+              <h2 className="text-xl font-bold text-gray-900">Khiếu nại người mua</h2>
+              <button onClick={() => setIsOpen(false)} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto flex-1 space-y-6">
+              <div className="bg-orange-50 text-orange-800 p-4 rounded-xl text-sm border border-orange-100">
+                <strong>Lưu ý quan trọng:</strong> Bạn chỉ được phép khiếu nại nếu khách hàng gửi trả hàng bị vỡ, hỏng, thiếu phụ kiện, hoặc đánh tráo sản phẩm (gửi cục gạch).
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-900 mb-2">Lý do khiếu nại chi tiết <span className="text-red-500">*</span></label>
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Ví dụ: Khách hàng gửi trả lại hộp rỗng, không có điện thoại bên trong..."
+                  className="w-full h-32 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 focus:bg-white transition-all text-sm resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-900 mb-2">Hình ảnh/Video bằng chứng mở hộp (Unboxing) <span className="text-red-500">*</span></label>
+                <div className="grid grid-cols-4 gap-3 mb-3">
+                  {evidenceUrls.map((url, idx) => (
+                    <div key={idx} className="aspect-square relative rounded-xl overflow-hidden border border-gray-200 group">
+                      {url.match(/\.(mp4|mov|webm)$/i) ? (
+                        <video src={url} className="w-full h-full object-cover" />
+                      ) : (
+                        <img src={url} alt="Evidence" className="w-full h-full object-cover" />
+                      )}
+                      <button
+                        onClick={() => setEvidenceUrls(prev => prev.filter((_, i) => i !== idx))}
+                        className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                  {evidenceUrls.length < 5 && (
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                      className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-500 hover:border-red-500 hover:text-red-500 transition-colors bg-gray-50 disabled:opacity-50"
+                    >
+                      {isUploading ? (
+                        <span className="text-xs font-medium">Đang tải...</span>
+                      ) : (
+                        <>
+                          <span className="text-2xl mb-1">+</span>
+                          <span className="text-[10px] font-medium px-2 text-center">Thêm Ảnh/Video</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  accept="image/*,video/*"
+                  multiple
+                  onChange={handleFileUpload}
+                />
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+              <button
+                onClick={() => setIsOpen(false)}
+                className="px-6 py-2.5 rounded-xl text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={isPending || isUploading}
+                className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 transition-colors disabled:opacity-50 shadow-sm shadow-red-200"
+              >
+                {isPending ? 'Đang gửi...' : 'Gửi Khiếu Nại Cho Admin'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -502,6 +740,15 @@ const NEXT_STATUSES: Partial<Record<Order['status'], Order['status'][]>> = {
   CONFIRMED: ['SHIPPING', 'CANCELLED'],
   SHIPPING: ['DELIVERED'],
 };
+
+function calculateDeadline(dateStr: string, daysToAdd: number) {
+  const date = new Date(dateStr);
+  date.setDate(date.getDate() + daysToAdd);
+  const dd = String(date.getDate()).padStart(2, '0');
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const yyyy = date.getFullYear();
+  return `23:59 ngày ${dd}/${mm}/${yyyy}`;
+}
 
 function OrderDetailDrawer({
   order,
@@ -646,8 +893,27 @@ function OrderDetailDrawer({
               <div className="bg-white p-3 rounded-lg border border-red-100 shadow-sm space-y-1">
                 <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Lời nhắn / Lý do từ người mua:</p>
                 <p className="text-sm font-medium text-gray-900 whitespace-pre-wrap leading-relaxed">
-                  {order.disputeReason || 'Khách hàng không ghi rõ lý do'}
+                  {order.refundRequest?.reason || 'Khách hàng không ghi rõ lý do'}
                 </p>
+
+                {order.refundRequest?.evidenceUrls && order.refundRequest.evidenceUrls.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-red-50">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Bằng chứng (Hình ảnh/Video):</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {order.refundRequest.evidenceUrls.map((url: string, index: number) => (
+                        <div key={index} className="w-12 h-12 rounded-lg overflow-hidden border border-gray-300 shadow-sm">
+                          {url.includes('.mp4') || url.includes('.mov') ? (
+                            <video src={url} className="w-full h-full object-cover" controls />
+                          ) : (
+                            <a href={url} target="_blank" rel="noreferrer">
+                              <img src={url} alt={`evidence-${index}`} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
