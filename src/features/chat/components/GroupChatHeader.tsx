@@ -1,6 +1,7 @@
 
 import { Users, Pin, Settings, Bell, BellOff, Phone, Video, LogOut } from 'lucide-react';
 import type { Group, GroupMember } from '../types/group';
+import type { ActiveCallInfo } from '@/stores/groupCallStore';
 
 interface Props {
   group: Group;
@@ -8,6 +9,7 @@ interface Props {
   pinnedCount?: number;
   callDisabled?: boolean;
   leaveDisabled?: boolean;
+  activeCall?: ActiveCallInfo | null;
   onShowMembers: () => void;
   onShowPins: () => void;
   onShowSettings: () => void;
@@ -15,6 +17,7 @@ interface Props {
   onLeaveGroup: () => void;
   onAudioCall: () => void;
   onVideoCall: () => void;
+  onJoinCall?: () => void;
 }
 
 export default function GroupChatHeader({
@@ -23,6 +26,7 @@ export default function GroupChatHeader({
   pinnedCount = 0,
   callDisabled = false,
   leaveDisabled = false,
+  activeCall = null,
   onShowMembers,
   onShowPins,
   onShowSettings,
@@ -30,6 +34,7 @@ export default function GroupChatHeader({
   onLeaveGroup,
   onAudioCall,
   onVideoCall,
+  onJoinCall,
 }: Props) {
   const initial = group.name.charAt(0).toUpperCase();
   const isMuted = !!myMember?.mutedUntil;
@@ -57,25 +62,38 @@ export default function GroupChatHeader({
 
       {/* Right: action buttons */}
       <div className="flex items-center gap-1 shrink-0">
-        {/* Audio call */}
-        <button
-          onClick={onAudioCall}
-          disabled={callDisabled}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Gọi thoại nhóm"
-        >
-          <Phone className="w-4 h-4" />
-        </button>
-
-        {/* Video call */}
-        <button
-          onClick={onVideoCall}
-          disabled={callDisabled}
-          className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Gọi video nhóm"
-        >
-          <Video className="w-4 h-4" />
-        </button>
+        {/* Join ongoing call OR start a new call */}
+        {activeCall && !callDisabled ? (
+          <button
+            onClick={onJoinCall}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500 hover:bg-green-600 text-white text-xs font-medium transition animate-pulse"
+            title="Tham gia cuộc gọi đang diễn ra"
+          >
+            {activeCall.callType === 'video'
+              ? <Video className="w-3.5 h-3.5" />
+              : <Phone className="w-3.5 h-3.5" />}
+            Tham gia
+          </button>
+        ) : (
+          <>
+            <button
+              onClick={onAudioCall}
+              disabled={callDisabled}
+              className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Gọi thoại nhóm"
+            >
+              <Phone className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onVideoCall}
+              disabled={callDisabled}
+              className="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Gọi video nhóm"
+            >
+              <Video className="w-4 h-4" />
+            </button>
+          </>
+        )}
 
         {/* Pinned messages */}
         <button

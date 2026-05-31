@@ -187,9 +187,15 @@ export default function ChatPage() {
     initiateGroupCall,
     joinGroupCall,
     cleanupGroupCall,
+    queryActiveCall,
     toggleMute: toggleGroupMute,
     toggleCamera: toggleGroupCamera,
   } = useGroupCall();
+
+  // Query active call whenever we switch to a group (handles late joiners)
+  useEffect(() => {
+    if (activeGroupId) queryActiveCall(activeGroupId);
+  }, [activeGroupId, queryActiveCall]);
 
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
 
@@ -798,9 +804,14 @@ export default function ChatPage() {
                 const dm = conversations?.find((c) => c.conversationType === 'DIRECT' && (c.sellerId === userId || c.userId === userId));
                 if (dm) setActiveConversation(dm.id);
               }}
-              callDisabled={groupCallState.status !== 'idle'}
+              callDisabled={groupCallState.status === 'in_call' && groupCallState.groupId === activeGroup.groupId}
+              activeCall={groupCallState.activeCallsByGroup[activeGroup.groupId] ?? null}
               onAudioCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'audio')}
               onVideoCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'video')}
+              onJoinCall={() => {
+                const call = groupCallState.activeCallsByGroup[activeGroup.groupId];
+                if (call) joinGroupCall(activeGroup.groupId, call.callId, call.callType);
+              }}
             />
           );
         })()}

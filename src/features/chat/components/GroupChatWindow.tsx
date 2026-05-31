@@ -26,13 +26,16 @@ import CreateReminderModal from './CreateReminderModal';
 import ContactPickerModal from './ContactPickerModal';
 import GroupForwardModal from './GroupForwardModal';
 import type { Group, GroupMessage, GroupMember, ReplyTo, Poll } from '../types/group';
+import type { ActiveCallInfo } from '@/stores/groupCallStore';
 
 interface Props {
   group: Group;
   onStartDM?: (userId: string) => void;
   callDisabled?: boolean;
+  activeCall?: ActiveCallInfo | null;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
+  onJoinCall?: () => void;
 }
 
 function groupMessagesByDate(messages: GroupMessage[]) {
@@ -58,8 +61,10 @@ export default function GroupChatWindow({
   group,
   onStartDM,
   callDisabled = false,
+  activeCall = null,
   onAudioCall,
   onVideoCall,
+  onJoinCall,
 }: Props) {
   const user = useAuthStore((s) => s.user);
   const groupId = group.groupId;
@@ -331,8 +336,10 @@ export default function GroupChatWindow({
           onShowSettings={() => { setShowSettings((v) => !v); setShowMembers(false); setShowPins(false); }}
           onShowMute={() => setShowMute(true)}
           onLeaveGroup={handleLeaveGroup}
+          activeCall={activeCall}
           onAudioCall={onAudioCall ?? (() => {})}
           onVideoCall={onVideoCall ?? (() => {})}
+          onJoinCall={onJoinCall}
         />
 
         {/* Messages */}
