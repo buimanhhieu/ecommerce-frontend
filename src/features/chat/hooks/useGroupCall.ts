@@ -61,7 +61,12 @@ export function useGroupCall() {
   const cleanupGroupCall = useCallback(() => {
     const { groupId, callId } = useGroupCallStore.getState();
     if (groupId && callId) {
-      getSocket()?.emit('group_call_leave', { groupId, callId });
+      const socket = getSocket();
+      socket?.emit('group_call_leave', { groupId, callId });
+      // Re-query active call status so the "Tham gia" button reappears if other
+      // participants are still in the call. Small delay lets the server process
+      // our leave first so it can report accurate participant count.
+      setTimeout(() => socket?.emit('group_query_active_call', { groupId }), 300);
     }
     stopLocalStream();
     closeAllPeerConnections();
