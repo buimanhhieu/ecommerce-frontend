@@ -331,6 +331,7 @@ export default function GroupChatWindow({
           pinnedCount={pins.length}
           callDisabled={callDisabled}
           leaveDisabled={leaveGroup.isPending}
+          memberCount={members.length}
           onShowMembers={() => { setShowMembers((v) => !v); setShowSettings(false); setShowPins(false); }}
           onShowPins={() => { setShowPins((v) => !v); setShowMembers(false); setShowSettings(false); }}
           onShowSettings={() => { setShowSettings((v) => !v); setShowMembers(false); setShowPins(false); }}

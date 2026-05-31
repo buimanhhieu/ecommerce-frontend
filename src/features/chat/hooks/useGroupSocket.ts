@@ -23,11 +23,18 @@ export function useGroupGlobalSocket() {
     const onMemberAdded = (data: { groupId: string }) => {
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
       qc.invalidateQueries({ queryKey: ['group', data.groupId, 'members'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pending-members'] });
     };
 
     const onMemberRemoved = (data: { groupId: string }) => {
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
       qc.invalidateQueries({ queryKey: ['group', data.groupId, 'members'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pending-members'] });
+    };
+
+    const onMemberPending = (data: { groupId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', 'list'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pending-members'] });
     };
 
     const onGroupDeleted = (data: { groupId: string }) => {
@@ -50,6 +57,7 @@ export function useGroupGlobalSocket() {
     socket.on('group_created', onGroupCreated);
     socket.on('group_member_added', onMemberAdded);
     socket.on('group_member_removed', onMemberRemoved);
+    socket.on('group_member_pending', onMemberPending);
     socket.on('group_deleted', onGroupDeleted);
     socket.on('new_group_message', onNewGroupMessage);
 
@@ -57,6 +65,7 @@ export function useGroupGlobalSocket() {
       socket.off('group_created', onGroupCreated);
       socket.off('group_member_added', onMemberAdded);
       socket.off('group_member_removed', onMemberRemoved);
+      socket.off('group_member_pending', onMemberPending);
       socket.off('group_deleted', onGroupDeleted);
       socket.off('new_group_message', onNewGroupMessage);
     };
@@ -123,6 +132,11 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
 
     const handleMemberChanged = (data: { groupId: string }) => {
       qc.invalidateQueries({ queryKey: ['group', data.groupId, 'members'] });
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pending-members'] });
+    };
+
+    const handleMemberPending = (data: { groupId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pending-members'] });
     };
 
     const handleRoleChanged = (data: { groupId: string }) => {
@@ -175,6 +189,7 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
     socket.on('group_message_unpinned', handlePinUpdated);
     socket.on('group_member_added', handleMemberChanged);
     socket.on('group_member_removed', handleMemberChanged);
+    socket.on('group_member_pending', handleMemberPending);
     socket.on('group_role_changed', handleRoleChanged);
     socket.on('group_info_updated', handleInfoUpdated);
     socket.on('group_deleted', handleGroupDeleted);
@@ -196,6 +211,7 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
       socket.off('group_message_unpinned', handlePinUpdated);
       socket.off('group_member_added', handleMemberChanged);
       socket.off('group_member_removed', handleMemberChanged);
+      socket.off('group_member_pending', handleMemberPending);
       socket.off('group_role_changed', handleRoleChanged);
       socket.off('group_info_updated', handleInfoUpdated);
       socket.off('group_deleted', handleGroupDeleted);
