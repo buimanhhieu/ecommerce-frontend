@@ -580,7 +580,7 @@ export default function ChatPage() {
       return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (conv.lastMessage || '').toLowerCase().includes(searchQuery.toLowerCase());
     } else if (item.group) {
-      return item.group.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return (item.group.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     }
     return false;
   });
