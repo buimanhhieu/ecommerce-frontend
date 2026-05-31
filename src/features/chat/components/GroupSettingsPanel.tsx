@@ -1,5 +1,8 @@
 import React, { useState, useRef } from 'react';
-import { X, Camera, Loader2, LogOut, Trash2, MessageSquareOff, Crown } from 'lucide-react';
+import { X, Camera, Loader2, LogOut, Trash2, MessageSquareOff, Crown, QrCode } from 'lucide-react';
+import { QRCode, Modal as AntdModal } from 'antd';
+import api from '@/lib/axios';
+import { toast } from 'sonner';
 import { useUpdateGroupInfo, useUploadGroupAvatar, useDeleteGroup, useLeaveGroup } from '../hooks/useGroup';
 import type { Group, GroupMember } from '../types/group';
 
@@ -29,6 +32,9 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
   const [avatarUrl, setAvatarUrl] = useState(group.avatarUrl || '');
   const [allowMemberPost, setAllowMemberPost] = useState(group.allowMemberPost !== false);
   const [highlightAdminMessages, setHighlightAdminMessages] = useState(group.highlightAdminMessages === true);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [isQrLoading, setIsQrLoading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const updateInfo = useUpdateGroupInfo(group.groupId);
@@ -52,13 +58,31 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
   };
 
   const handleDeleteGroup = () => {
-    if (!window.confirm(`Giải tán nhóm "${group.name}"? Hành động này không thể hoàn tác.`)) return;
-    deleteGroup.mutate(group.groupId, { onSuccess: onClose });
+    AntdModal.confirm({
+      title: 'Giải tán nhóm',
+      content: `Giải tán nhóm "${group.name}"? Hành động này không thể hoàn tác.`,
+      okText: 'Giải tán',
+      okType: 'danger',
+      cancelText: 'Hủy',
+      centered: true,
+      onOk: () => {
+        deleteGroup.mutate(group.groupId, { onSuccess: onClose });
+      }
+    });
   };
 
   const handleLeaveGroup = () => {
-    if (!window.confirm('Rời khỏi nhóm này?')) return;
-    leaveGroup.mutate(group.groupId, { onSuccess: onClose });
+    AntdModal.confirm({
+      title: 'Rời nhóm',
+      content: 'Bạn có chắc chắn muốn rời khỏi nhóm này không?',
+      okText: 'Rời nhóm',
+      okType: 'danger',
+      cancelText: 'Hủy',
+      centered: true,
+      onOk: () => {
+        leaveGroup.mutate(group.groupId, { onSuccess: onClose });
+      }
+    });
   };
 
   return (
@@ -193,6 +217,27 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
         {/* Danger zone */}
         <div className="pt-2 border-t space-y-2">
           <button
+            onClick={async () => {
+               setIsQrModalOpen(true);
+               if (!inviteToken) {
+                  setIsQrLoading(true);
+                  try {
+                     const res = await api.get(`/api/chat/groups/${group.groupId}/invite-link`);
+                     setInviteToken(res.data?.data?.inviteToken || null);
+                  } catch(e) {
+                     toast.error('Lỗi lấy mã mời');
+                  } finally {
+                     setIsQrLoading(false);
+                  }
+               }
+            }}
+            className="w-full py-2 border border-orange-200 text-orange-500 hover:bg-orange-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2"
+          >
+            <QrCode className="w-4 h-4" />
+            Mã QR Nhóm
+          </button>
+
+          <button
             onClick={handleLeaveGroup}
             disabled={leaveGroup.isPending}
             className="w-full py-2 border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-medium rounded-xl transition flex items-center justify-center gap-2 disabled:opacity-50"
@@ -213,6 +258,76 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
           )}
         </div>
       </div>
+      
+      {/* QR Code Modal */}
+      <AntdModal
+        title={null}
+        open={isQrModalOpen}
+        onCancel={() => setIsQrModalOpen(false)}
+        footer={null}
+        width={320}
+        centered
+        className="rounded-2xl"
+      >
+        <div className="flex flex-col items-center justify-center py-6">
+          <div className="w-16 h-16 rounded-full border-2 border-orange-100 bg-orange-50 mb-3 flex items-center justify-center overflow-hidden">
+             {avatarUrl ? (
+                <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
+             ) : (
+                <span className="text-2xl font-bold text-orange-400">{name.charAt(0).toUpperCase()}</span>
+             )}
+          </div>
+          <h3 className="text-lg font-bold text-gray-900 mb-1">{name}</h3>
+          <p className="text-sm text-gray-500 mb-6">Quét mã để tham gia nhóm trên ZORA</p>
+          
+          <div className="p-3 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center min-h-[200px]">
+             {isQrLoading ? (
+                 <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+             ) : inviteToken ? (
+                 <QRCode
+                    value={``                    value={`{import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`}
+                    size={200}
+                    color="#000000"
+                    bordered={false}
+                 />
+             ) : (
+                 <p className="text-sm text-gray-400">Không có mã QR</p>
+             )}
+          </div>
+          
+          <button 
+             className="mt-6 w-full rounded-xl bg-orange-500 py-2.5 text-white font-semibold hover:bg-orange-600 transition-colors"
+             onClick={() => {
+                if (inviteToken) {
+                   navigator.clipboard.writeText(``                   navigator.clipboard.writeText(`{import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`);
+                   toast.success('Đã sao chép liên kết nhóm');
+                }
+             }}
+          >
+             Sao chép liên kết
+          </button>
+          
+          {canEdit && (
+              <button 
+                 className="mt-2 w-full rounded-xl border border-gray-200 py-2.5 text-gray-600 font-semibold hover:bg-gray-50 transition-colors"
+                 onClick={async () => {
+                    setIsQrLoading(true);
+                    try {
+                       const res = await api.post(`/api/chat/groups/${group.groupId}/reset-invite`);
+                       setInviteToken(res.data?.data?.inviteToken || null);
+                       toast.success('Đã làm mới mã QR');
+                    } catch(e) {
+                       toast.error('Lỗi làm mới mã mời');
+                    } finally {
+                       setIsQrLoading(false);
+                    }
+                 }}
+              >
+                 Làm mới mã
+              </button>
+          )}
+        </div>
+      </AntdModal>
     </div>
   );
 }
