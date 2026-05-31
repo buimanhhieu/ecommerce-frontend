@@ -676,13 +676,12 @@ const MessageBubble: React.FC<Props> = ({
       case 'IMAGE':
         return (
           <>
-            <button
-              type="button"
+            <div
               onClick={() => setLightboxOpen(true)}
-              className={`rounded-2xl overflow-hidden shadow-sm block ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
+              className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
             >
               <img src={message.content} alt="Ảnh" className="max-w-[260px] max-h-[280px] object-cover block cursor-zoom-in" loading="lazy" />
-            </button>
+            </div>
             {lightboxOpen && (
               <MediaLightbox src={message.content} type="image" onClose={() => setLightboxOpen(false)} />
             )}
@@ -737,13 +736,12 @@ const MessageBubble: React.FC<Props> = ({
       case 'GIF':
         return (
           <>
-            <button
-              type="button"
+            <div
               onClick={() => setLightboxOpen(true)}
-              className={`rounded-2xl overflow-hidden shadow-sm block ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
+              className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
             >
               <img src={message.content} alt="GIF" className="max-w-[220px] rounded-xl block cursor-zoom-in" loading="lazy" />
-            </button>
+            </div>
             {lightboxOpen && (
               <MediaLightbox src={message.content} type="image" onClose={() => setLightboxOpen(false)} />
             )}
