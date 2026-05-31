@@ -6,16 +6,19 @@ import { groupMessageService } from '../services/groupMessageService';
 import { pollService } from '../services/pollService';
 import { reminderService } from '../services/reminderService';
 import { useGroupStore } from '@/stores/groupStore';
+import { useAuthStore } from '@/stores/authStore';
 import type { CreateGroupPayload, SendGroupMessagePayload } from '../types/group';
 
 // ─── Group list & CRUD ───────────────────────────────────────────────────────
 
 export function useMyGroups() {
   const setTotalGroupUnread = useGroupStore((s) => s.setTotalGroupUnread);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   const query = useQuery({
     queryKey: ['group', 'list'],
     queryFn: () => groupService.getMyGroups(),
+    enabled: isAuthenticated,
   });
 
   useEffect(() => {

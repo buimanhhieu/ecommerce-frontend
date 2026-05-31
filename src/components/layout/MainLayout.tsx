@@ -22,8 +22,8 @@ function SocketMounts() {
 
   useNotificationSocket(isAuthenticated ? user?.id : undefined);
   useConversations();
-  useMyGroups();
-  useGroupGlobalSocket();
+  useMyGroups();         // guarded by isAuthenticated internally
+  useGroupGlobalSocket(); // socket handlers — socket only connects when token exists
 
   return null;
 }
