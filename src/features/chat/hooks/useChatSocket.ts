@@ -87,6 +87,8 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
         });
       } else {
         qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
+        // A new message can be a friend-request acceptance reply — always keep friends cache fresh
+        qc.invalidateQueries({ queryKey: ['chat', 'friends'] });
       }
       qc.invalidateQueries({ queryKey: ['chat', 'messages', message.conversationId] });
     };
