@@ -242,53 +242,23 @@ export default function AdminReportsPage() {
     {
       title: 'Hành động',
       key: 'actions',
-      width: 250,
+      width: 90,
       fixed: 'right' as const,
+      align: 'center' as const,
       render: (_: unknown, r: ChatReportItem) => (
-        <Space>
-          <Button
-            size="small"
-            icon={<EyeOutlined />}
-            onClick={async () => {
-              try {
-                const fullReport = await adminService.getReportDetail(r.id);
-                setViewReport(fullReport);
-              } catch (e) {
-                message.error('Không thể tải chi tiết báo cáo');
-                setViewReport(r); // fallback to list data
-              }
-            }}
-          >
-            Xem
-          </Button>
-          {r.status === 'PENDING' && (
-            <>
-              <Button
-                size="small"
-                type="primary"
-                icon={<CheckOutlined />}
-                style={{ backgroundColor: '#52c41a', borderColor: '#52c41a' }}
-                onClick={() => {
-                  setActionModal({ report: r, action: 'RESOLVED' });
-                  form.resetFields();
-                }}
-              >
-                Giải quyết
-              </Button>
-              <Button
-                size="small"
-                danger
-                icon={<CloseOutlined />}
-                onClick={() => {
-                  setActionModal({ report: r, action: 'REJECTED' });
-                  form.resetFields();
-                }}
-              >
-                Từ chối
-              </Button>
-            </>
-          )}
-        </Space>
+        <Button
+          type="text"
+          icon={<EyeOutlined style={{ fontSize: '16px', color: '#1890ff' }} />}
+          onClick={async () => {
+            try {
+              const fullReport = await adminService.getReportDetail(r.id);
+              setViewReport(fullReport);
+            } catch (e) {
+              message.error('Không thể tải chi tiết báo cáo');
+              setViewReport(r); // fallback to list data
+            }
+          }}
+        />
       ),
     },
   ];

@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Table, Tag, Button, Space, Typography, message, Modal, Tooltip, Input } from 'antd';
+import { Table, Tag, Button, Typography, message, Modal, Input } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminService } from '../services/adminService';
-import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons';
+import { CloseCircleOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons';
 
 const { Title } = Typography;
 
 export default function AdminDisputesPage() {
   const queryClient = useQueryClient();
-  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [viewingOrder, setViewingOrder] = useState<any>(null); // For detailed view modal
 
   const [actionModalVisible, setActionModalVisible] = useState(false);
@@ -33,7 +32,6 @@ export default function AdminDisputesPage() {
     onError: (err: any) => {
       message.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt hoàn tiền.');
     },
-    onSettled: () => setLoadingId(null),
   });
 
   // Mutation từ chối hoàn tiền
@@ -46,7 +44,6 @@ export default function AdminDisputesPage() {
     onError: (err: any) => {
       message.error(err?.response?.data?.message || 'Có lỗi xảy ra khi từ chối.');
     },
-    onSettled: () => setLoadingId(null),
   });
 
   const handleApprove = (orderId: string) => {
@@ -69,7 +66,6 @@ export default function AdminDisputesPage() {
       message.error(actionType === 'REJECT' ? "Vui lòng nhập lý do từ chối để thông báo cho khách hàng!" : "Vui lòng nhập lý do hoàn tiền để thông báo cho Seller!");
       return;
     }
-    setLoadingId(actionOrderId);
     if (actionType === 'APPROVE') {
       approveMutation.mutate({ id: actionOrderId, adminNote });
     } else {
@@ -140,48 +136,18 @@ export default function AdminDisputesPage() {
       render: (date: string) => <span className="text-gray-500 text-sm">{new Date(date).toLocaleString('vi-VN')}</span>,
     },
     {
-      title: 'Phán Quyết Của Admin',
+      title: 'Hành động',
       key: 'actions',
-      width: 300,
+      width: 90,
       fixed: 'right' as const,
-      render: (_: any, record: any) => {
-        const isLoading = loadingId === record.id;
-        return (
-          <Space>
-            <Tooltip title="Xem chi tiết Khiếu nại">
-              <Button
-                icon={<EyeOutlined />}
-                onClick={() => setViewingOrder(record)}
-              >
-                Chi tiết
-              </Button>
-            </Tooltip>
-            <Tooltip title="Hoàn tiền cho Người mua">
-              <Button
-                type="primary"
-                danger
-                icon={<CheckCircleOutlined />}
-                onClick={() => handleApprove(record.id)}
-                loading={isLoading && approveMutation.isPending}
-                disabled={isLoading && !approveMutation.isPending}
-              >
-                Hoàn Tiền
-              </Button>
-            </Tooltip>
-            <Tooltip title="Chuyển tiền cho Người bán">
-              <Button
-                style={{ backgroundColor: '#52c41a', color: 'white', borderColor: '#52c41a' }}
-                icon={<CloseCircleOutlined />}
-                onClick={() => handleReject(record.id)}
-                loading={isLoading && rejectMutation.isPending}
-                disabled={isLoading && !rejectMutation.isPending}
-              >
-                Từ Chối
-              </Button>
-            </Tooltip>
-          </Space>
-        );
-      },
+      align: 'center' as const,
+      render: (_: any, record: any) => (
+        <Button
+          type="text"
+          icon={<EyeOutlined style={{ fontSize: '16px', color: '#1890ff' }} />}
+          onClick={() => setViewingOrder(record)}
+        />
+      ),
     },
   ];
 
