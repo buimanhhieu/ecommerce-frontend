@@ -5,7 +5,6 @@ import { adminService } from '../services/adminService';
 import { CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons';
 
 const { Title } = Typography;
-const { confirm } = Modal;
 
 export default function AdminDisputesPage() {
   const queryClient = useQueryClient();
@@ -84,12 +83,14 @@ export default function AdminDisputesPage() {
       title: 'Mã đơn hàng',
       dataIndex: 'id',
       key: 'id',
+      width: 120,
       render: (text: string) => <span className="font-mono text-xs">{text.slice(0, 8).toUpperCase()}</span>,
     },
     {
       title: 'Số tiền',
       dataIndex: 'totalPrice',
       key: 'totalPrice',
+      width: 150,
       render: (price: number) => (
         <span className="font-semibold text-orange-500">
           {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price)}
@@ -99,8 +100,9 @@ export default function AdminDisputesPage() {
     {
       title: 'Lý do khiếu nại',
       key: 'reason',
+      width: 250,
       render: (_: any, record: any) => (
-        <div className="max-w-xs p-2 bg-red-50 text-red-700 border border-red-100 rounded text-sm">
+        <div className="max-w-xs p-2 bg-red-50 text-red-700 border border-red-100 rounded text-sm" style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
           {record.refundRequest?.reason || record.disputeReason || 'Không có lý do rõ ràng'}
         </div>
       ),
@@ -108,6 +110,7 @@ export default function AdminDisputesPage() {
     {
       title: 'Trạng thái YC',
       key: 'status',
+      width: 160,
       render: (_: any, record: any) => {
         const s = record.refundRequest?.status;
         if (s === 'UNDER_REVIEW') return <Tag color="orange">Admin Phân Xử</Tag>;
@@ -122,6 +125,7 @@ export default function AdminDisputesPage() {
       title: 'Phương thức',
       dataIndex: 'paymentMethod',
       key: 'paymentMethod',
+      width: 130,
       render: (method: string) => (
         <Tag color={method === 'COD' || method === 'PAYOS' ? 'purple' : 'blue'}>
           {method}
@@ -132,11 +136,14 @@ export default function AdminDisputesPage() {
       title: 'Ngày đặt',
       dataIndex: 'createdAt',
       key: 'createdAt',
+      width: 160,
       render: (date: string) => <span className="text-gray-500 text-sm">{new Date(date).toLocaleString('vi-VN')}</span>,
     },
     {
       title: 'Phán Quyết Của Admin',
       key: 'actions',
+      width: 300,
+      fixed: 'right' as const,
       render: (_: any, record: any) => {
         const isLoading = loadingId === record.id;
         return (
@@ -196,6 +203,7 @@ export default function AdminDisputesPage() {
         loading={isLoading}
         pagination={{ pageSize: 10 }}
         bordered
+        scroll={{ x: 1270 }}
       />
 
       <Modal

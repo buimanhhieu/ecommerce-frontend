@@ -117,6 +117,7 @@ export default function AdminReportsPage() {
       title: 'Mã báo cáo',
       dataIndex: 'id',
       key: 'id',
+      width: 120,
       render: (id: string | null | undefined) => {
         const safeId = id || '';
         return (
@@ -130,6 +131,7 @@ export default function AdminReportsPage() {
       title: 'Người báo cáo',
       dataIndex: 'reporterId',
       key: 'reporterId',
+      width: 120,
       render: (id: string | null | undefined) => {
         const safeId = id || '';
         return (
@@ -143,6 +145,7 @@ export default function AdminReportsPage() {
       title: 'Người bị báo cáo',
       dataIndex: 'reportedUserId',
       key: 'reportedUserId',
+      width: 130,
       render: (id: string | null | undefined) => {
         const safeId = id || '';
         return (
@@ -156,10 +159,11 @@ export default function AdminReportsPage() {
       title: 'Lý do',
       dataIndex: 'reason',
       key: 'reason',
+      width: 180,
       render: (reason: string | null | undefined) => {
         const safeReason = reason || 'OTHER';
         return (
-          <Tag color={REASON_COLORS[safeReason] || 'blue'}>
+          <Tag color={REASON_COLORS[safeReason] || 'blue'} style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
             {REASON_LABELS[safeReason] || safeReason}
           </Tag>
         );
@@ -169,6 +173,7 @@ export default function AdminReportsPage() {
       title: 'Mô tả',
       dataIndex: 'description',
       key: 'description',
+      width: 220,
       ellipsis: true,
       render: (desc: string | null | undefined) => {
         const safeDesc = desc || '';
@@ -179,6 +184,7 @@ export default function AdminReportsPage() {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
+      width: 140,
       render: (status: string | null | undefined) => {
         const safeStatus = status || 'PENDING';
         let icon = <ClockCircleOutlined />;
@@ -196,11 +202,12 @@ export default function AdminReportsPage() {
       title: 'Biện pháp',
       dataIndex: 'moderationAction',
       key: 'moderationAction',
+      width: 180,
       render: (action: string | null | undefined) => {
         const safeAction = action || 'NONE';
         if (safeAction === 'NONE') return '—';
         return (
-          <Tag color={MODERATION_ACTION_COLORS[safeAction] || 'default'}>
+          <Tag color={MODERATION_ACTION_COLORS[safeAction] || 'default'} style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
             {MODERATION_ACTION_LABELS[safeAction] || safeAction}
           </Tag>
         );
@@ -210,6 +217,7 @@ export default function AdminReportsPage() {
       title: 'Lần vi phạm',
       dataIndex: 'violationCount',
       key: 'violationCount',
+      width: 110,
       render: (count: number | null | undefined) => {
         const safeCount = count ?? 0;
         return <Tag color={safeCount > 0 ? 'red' : 'green'}>{safeCount} lần</Tag>;
@@ -219,6 +227,7 @@ export default function AdminReportsPage() {
       title: 'User bị khóa?',
       dataIndex: 'banned',
       key: 'banned',
+      width: 130,
       render: (banned: boolean | null | undefined) => {
         return banned ? <Tag color="red">ĐÃ KHÓA</Tag> : <Tag color="green">Hoạt động</Tag>;
       },
@@ -227,11 +236,14 @@ export default function AdminReportsPage() {
       title: 'Ngày tạo',
       dataIndex: 'createdAt',
       key: 'createdAt',
+      width: 160,
       render: (v: string | null | undefined) => (v ? new Date(v).toLocaleString('vi-VN') : '—'),
     },
     {
       title: 'Hành động',
       key: 'actions',
+      width: 250,
+      fixed: 'right' as const,
       render: (_: unknown, r: ChatReportItem) => (
         <Space>
           <Button
@@ -310,6 +322,7 @@ export default function AdminReportsPage() {
           }}
           size="small"
           locale={{ emptyText: 'Không có báo cáo nào' }}
+          scroll={{ x: 1740 }}
         />
       </Space>
 
@@ -470,11 +483,11 @@ export default function AdminReportsPage() {
                               {safeSenderId ? `(${safeSenderId.slice(-6).toUpperCase()})` : ''}
                             </Text>
                             <Text type="secondary" style={{ fontSize: '11px' }}>
-                              {msg?.createdAt ? new Date(msg.createdAt).toLocaleString('vi-VN') : '—'}
+                              {msg?.timestamp ? new Date(msg.timestamp).toLocaleString('vi-VN') : '—'}
                             </Text>
                           </div>
                           <Paragraph style={{ margin: 0, fontSize: '13px', whiteSpace: 'pre-wrap' }}>
-                            {msg?.content || ''}
+                            {msg?.text || ''}
                           </Paragraph>
                         </Card>
                       </List.Item>
