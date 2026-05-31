@@ -21,11 +21,8 @@ import {
 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { useAuthStore } from '@/stores/authStore';
-import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket';
-import { useNotifications } from '@/features/notification/hooks/useNotifications';
 import { useNotificationStore } from '@/stores/notificationStore';
 import NotificationDropdown from '@/features/notification/components/NotificationDropdown';
-import { useConversations } from '@/features/chat/hooks/useChat';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
 import { useUnreadTitle } from '@/hooks/useUnreadTitle';
 import { useChatStore } from '@/stores/chatStore';
@@ -44,15 +41,6 @@ const NAV_ITEMS = [
   { label: 'Chat', icon: MessageCircle, to: '/chat' },
   { label: 'Trang cá nhân', icon: User, to: '/seller/profile' },
 ];
-
-function SocketMounts() {
-  const user = useAuthStore((s) => s.user);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  useNotificationSocket(isAuthenticated ? user?.id : undefined);
-  useNotifications(isAuthenticated ? user?.id : undefined);
-  useConversations();
-  return null;
-}
 
 export default function SellerLayout() {
   useUnreadTitle();
@@ -84,8 +72,6 @@ export default function SellerLayout() {
 
   return (
     <div className="flex h-screen bg-gray-100 overflow-hidden">
-      <SocketMounts />
-
       {/* Sidebar */}
       <aside
         className={`flex flex-col bg-white border-r border-gray-200 transition-all duration-200 shrink-0 ${

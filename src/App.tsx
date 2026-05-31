@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import AppRoutes from './router';
+import GlobalRealtimeMount from './components/common/GlobalRealtimeMount';
 
 function App() {
   useEffect(() => {
@@ -26,7 +27,12 @@ function App() {
     };
   }, []);
 
-  return <AppRoutes />;
+  return (
+    <>
+      <GlobalRealtimeMount />
+      <AppRoutes />
+    </>
+  );
 }
 
 export default App;

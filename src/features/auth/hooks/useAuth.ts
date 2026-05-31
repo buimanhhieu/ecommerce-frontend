@@ -18,6 +18,9 @@ export const useLogin = () => {
         localStorage.setItem('refresh_token', res.refreshToken);
         setUser(res.user);
 
+        // Force a fresh socket so it reconnects with the new auth token
+        disconnectSocket();
+
         // Merge local cart vào server cart rồi xóa local
         const localItems = useCartStore.getState().items;
         if (localItems.length > 0) {
