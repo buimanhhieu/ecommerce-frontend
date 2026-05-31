@@ -19,49 +19,73 @@ const HeaderTitle = ({ title, subtitle, icon: Icon }: { title: string, subtitle?
   </div>
 );
 
-const RankItem = ({ rank, title, sales, image }: { rank: number, title: string, sales: string, image: string }) => (
-  <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 border border-slate-100 hover:border-red-200 transition-colors group">
-     <div className="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center font-bold text-lg">
+const PremiumRankCard = ({ rank, product }: { rank: number, product: any }) => {
+  const rankColors: Record<number, string> = {
+    1: 'bg-red-500 text-white shadow-red-200',
+    2: 'bg-orange-500 text-white shadow-orange-200',
+    3: 'bg-amber-500 text-white shadow-amber-200',
+  };
+  const colorClass = rankColors[rank] || 'bg-slate-100 text-slate-600 shadow-slate-100';
+
+  return (
+    <div className="group bg-white rounded-2xl p-4 shadow-sm border border-slate-100 hover:border-red-200 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 relative cursor-pointer flex items-center gap-5">
+      {/* Rank Badge */}
+      <div className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl shadow-md ${colorClass}`}>
         #{rank}
-     </div>
-     <div className="w-14 h-14 rounded-lg overflow-hidden bg-white">
-        <img src={image} alt={title} className="w-full h-full object-cover" />
-     </div>
-     <div className="flex-1">
-        <h4 className="font-bold text-slate-800 line-clamp-1 group-hover:text-red-600 transition-colors">{title}</h4>
-        <p className="text-sm text-slate-500 mt-1 flex items-center gap-1">
-           <TrendingUp className="w-3 h-3 text-red-500" /> {sales} lượt mua
-        </p>
-     </div>
-  </div>
-);
+      </div>
+
+      {/* Image */}
+      <div className="w-24 h-24 md:w-28 md:h-28 shrink-0 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 relative">
+         <img 
+            src={product.images?.[0] || "https://placehold.co/200x200?text=No+Image"} 
+            alt={product.name} 
+            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+         />
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 min-w-0 py-1">
+         <h4 className="font-bold text-slate-800 text-base md:text-lg mb-2 line-clamp-2 group-hover:text-red-600 transition-colors leading-snug">{product.name}</h4>
+         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-auto">
+            <p className="text-red-600 font-bold text-lg md:text-xl tracking-tight">
+               {(product.price || 0).toLocaleString()}đ
+            </p>
+            <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-semibold bg-slate-50 px-2.5 py-1 rounded-md border border-slate-100 self-start sm:self-auto">
+               <TrendingUp className="w-3.5 h-3.5 text-red-500" /> {(product.soldCount || 0).toLocaleString()} lượt mua
+            </div>
+         </div>
+      </div>
+    </div>
+  );
+};
 
 export default function TrendingCampaignPage() {
   const { data: newProducts, isLoading } = useProducts({ size: 8, sort: 'newest' });
+  const { data: topProducts } = useProducts({ size: 6, sort: 'sold' });
   const { data: activeVouchers, isLoading: loadingVouchers } = useAllActiveVouchers();
   const { mutate: saveVoucher, isPending } = useSaveVoucher();
 
   return (
     <div className="min-h-screen bg-white pb-20 font-sans">
       
-      {/* 1. Hero Section - Flat Red Design */}
-      <div className="bg-red-50 pt-16 pb-32 px-4 relative rounded-b-[3rem] border-b border-red-100">
-         <div className="max-w-4xl mx-auto relative z-10 text-center">
+      {/* 1. Hero Section - Premium Modern */}
+      <div className="bg-gradient-to-br from-red-50 via-white to-orange-50 pt-20 pb-32 px-4 relative rounded-b-[3rem] shadow-sm border-b border-red-100 overflow-hidden">
+         <div className="max-w-4xl mx-auto relative z-10 text-center flex flex-col items-center">
             
-            <div className="w-20 h-20 bg-red-600 rounded-full shadow-md flex items-center justify-center mx-auto mb-6">
-               <Flame className="w-10 h-10 text-white" />
+            <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-100/60 text-red-700 font-bold text-sm mb-6 border border-red-200/50 backdrop-blur-sm">
+               <Flame className="w-4 h-4" /> TRÀO LƯU MUA SẮM
             </div>
 
-            <h1 className="text-4xl md:text-6xl font-black text-slate-900 mb-6 leading-tight">
+            <h1 className="text-5xl md:text-7xl font-black text-slate-900 mb-6 tracking-tight leading-tight">
               Bắt Trend <span className="text-red-600">Giá Sốc</span>
             </h1>
             
-            <p className="text-slate-600 text-lg md:text-xl mb-10 max-w-2xl mx-auto font-medium">
-              Cập nhật ngay những siêu phẩm đang "làm mưa làm gió" trên thị trường với mức giá không thể hời hơn. Chốt đơn kẻo lỡ trend!
+            <p className="text-slate-500 text-lg md:text-xl mb-10 max-w-2xl mx-auto font-medium leading-relaxed">
+              Khám phá ngay bảng xếp hạng những siêu phẩm đang "làm mưa làm gió". Hàng xịn, giá hời, chốt đơn ngay kẻo lỡ!
             </p>
 
-            <button className="bg-red-600 hover:bg-red-700 text-white px-10 py-4 rounded-full font-bold text-lg shadow-lg transition-transform hover:-translate-y-1 mx-auto flex items-center gap-2">
-               Xem Bảng Xếp Hạng <ChevronRight className="w-5 h-5" />
+            <button className="bg-slate-900 hover:bg-red-600 text-white px-10 py-4 rounded-full font-bold text-lg shadow-xl hover:shadow-red-500/20 hover:-translate-y-1 transition-all duration-300 flex items-center gap-2 group">
+               Khám phá Bảng Xếp Hạng <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </button>
          </div>
       </div>
@@ -90,17 +114,21 @@ export default function TrendingCampaignPage() {
            )}
         </div>
 
-        {/* 3. Trending Leaderboard */}
+        {/* 3. Trending Leaderboard - Premium Grid */}
         <div className="mb-20">
-           <HeaderTitle title="Bảng Xếp Hạng" subtitle="Top Tìm Kiếm Tuần Này" icon={TrendingUp} />
-           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <RankItem rank={1} title="Áo thun Local Brand mẫu mới 2026" sales="15,402" image="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-              <RankItem rank={2} title="Tai nghe Bluetooth chống ồn chủ động" sales="12,890" image="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-              <RankItem rank={3} title="Son kem lì Merzy bảng màu Hot" sales="9,654" image="https://images.unsplash.com/photo-1586495777744-4413f21062fa?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-              <RankItem rank={4} title="Balo laptop đa năng chống nước" sales="8,102" image="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-              <RankItem rank={5} title="Sạc dự phòng 20000mAh sạc nhanh" sales="7,945" image="https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-              <RankItem rank={6} title="Giày Sneaker nam nữ phối màu" sales="6,432" image="https://images.unsplash.com/photo-1542291026-7eec264c27ff?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&q=80" />
-           </div>
+           <HeaderTitle title="Bảng Xếp Hạng" subtitle="Top Bán Chạy Nhất" icon={TrendingUp} />
+           
+           {!topProducts?.content || topProducts.content.length === 0 ? (
+              <div className="text-center text-slate-500 py-10 bg-slate-50 rounded-[2rem] border border-slate-100">
+                 Chưa có dữ liệu
+              </div>
+           ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
+                 {topProducts.content.map((product, index) => (
+                    <PremiumRankCard key={product.id} rank={index + 1} product={product} />
+                 ))}
+              </div>
+           )}
         </div>
 
         {/* 4. Products Recommend */}

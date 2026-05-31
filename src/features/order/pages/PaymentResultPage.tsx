@@ -139,7 +139,7 @@ export default function PaymentResultPage() {
             ) : (
               <>
                 <button
-                  onClick={() => navigate('/checkout')}
+                  onClick={() => navigate('/orders')}
                   className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold py-3.5 px-4 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-200"
                 >
                   Thử thanh toán lại
