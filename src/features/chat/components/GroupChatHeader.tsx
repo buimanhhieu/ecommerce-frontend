@@ -36,7 +36,7 @@ export default function GroupChatHeader({
   onVideoCall,
   onJoinCall,
 }: Props) {
-  const initial = group.name.charAt(0).toUpperCase();
+  const initial = (group.name || '?').charAt(0).toUpperCase();
   const isMuted = !!myMember?.mutedUntil;
   const canManage = myMember?.role === 'OWNER' || myMember?.role === 'DEPUTY';
 

@@ -399,7 +399,7 @@ export default function GroupChatWindow({
           {someoneTyping && (
             <div className="flex items-end gap-2 mb-2">
               <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-500 shrink-0">
-                {typingNames[0].charAt(0).toUpperCase()}
+                {(typingNames[0] || '?').charAt(0).toUpperCase()}
               </div>
               <div className="px-4 py-3 bg-white border border-gray-100 rounded-2xl rounded-bl-none shadow-sm flex items-center gap-1">
                 <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
