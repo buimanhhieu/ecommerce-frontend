@@ -13,6 +13,8 @@ import { useVideoCall } from '@/features/chat/hooks/useVideoCall';
 import VideoCallModal from '@/features/chat/components/VideoCallModal';
 import AiChatWidget from '@/features/ai/components/AiChatWidget';
 import { useUnreadTitle } from '@/hooks/useUnreadTitle';
+import { useMyGroups } from '@/features/chat/hooks/useGroup';
+import { useGroupGlobalSocket } from '@/features/chat/hooks/useGroupSocket';
 
 function SocketMounts() {
   const user = useAuthStore((s) => s.user);
@@ -20,6 +22,8 @@ function SocketMounts() {
 
   useNotificationSocket(isAuthenticated ? user?.id : undefined);
   useConversations();
+  useMyGroups();
+  useGroupGlobalSocket();
 
   return null;
 }

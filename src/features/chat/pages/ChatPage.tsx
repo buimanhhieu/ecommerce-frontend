@@ -36,7 +36,6 @@ import GroupVideoCallModal from '../components/GroupVideoCallModal';
 import GroupIncomingCallNotification from '../components/GroupIncomingCallNotification';
 import { useAcceptFriendRequest, useGetFriends } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
-import { useGroupGlobalSocket } from '../hooks/useGroupSocket';
 import type { Conversation, Message, ShopFaq } from '../types';
 import type { Group } from '../types/group';
 
@@ -142,7 +141,6 @@ export default function ChatPage() {
   const { activeGroupId, setActiveGroup } = useGroupStore();
   const groupCallState = useGroupCallStore();
   const { data: groups = [] } = useMyGroups();
-  useGroupGlobalSocket();
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
 
   const handleSelectGroup = useCallback((groupId: string) => {
