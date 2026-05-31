@@ -43,6 +43,7 @@ const SellerRevenuePage = lazy(() => import('@/features/order/pages/SellerRevenu
 const SellerTrendsPage = lazy(() => import('@/features/order/pages/SellerTrendsPage'));
 const AdminAdsPage = lazy(() => import('@/features/ads/pages/AdminAdsPage'));
 const ChatPage = lazy(() => import('@/features/chat/pages/ChatPage'));
+const QRJoinPage = lazy(() => import('@/features/chat/pages/QRJoinPage'));
 const SellerDashboardPage = lazy(() => import('@/pages/SellerDashboardPage'));
 const NotFoundPage = lazy(() => import('@/components/common/NotFoundPage'));
 
@@ -114,6 +115,7 @@ export default function AppRoutes() {
           {/* Chat — accessible by all authenticated users (USER & SELLER) */}
           <Route element={<ProtectedRoute allowedRoles={['USER', 'SELLER', 'ADMIN']} />}>
             <Route path="/chat" element={<ChatPage />} />
+            <Route path="/qr/:type/:id" element={<QRJoinPage />} />
           </Route>
 
           {/* Admin — own layout, no MainLayout header/footer */}

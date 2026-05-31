@@ -18,6 +18,7 @@ const STATUS_STYLE: Record<DisplayStatus, string> = {
   PENDING: 'bg-amber-100 text-amber-700',
   APPROVED: 'bg-green-100 text-green-700',
   REJECTED: 'bg-red-100 text-red-700',
+  FORCE_STOPPED: 'bg-red-100 text-red-700',
   ENDED: 'bg-gray-100 text-gray-600',
 };
 
@@ -25,6 +26,7 @@ const STATUS_LABEL: Record<DisplayStatus, string> = {
   PENDING: 'Chờ duyệt',
   APPROVED: 'Đang chạy',
   REJECTED: 'Bị từ chối',
+  FORCE_STOPPED: 'Bị dừng',
   ENDED: 'Đã kết thúc',
 };
 

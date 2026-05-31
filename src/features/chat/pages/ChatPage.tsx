@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus, Users2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
@@ -34,7 +34,7 @@ import FindFriendModal from '../components/FindFriendModal';
 import CreateGroupModal from '../components/CreateGroupModal';
 import GroupVideoCallModal from '../components/GroupVideoCallModal';
 import GroupIncomingCallNotification from '../components/GroupIncomingCallNotification';
-import { useAcceptFriendRequest } from '../hooks/useFriend';
+import { useAcceptFriendRequest, useGetFriends } from '../hooks/useFriend';
 import { useMyGroups } from '../hooks/useGroup';
 import { useGroupGlobalSocket } from '../hooks/useGroupSocket';
 import type { Conversation, Message, ShopFaq } from '../types';
@@ -119,7 +119,7 @@ export default function ChatPage() {
   // Derive store message count early so the scroll useEffect can depend on it (avoids mid-component hook)
   const storeMessageCount = messages[activeConversationId ?? '']?.length ?? 0;
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
-  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'unread' | 'groups'>('all');
+  const [sidebarFilter, setSidebarFilter] = useState<'all' | 'unread' | 'groups' | 'friends'>('all');
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
 
   // Modal states
@@ -136,6 +136,7 @@ export default function ChatPage() {
   const [showFaqToggle, setShowFaqToggle] = useState(false);      // user: toggle pill menu
 
   const acceptFriendRequest = useAcceptFriendRequest();
+  const { data: friends = [] } = useGetFriends();
 
   // ── Group state ──
   const { activeGroupId, setActiveGroup } = useGroupStore();
@@ -655,6 +656,14 @@ export default function ChatPage() {
           >
             Nhóm
           </button>
+          <button
+            onClick={() => setSidebarFilter('friends')}
+            className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              sidebarFilter === 'friends' ? 'bg-orange-50 text-orange-600' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+            }`}
+          >
+            Bạn bè
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -674,7 +683,51 @@ export default function ChatPage() {
             </div>
           </button>
 
-          {convsLoading ? (
+          {sidebarFilter === 'friends' ? (
+            friends.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center px-6">
+                <Users2 className="w-12 h-12 text-gray-200 mb-3" />
+                <p className="text-gray-500 font-medium text-sm">Chưa có bạn bè nào</p>
+                <p className="text-xs text-gray-400 mt-1">Tìm kiếm và kết bạn để bắt đầu trò chuyện</p>
+              </div>
+            ) : (
+              friends.map((friend) => {
+                const friendId = isSeller ? friend.userId : (friend.sellerId || friend.userId);
+                const profile = friendId ? profileCache[friendId] : undefined;
+                const isOnline = !!(friendId && presenceByUserId[friendId]);
+                return (
+                  <button
+                    key={friend.conversationId ?? friendId}
+                    onClick={() => friend.conversationId && setActiveConversation(friend.conversationId)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 border-b border-gray-100 hover:bg-orange-50/50 transition-colors text-left ${
+                      friend.conversationId === activeConversationId ? 'bg-orange-50' : ''
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      {profile?.avatarUrl ? (
+                        <img src={profile.avatarUrl} alt={profile.fullName} className="w-12 h-12 rounded-full object-cover" />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center">
+                          <span className="text-orange-600 font-semibold text-lg">
+                            {profile?.fullName?.charAt(0)?.toUpperCase() ?? '?'}
+                          </span>
+                        </div>
+                      )}
+                      {isOnline && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-white rounded-full" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-gray-900 truncate">
+                        {profile?.fullName ?? 'Người dùng'}
+                      </p>
+                      <p className="text-xs text-gray-400">{isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}</p>
+                    </div>
+                  </button>
+                );
+              })
+            )
+          ) : convsLoading ? (
             <div className="flex items-center justify-center py-16">
               <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />
             </div>

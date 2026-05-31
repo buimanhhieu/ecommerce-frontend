@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Megaphone, Check, X, Calendar, AlertCircle, Image as ImageIcon } from 'lucide-react';
+import { Megaphone, Check, X, Calendar, AlertCircle, Image as ImageIcon, StopCircle } from 'lucide-react';
 import {
   useAdminCampaigns,
   useApproveCampaign,
   useRejectCampaign,
+  useForceStopCampaign,
 } from '../hooks/useAdCampaigns';
 import { AdCampaign, AdCampaignStatus } from '../services/adCampaignService';
 
@@ -11,6 +12,7 @@ const TAB_LABEL: Record<AdCampaignStatus, string> = {
   PENDING: 'Chờ duyệt',
   APPROVED: 'Đã duyệt',
   REJECTED: 'Đã từ chối',
+  FORCE_STOPPED: 'Đã buộc dừng',
 };
 
 function formatDate(d: string) {
@@ -22,7 +24,9 @@ export default function AdminAdsPage() {
   const { data, isLoading } = useAdminCampaigns(tab);
   const approveMutation = useApproveCampaign();
   const rejectMutation = useRejectCampaign();
+  const forceStopMutation = useForceStopCampaign();
   const [rejecting, setRejecting] = useState<AdCampaign | null>(null);
+  const [forceStopping, setForceStopping] = useState<AdCampaign | null>(null);
   const [reason, setReason] = useState('');
 
   const campaigns = data?.content ?? [];
@@ -32,6 +36,14 @@ export default function AdminAdsPage() {
     rejectMutation.mutate(
       { id: rejecting.id, reason: reason.trim() },
       { onSuccess: () => { setRejecting(null); setReason(''); } }
+    );
+  };
+
+  const confirmForceStop = () => {
+    if (!forceStopping || !reason.trim()) return;
+    forceStopMutation.mutate(
+      { id: forceStopping.id, reason: reason.trim() },
+      { onSuccess: () => { setForceStopping(null); setReason(''); } }
     );
   };
 
@@ -46,7 +58,7 @@ export default function AdminAdsPage() {
         </div>
 
         <div className="flex gap-2 mb-5">
-          {(['PENDING', 'APPROVED', 'REJECTED'] as const).map((s) => (
+          {(['PENDING', 'APPROVED', 'REJECTED', 'FORCE_STOPPED'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setTab(s)}
@@ -82,7 +94,7 @@ export default function AdminAdsPage() {
                       </span>
                       <span>Seller: {c.sellerId.substring(0, 8)}...</span>
                     </div>
-                    {tab === 'REJECTED' && c.rejectionReason && (
+                    {(tab === 'REJECTED' || tab === 'FORCE_STOPPED') && c.rejectionReason && (
                       <div className="mt-2 flex items-start gap-1.5 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>{c.rejectionReason}</span>
@@ -103,6 +115,16 @@ export default function AdminAdsPage() {
                         className="flex items-center gap-1.5 rounded-xl bg-red-500 hover:bg-red-600 px-4 py-2 text-sm font-semibold text-white"
                       >
                         <X className="w-4 h-4" /> Từ chối
+                      </button>
+                    </div>
+                  )}
+                  {tab === 'APPROVED' && (
+                    <div className="flex flex-col gap-2 shrink-0">
+                      <button
+                        onClick={() => { setForceStopping(c); setReason(''); }}
+                        className="flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-sm font-semibold text-white"
+                      >
+                        <StopCircle className="w-4 h-4" /> Buộc dừng
                       </button>
                     </div>
                   )}
@@ -144,6 +166,49 @@ export default function AdminAdsPage() {
                   className="rounded-xl bg-red-500 px-5 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-60"
                 >
                   {rejectMutation.isPending ? 'Đang gửi...' : 'Từ chối'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {forceStopping && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                <StopCircle className="w-5 h-5 text-orange-500" /> Buộc dừng chiến dịch
+              </h3>
+              <button onClick={() => { setForceStopping(null); setReason(''); }} className="p-1 hover:bg-gray-100 rounded">
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="rounded-xl bg-orange-50 border border-orange-100 px-4 py-3 text-sm text-orange-700">
+                Banner sẽ bị gỡ khỏi trang chủ ngay lập tức và seller sẽ nhận email thông báo.
+              </div>
+              <p className="text-sm text-gray-600">Chiến dịch: <span className="font-medium">{forceStopping.title}</span></p>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                rows={4}
+                placeholder="VD: Vi phạm chính sách quảng cáo, nội dung không phù hợp..."
+                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/50 resize-none"
+              />
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  onClick={() => { setForceStopping(null); setReason(''); }}
+                  className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                >
+                  Huỷ
+                </button>
+                <button
+                  onClick={confirmForceStop}
+                  disabled={!reason.trim() || forceStopMutation.isPending}
+                  className="rounded-xl bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+                >
+                  {forceStopMutation.isPending ? 'Đang xử lý...' : 'Buộc dừng ngay'}
                 </button>
               </div>
             </div>
