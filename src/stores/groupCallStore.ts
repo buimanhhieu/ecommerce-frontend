@@ -24,7 +24,7 @@ export interface GroupCallState {
 interface GroupCallStore extends GroupCallState {
   startGroupCall: (groupId: string, groupName: string, callId: string, callType: 'video' | 'audio') => void;
   receiveGroupCall: (groupId: string, groupName: string, callId: string, callType: 'video' | 'audio', callerId: string, callerName: string) => void;
-  joinedGroupCall: () => void;
+  joinedGroupCall: (groupId: string, groupName: string, callId: string, callType: 'video' | 'audio') => void;
   endGroupCall: () => void;
   setActiveCallForGroup: (groupId: string, info: ActiveCallInfo | null) => void;
 }
@@ -59,8 +59,8 @@ export const useGroupCallStore = create<GroupCallStore>()((set) => ({
       return { ...state, groupId, groupName, callId, callType, status: 'ringing', callerId, callerName, isInitiator: false };
     }),
 
-  joinedGroupCall: () =>
-    set((state) => ({ ...state, status: 'in_call' })),
+  joinedGroupCall: (groupId, groupName, callId, callType) =>
+    set((state) => ({ ...state, groupId, groupName, callId, callType, status: 'in_call' })),
 
   endGroupCall: () => set((state) => ({ ...defaultState, activeCallsByGroup: state.activeCallsByGroup })),
 

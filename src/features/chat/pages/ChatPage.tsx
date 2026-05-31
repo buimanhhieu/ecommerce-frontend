@@ -811,7 +811,7 @@ export default function ChatPage() {
               onVideoCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'video')}
               onJoinCall={() => {
                 const call = groupCallState.activeCallsByGroup[activeGroup.groupId];
-                if (call) joinGroupCall(activeGroup.groupId, call.callId, call.callType);
+                if (call) joinGroupCall(activeGroup.groupId, activeGroup.name, call.callId, call.callType);
               }}
             />
           );
@@ -1236,7 +1236,7 @@ export default function ChatPage() {
             if (!groupCallState.groupId || !groupCallState.callId) return;
             setActiveConversation(null);
             setActiveGroup(groupCallState.groupId);
-            joinGroupCall(groupCallState.groupId, groupCallState.callId, groupCallState.callType);
+            joinGroupCall(groupCallState.groupId, groupCallState.groupName || '', groupCallState.callId, groupCallState.callType);
           }}
           onReject={() => {
             if (groupCallState.groupId && groupCallState.callId) {

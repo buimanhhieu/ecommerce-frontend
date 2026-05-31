@@ -161,12 +161,13 @@ export function useGroupCall() {
   // ── Join an existing group call ────────────────────────────────────────────
   const joinGroupCall = useCallback(async (
     groupId: string,
+    groupName: string,
     callId: string,
     callType: 'video' | 'audio',
   ) => {
     if (!user) return;
     await getLocalMedia(callType);
-    joinedGroupCall();
+    joinedGroupCall(groupId, groupName, callId, callType);
     // Remove from activeCallsByGroup since we're now joining
     setActiveCallForGroup(groupId, null);
     getSocket()?.emit('group_call_join', {
