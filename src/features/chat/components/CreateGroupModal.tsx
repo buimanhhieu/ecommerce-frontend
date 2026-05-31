@@ -53,7 +53,7 @@ export default function CreateGroupModal({ onClose, profileCache = {} }: Props) 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || selected.length < 2) return;
 
     createGroup.mutate(
       { name: name.trim(), description: description.trim(), avatarUrl: '', initialMemberIds: selected },
@@ -175,11 +175,16 @@ export default function CreateGroupModal({ onClose, profileCache = {} }: Props) 
             )}
           </div>
 
+          {/* Hint */}
+          <p className="text-[11px] text-gray-400 text-center">
+            Cần đặt tên nhóm và chọn tối thiểu 2 thành viên ({selected.length}/2)
+          </p>
+
           {/* Submit */}
           <button
             type="submit"
-            disabled={!name.trim() || createGroup.isPending}
-            className="w-full py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold rounded-xl transition flex items-center justify-center gap-2"
+            disabled={!name.trim() || selected.length < 2 || createGroup.isPending}
+            className="w-full py-2.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition flex items-center justify-center gap-2"
           >
             {createGroup.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
             Tạo nhóm
