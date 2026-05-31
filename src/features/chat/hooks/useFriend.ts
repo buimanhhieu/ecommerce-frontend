@@ -59,6 +59,7 @@ export function useAcceptFriendRequest() {
     mutationFn: (conversationId: string) => friendService.acceptFriendRequest(conversationId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+      qc.invalidateQueries({ queryKey: ['chat', 'friends'] });
       toast.success('Đã chấp nhận lời mời kết bạn');
     },
     onError: () => toast.error('Không thể chấp nhận lời mời kết bạn'),
