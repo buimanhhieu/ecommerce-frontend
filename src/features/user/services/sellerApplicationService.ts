@@ -4,6 +4,13 @@ export interface SellerApplicationRequest {
   shopName: string;
   accountType: 'INDIVIDUAL' | 'BUSINESS';
   warehouseAddress: string;
+  warehouseStreet?: string;
+  warehouseProvince?: string;
+  warehouseDistrict?: string;
+  warehouseWard?: string;
+  warehouseGhnProvinceId?: number;
+  warehouseGhnDistrictId?: number;
+  warehouseGhnWardCode?: string;
   taxCode?: string;
   fullName: string;
   idNumber: string;
@@ -25,6 +32,13 @@ export interface SellerApplicationResponse {
   shopDescription?: string;
   mainCategory?: string;
   warehouseAddress?: string;
+  warehouseStreet?: string;
+  warehouseProvince?: string;
+  warehouseDistrict?: string;
+  warehouseWard?: string;
+  warehouseGhnProvinceId?: number;
+  warehouseGhnDistrictId?: number;
+  warehouseGhnWardCode?: string;
   taxCode?: string;
   accountType: string;
   fullName: string;

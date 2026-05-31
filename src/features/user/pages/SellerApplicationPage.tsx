@@ -15,6 +15,7 @@ import {
   Spin,
   message,
 } from 'antd';
+import LocationSelector, { type LocationValue } from '../components/LocationSelector';
 import {
   UploadOutlined,
   CheckCircleOutlined,
@@ -52,6 +53,9 @@ export default function SellerApplicationPage() {
   const [selfieUrl, setSelfieUrl] = useState('');
   const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
   const [ocrLoading, setOcrLoading] = useState(false);
+  const [warehouseLocation, setWarehouseLocation] = useState<LocationValue>({
+    province: '', district: '', ward: '',
+  });
 
   const { data: existing, isLoading } = useQuery({
     queryKey: ['my-seller-application'],
@@ -128,10 +132,20 @@ export default function SellerApplicationPage() {
 
   const handleFinish = () => {
     const values = form.getFieldsValue(true);
+    const street = values.warehouseStreet || '';
+    const warehouseAddress = [street, warehouseLocation.ward, warehouseLocation.district, warehouseLocation.province]
+      .filter(Boolean).join(', ');
     submitMutation.mutate({
       shopName: values.shopName,
       accountType: values.accountType,
-      warehouseAddress: values.warehouseAddress,
+      warehouseAddress,
+      warehouseStreet: street,
+      warehouseProvince: warehouseLocation.province,
+      warehouseDistrict: warehouseLocation.district,
+      warehouseWard: warehouseLocation.ward,
+      warehouseGhnProvinceId: warehouseLocation.ghnProvinceId,
+      warehouseGhnDistrictId: warehouseLocation.ghnDistrictId,
+      warehouseGhnWardCode: warehouseLocation.ghnWardCode,
       taxCode: values.taxCode,
       fullName: values.ocrFullName || '',
       idNumber: values.ocrIdNumber || '',
@@ -152,12 +166,20 @@ export default function SellerApplicationPage() {
     form.setFieldsValue({
       shopName: app.shopName,
       accountType: app.accountType,
-      warehouseAddress: app.warehouseAddress || '',
+      warehouseStreet: app.warehouseStreet || '',
       taxCode: app.taxCode || '',
       bankName: app.bankName,
       bankAccount: app.bankAccount,
       bankHolder: app.bankHolder,
       bankBranch: app.bankBranch,
+    });
+    setWarehouseLocation({
+      province: app.warehouseProvince || '',
+      district: app.warehouseDistrict || '',
+      ward: app.warehouseWard || '',
+      ghnProvinceId: app.warehouseGhnProvinceId,
+      ghnDistrictId: app.warehouseGhnDistrictId,
+      ghnWardCode: app.warehouseGhnWardCode,
     });
     setIdFrontUrl(app.idFrontUrl ?? '');
     setIdBackUrl(app.idBackUrl ?? '');
@@ -205,7 +227,12 @@ export default function SellerApplicationPage() {
       <Steps current={currentStep} items={steps} style={{ marginBottom: 32 }} />
 
       <Form form={form} layout="vertical">
-        {currentStep === 0 && <StepShopInfo />}
+        {currentStep === 0 && (
+          <StepShopInfo
+            location={warehouseLocation}
+            onLocationChange={setWarehouseLocation}
+          />
+        )}
         {currentStep === 1 && (
           <StepCCCD
             idFrontUrl={idFrontUrl}
@@ -218,7 +245,7 @@ export default function SellerApplicationPage() {
         )}
         {currentStep === 2 && <StepBankInfo />}
         {currentStep === 3 && (
-          <StepReview form={form} idFrontUrl={idFrontUrl} idBackUrl={idBackUrl} selfieUrl={selfieUrl} ocrResult={ocrResult} />
+          <StepReview form={form} idFrontUrl={idFrontUrl} idBackUrl={idBackUrl} selfieUrl={selfieUrl} ocrResult={ocrResult} warehouseLocation={warehouseLocation} />
         )}
 
         <div style={{ marginTop: 24, display: 'flex', justifyContent: 'space-between' }}>
@@ -237,6 +264,12 @@ export default function SellerApplicationPage() {
                 onClick={async () => {
                   try {
                     await form.validateFields(getStepFields(currentStep));
+                    if (currentStep === 0) {
+                      if (!warehouseLocation.province || !warehouseLocation.district || !warehouseLocation.ward) {
+                        message.error('Vui lòng chọn đầy đủ tỉnh/thành phố, quận/huyện, phường/xã');
+                        return;
+                      }
+                    }
                     if (currentStep === 1 && (!idFrontUrl || !idBackUrl || !selfieUrl)) {
                       message.error('Vui lòng upload đủ 3 ảnh CCCD');
                       return;
@@ -261,12 +294,17 @@ export default function SellerApplicationPage() {
 }
 
 function getStepFields(step: number): string[] {
-  if (step === 0) return ['shopName', 'accountType', 'warehouseAddress'];
+  if (step === 0) return ['shopName', 'accountType', 'warehouseStreet'];
   if (step === 2) return ['bankName', 'bankAccount', 'bankHolder'];
   return [];
 }
 
-function StepShopInfo() {
+interface StepShopInfoProps {
+  location: LocationValue;
+  onLocationChange: (v: LocationValue) => void;
+}
+
+function StepShopInfo({ location, onLocationChange }: StepShopInfoProps) {
   return (
     <>
       <Form.Item name="shopName" label="Tên shop" rules={[{ required: true, message: 'Nhập tên shop' }]}>
@@ -275,14 +313,29 @@ function StepShopInfo() {
       <Form.Item name="accountType" label="Loại tài khoản" rules={[{ required: true }]}>
         <Select options={[{ value: 'INDIVIDUAL', label: 'Cá nhân' }, { value: 'BUSINESS', label: 'Doanh nghiệp' }]} />
       </Form.Item>
-      <Form.Item
-        name="warehouseAddress"
-        label="Địa chỉ lấy hàng"
-        rules={[{ required: true, message: 'Nhập địa chỉ để đơn vị vận chuyển đến lấy hàng' }]}
-        extra="Địa chỉ chính xác để đơn vị vận chuyển đến lấy hàng"
-      >
-        <Input placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" />
+
+      <Form.Item label="Địa chỉ lấy hàng" required extra="Địa chỉ chính xác để đơn vị vận chuyển đến lấy hàng">
+        <div className="flex flex-col gap-3">
+          <LocationSelector
+            province={location.province}
+            district={location.district}
+            ward={location.ward}
+            ghnProvinceId={location.ghnProvinceId}
+            ghnDistrictId={location.ghnDistrictId}
+            ghnWardCode={location.ghnWardCode}
+            onChange={onLocationChange}
+            required
+          />
+          <Form.Item
+            name="warehouseStreet"
+            noStyle
+            rules={[{ required: true, message: 'Nhập số nhà, tên đường' }]}
+          >
+            <Input placeholder="Số nhà, tên đường" size="large" />
+          </Form.Item>
+        </div>
       </Form.Item>
+
       <Form.Item
         name="taxCode"
         label="Mã số thuế cá nhân (nếu có)"
@@ -391,17 +444,20 @@ interface StepReviewProps {
   idBackUrl: string;
   selfieUrl: string;
   ocrResult: OcrResult | null;
+  warehouseLocation: LocationValue;
 }
 
-function StepReview({ form, idFrontUrl, idBackUrl, selfieUrl, ocrResult }: StepReviewProps) {
+function StepReview({ form, idFrontUrl, idBackUrl, selfieUrl, ocrResult, warehouseLocation }: StepReviewProps) {
   const v = form.getFieldsValue(true);
+  const warehouseAddress = [v.warehouseStreet, warehouseLocation.ward, warehouseLocation.district, warehouseLocation.province]
+    .filter(Boolean).join(', ');
   return (
     <>
       <Alert type="warning" showIcon message="Kiểm tra kỹ thông tin trước khi gửi." style={{ marginBottom: 16 }} />
       <Descriptions bordered column={1} size="small">
         <Descriptions.Item label="Tên shop">{v.shopName}</Descriptions.Item>
         <Descriptions.Item label="Loại TK">{v.accountType}</Descriptions.Item>
-        <Descriptions.Item label="Địa chỉ lấy hàng">{v.warehouseAddress}</Descriptions.Item>
+        <Descriptions.Item label="Địa chỉ lấy hàng">{warehouseAddress}</Descriptions.Item>
         {v.taxCode && <Descriptions.Item label="Mã số thuế">{v.taxCode}</Descriptions.Item>}
         <Descriptions.Item label="Ảnh CCCD">
           <Space>
