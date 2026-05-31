@@ -187,9 +187,15 @@ export default function ChatPage() {
     initiateGroupCall,
     joinGroupCall,
     cleanupGroupCall,
+    queryActiveCall,
     toggleMute: toggleGroupMute,
     toggleCamera: toggleGroupCamera,
   } = useGroupCall();
+
+  // Query active call whenever we switch to a group (handles late joiners)
+  useEffect(() => {
+    if (activeGroupId) queryActiveCall(activeGroupId);
+  }, [activeGroupId, queryActiveCall]);
 
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
 
@@ -550,6 +556,7 @@ export default function ChatPage() {
   ].sort((a, b) => b.ts - a.ts);
 
   const filteredItems = sidebarItems.filter((item) => {
+    if (sidebarFilter === 'friends') return false;
     // 1. Filter by tab
     if (sidebarFilter === 'unread') {
       if (item.kind === 'conv' && item.conv) {
@@ -574,7 +581,7 @@ export default function ChatPage() {
       return name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (conv.lastMessage || '').toLowerCase().includes(searchQuery.toLowerCase());
     } else if (item.group) {
-      return item.group.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return (item.group.name || '').toLowerCase().includes(searchQuery.toLowerCase());
     }
     return false;
   });
@@ -798,9 +805,14 @@ export default function ChatPage() {
                 const dm = conversations?.find((c) => c.conversationType === 'DIRECT' && (c.sellerId === userId || c.userId === userId));
                 if (dm) setActiveConversation(dm.id);
               }}
-              callDisabled={groupCallState.status !== 'idle'}
+              callDisabled={groupCallState.status === 'in_call' && groupCallState.groupId === activeGroup.groupId}
+              activeCall={groupCallState.activeCallsByGroup[activeGroup.groupId] ?? null}
               onAudioCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'audio')}
               onVideoCall={() => initiateGroupCall(activeGroup.groupId, activeGroup.name, 'video')}
+              onJoinCall={() => {
+                const call = groupCallState.activeCallsByGroup[activeGroup.groupId];
+                if (call) joinGroupCall(activeGroup.groupId, activeGroup.name, call.callId, call.callType);
+              }}
             />
           );
         })()}
@@ -1224,7 +1236,7 @@ export default function ChatPage() {
             if (!groupCallState.groupId || !groupCallState.callId) return;
             setActiveConversation(null);
             setActiveGroup(groupCallState.groupId);
-            joinGroupCall(groupCallState.groupId, groupCallState.callId, groupCallState.callType);
+            joinGroupCall(groupCallState.groupId, groupCallState.groupName || '', groupCallState.callId, groupCallState.callType);
           }}
           onReject={() => {
             if (groupCallState.groupId && groupCallState.callId) {

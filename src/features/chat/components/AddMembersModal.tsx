@@ -3,6 +3,7 @@ import { X, Search, Check, Loader2, UserPlus } from 'lucide-react';
 import { useAddMembers, useGroupMembers } from '../hooks/useGroup';
 import { useGetFriends } from '../hooks/useFriend';
 import { userService } from '@/features/user/services/userService';
+import { useAuthStore } from '@/stores/authStore';
 
 interface Props {
   groupId: string;
@@ -14,16 +15,21 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [profileCache, setProfileCache] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
 
+  const { user } = useAuthStore();
   const { data: friends = [], isLoading } = useGetFriends();
   const { data: members = [] } = useGroupMembers(groupId);
   const addMembers = useAddMembers(groupId);
 
   const existingIds = new Set(members.map((m) => m.userId));
+  const isSeller = user?.role === 'SELLER';
 
-  // Build friend items from conversation objects (sellerId = friend's userId)
+  // Resolve friend's actual userId (mirrors ChatPage logic)
   const friendItems = friends
-    .filter((f) => !!f.sellerId && !existingIds.has(f.sellerId!))
-    .map((f) => ({ uid: f.sellerId! }));
+    .map((f) => {
+      const uid = isSeller ? f.userId : (f.sellerId || f.userId);
+      return uid ? { uid } : null;
+    })
+    .filter((f): f is { uid: string } => f !== null && !existingIds.has(f.uid));
 
   // Fetch profiles for all friends
   useEffect(() => {

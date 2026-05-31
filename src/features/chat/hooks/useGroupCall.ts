@@ -28,7 +28,7 @@ export interface GroupParticipant {
 
 export function useGroupCall() {
   const { user } = useAuthStore();
-  const { startGroupCall, receiveGroupCall, joinedGroupCall, endGroupCall } = useGroupCallStore();
+  const { startGroupCall, receiveGroupCall, joinedGroupCall, endGroupCall, setActiveCallForGroup } = useGroupCallStore();
 
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -132,6 +132,11 @@ export function useGroupCall() {
     pendingCandidatesRef.current.delete(peerId);
   }, []);
 
+  // ── Query whether a group has an active call (for late joiners) ───────────
+  const queryActiveCall = useCallback((groupId: string) => {
+    getSocket()?.emit('group_query_active_call', { groupId });
+  }, []);
+
   // ── Initiate a new group call ──────────────────────────────────────────────
   const initiateGroupCall = useCallback(async (
     groupId: string,
@@ -139,6 +144,9 @@ export function useGroupCall() {
     callType: 'video' | 'audio' = 'video',
   ) => {
     if (!user) return;
+    // Block starting a new call if one is already active in this group
+    const activeCall = useGroupCallStore.getState().activeCallsByGroup[groupId];
+    if (activeCall) return;
     const callId = crypto.randomUUID();
     await getLocalMedia(callType);
     startGroupCall(groupId, groupName, callId, callType);
@@ -153,18 +161,21 @@ export function useGroupCall() {
   // ── Join an existing group call ────────────────────────────────────────────
   const joinGroupCall = useCallback(async (
     groupId: string,
+    groupName: string,
     callId: string,
     callType: 'video' | 'audio',
   ) => {
     if (!user) return;
     await getLocalMedia(callType);
-    joinedGroupCall();
+    joinedGroupCall(groupId, groupName, callId, callType);
+    // Remove from activeCallsByGroup since we're now joining
+    setActiveCallForGroup(groupId, null);
     getSocket()?.emit('group_call_join', {
       groupId,
       callId,
       userName: user.fullName || user.email || 'Người dùng',
     });
-  }, [user, getLocalMedia, joinedGroupCall]);
+  }, [user, getLocalMedia, joinedGroupCall, setActiveCallForGroup]);
 
   // ── Toggle audio / video ───────────────────────────────────────────────────
   const toggleMute = useCallback(() => {
@@ -254,10 +265,12 @@ export function useGroupCall() {
       if (pc) { pc.close(); pcsRef.current.delete(data.userId); }
     };
 
-    // Call ended by last person leaving
+    // Call ended by last person leaving — emitted to group room so non-participants also know
     const onCallEnded = (data: { groupId: string; callId: string }) => {
-      const { callId } = useGroupCallStore.getState();
-      if (data.callId !== callId) return;
+      // Clear the active call tracker for this group (for non-participants)
+      setActiveCallForGroup(data.groupId, null);
+      const state = useGroupCallStore.getState();
+      if (data.callId !== state.callId) return;
       stopLocalStream();
       closeAllPeerConnections();
       setParticipants({});
@@ -274,6 +287,12 @@ export function useGroupCall() {
       callerName: string;
     }) => {
       if (data.callerId === user?.id) return;
+      // Track the active call for this group so any member can join later
+      setActiveCallForGroup(data.groupId, {
+        callId: data.callId,
+        callType: data.callType,
+        callerName: data.callerName,
+      });
       const groupName = data.groupName || useGroupStore.getState().groups[data.groupId]?.name || data.groupId;
       receiveGroupCall(
         data.groupId,
@@ -283,6 +302,29 @@ export function useGroupCall() {
         data.callerId,
         data.callerName,
       );
+    };
+
+    // Response to group_query_active_call (for late joiners who missed the initial notification)
+    const onActiveCallStatus = (data: {
+      groupId: string;
+      active: boolean;
+      callId?: string;
+      callType?: 'video' | 'audio';
+      callerName?: string;
+    }) => {
+      if (data.active && data.callId && data.callType) {
+        // Only set if we're not already in this call
+        const state = useGroupCallStore.getState();
+        if (state.callId !== data.callId) {
+          setActiveCallForGroup(data.groupId, {
+            callId: data.callId,
+            callType: data.callType,
+            callerName: data.callerName || '',
+          });
+        }
+      } else {
+        setActiveCallForGroup(data.groupId, null);
+      }
     };
 
     type GroupSignal =
@@ -353,6 +395,7 @@ export function useGroupCall() {
     socket.on('group_call_ended', onCallEnded);
     socket.on('group_incoming_call', onIncomingCall);
     socket.on('group_webrtc_signal', onWebrtcSignal);
+    socket.on('group_active_call_status', onActiveCallStatus);
 
     return () => {
       socket.off('group_call_participant_joined', onParticipantJoined);
@@ -360,9 +403,10 @@ export function useGroupCall() {
       socket.off('group_call_ended', onCallEnded);
       socket.off('group_incoming_call', onIncomingCall);
       socket.off('group_webrtc_signal', onWebrtcSignal);
+      socket.off('group_active_call_status', onActiveCallStatus);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, buildPeerConnection, flushPending, stopLocalStream, closeAllPeerConnections, endGroupCall, receiveGroupCall]);
+  }, [user?.id, buildPeerConnection, flushPending, stopLocalStream, closeAllPeerConnections, endGroupCall, receiveGroupCall, setActiveCallForGroup]);
   // NOTE: `participants` intentionally excluded — we use `participantsRef` instead.
 
   // Cleanup on unmount
@@ -381,5 +425,6 @@ export function useGroupCall() {
     cleanupGroupCall,
     toggleMute,
     toggleCamera,
+    queryActiveCall,
   };
 }
