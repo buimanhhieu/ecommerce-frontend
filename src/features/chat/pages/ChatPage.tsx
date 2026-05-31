@@ -470,16 +470,19 @@ export default function ChatPage() {
 
   const handleFaqSelect = useCallback(async (faq: ShopFaq) => {
     if (!activeConversationId) return;
-    // 1. Send user's question as a regular message
-    handleSend(faq.question);
-    // 2. Ask backend to auto-send seller's answer
     try {
+      // 1. Send user's question as a regular message and wait for it to complete
+      await sendMessage.mutateAsync({
+        conversationId: activeConversationId,
+        payload: { type: 'TEXT', content: faq.question }
+      });
+      // 2. Ask backend to auto-send seller's answer after the question is saved
       await faqService.triggerFaqReply(activeConversationId, faq.id);
-    } catch {
-      // Non-critical: ignore if backend trigger fails
+    } catch (e) {
+      console.warn('FAQ reply failed:', e);
     }
     setShowFaqToggle(false);
-  }, [activeConversationId, handleSend]);
+  }, [activeConversationId, sendMessage]);
 
 
   // Message search: matched message IDs in order
