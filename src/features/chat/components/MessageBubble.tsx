@@ -4,13 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import {
   FileText, RotateCcw, Trash2, Forward, SmilePlus, Flag,
   Copy, ShoppingBag, CheckCircle, Truck, Clock, XCircle, MoreHorizontal,
-  Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag, Ticket, Bookmark, BookmarkCheck,
+  Video, Phone, PhoneMissed, UserPlus, UserCheck, ShoppingCart, Tag, Ticket, Bookmark, BookmarkCheck, Maximize2,
 } from 'lucide-react';
 import { useAddToCart } from '@/features/cart/hooks/useCart';
 import { useVoucherById, useSaveVoucher } from '@/features/shop/hooks/useShop';
 import { useOrderById } from '@/features/order/hooks/useOrders';
 import { useAuthStore } from '@/stores/authStore';
 import type { Message, InvoiceContent, CallMessageContent, ProductCardContent, VoucherCardContent } from '../types';
+import MediaLightbox from './MediaLightbox';
 
 interface Props {
   message: Message;
@@ -657,6 +658,7 @@ const MessageBubble: React.FC<Props> = ({
   message, isMine, searchQuery, friendshipStatus,
   onRecall, onDelete, onForward, onReact, onAcceptFriendRequest, onReport,
 }) => {
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // ── Recalled state ──
   if (message.recalled) {
@@ -673,15 +675,37 @@ const MessageBubble: React.FC<Props> = ({
     switch (message.type) {
       case 'IMAGE':
         return (
-          <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
-            <img src={message.content} alt="Ảnh" className="max-w-[260px] max-h-[280px] object-cover block" loading="lazy" />
-          </div>
+          <>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className={`rounded-2xl overflow-hidden shadow-sm block ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
+            >
+              <img src={message.content} alt="Ảnh" className="max-w-[260px] max-h-[280px] object-cover block cursor-zoom-in" loading="lazy" />
+            </button>
+            {lightboxOpen && (
+              <MediaLightbox src={message.content} type="image" onClose={() => setLightboxOpen(false)} />
+            )}
+          </>
         );
       case 'VIDEO':
         return (
-          <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
-            <video src={message.content} controls className="max-w-[280px] max-h-[200px] block bg-black" preload="metadata" />
-          </div>
+          <>
+            <div className={`relative rounded-2xl overflow-hidden shadow-sm group ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
+              <video src={message.content} controls className="max-w-[280px] max-h-[200px] block bg-black" preload="metadata" />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white opacity-0 group-hover:opacity-100 transition"
+                title="Xem phóng to"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {lightboxOpen && (
+              <MediaLightbox src={message.content} type="video" onClose={() => setLightboxOpen(false)} />
+            )}
+          </>
         );
       case 'AUDIO':
         return (
@@ -712,9 +736,18 @@ const MessageBubble: React.FC<Props> = ({
         );
       case 'GIF':
         return (
-          <div className={`rounded-2xl overflow-hidden shadow-sm ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}>
-            <img src={message.content} alt="GIF" className="max-w-[220px] rounded-xl block" loading="lazy" />
-          </div>
+          <>
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              className={`rounded-2xl overflow-hidden shadow-sm block ${isMine ? 'rounded-br-none' : 'rounded-bl-none'}`}
+            >
+              <img src={message.content} alt="GIF" className="max-w-[220px] rounded-xl block cursor-zoom-in" loading="lazy" />
+            </button>
+            {lightboxOpen && (
+              <MediaLightbox src={message.content} type="image" onClose={() => setLightboxOpen(false)} />
+            )}
+          </>
         );
       case 'INVOICE':
         return <InvoiceCard content={message.content} isMine={isMine} />;

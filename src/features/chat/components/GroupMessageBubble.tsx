@@ -1,6 +1,57 @@
 import { useState } from 'react';
-import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock, Crown, Shield, Forward } from 'lucide-react';
+import { Pin, RotateCcw, Trash2, SmilePlus, Reply, MoreHorizontal, Phone, Video, PhoneMissed, CheckCircle2, Clock, Users, Lock, Crown, Shield, Forward, Maximize2 } from 'lucide-react';
 import type { GroupMessage, GroupMember, Poll, GroupRole } from '../types/group';
+import MediaLightbox from './MediaLightbox';
+
+function ImageContent({ src }: { src: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <img
+        src={src}
+        alt="img"
+        className="max-w-xs rounded-lg cursor-zoom-in"
+        onClick={() => setOpen(true)}
+      />
+      {open && <MediaLightbox src={src} type="image" onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function VideoContent({ src }: { src: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="relative inline-block group">
+        <video src={src} controls className="max-w-xs rounded-lg block bg-black" preload="metadata" />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 hover:bg-black/80 text-white opacity-0 group-hover:opacity-100 transition"
+          title="Xem phóng to"
+        >
+          <Maximize2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      {open && <MediaLightbox src={src} type="video" onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function GifContent({ src }: { src: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <img
+        src={src}
+        alt="gif"
+        className="max-w-[220px] rounded-xl cursor-zoom-in"
+        onClick={() => setOpen(true)}
+      />
+      {open && <MediaLightbox src={src} type="image" onClose={() => setOpen(false)} />}
+    </>
+  );
+}
 
 function formatCallDuration(seconds: number): string {
   if (!seconds || seconds <= 0) return '';
@@ -317,16 +368,9 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
 
   switch (msg.type) {
     case 'IMAGE':
-      return (
-        <img
-          src={msg.content}
-          alt="img"
-          className="max-w-xs rounded-lg cursor-pointer"
-          onClick={() => window.open(msg.content, '_blank')}
-        />
-      );
+      return <ImageContent src={msg.content} />;
     case 'VIDEO':
-      return <video src={msg.content} controls className="max-w-xs rounded-lg" />;
+      return <VideoContent src={msg.content} />;
     case 'AUDIO':
       return <audio src={msg.content} controls className="w-56" />;
     case 'PDF':
@@ -336,14 +380,7 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
         </a>
       );
     case 'GIF':
-      return (
-        <img
-          src={msg.content}
-          alt="gif"
-          className="max-w-[220px] rounded-xl cursor-pointer"
-          onClick={() => window.open(msg.content, '_blank')}
-        />
-      );
+      return <GifContent src={msg.content} />;
     case 'POLL': {
       const poll = ctx.pollCache?.[msg.content];
       return (
