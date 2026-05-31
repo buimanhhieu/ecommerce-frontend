@@ -114,6 +114,41 @@ export function useGroupMembers(groupId: string | null) {
   });
 }
 
+export function usePendingMembers(groupId: string | null) {
+  return useQuery({
+    queryKey: ['group', groupId, 'pending-members'],
+    queryFn: () => groupService.getPendingMembers(groupId!),
+    enabled: !!groupId,
+  });
+}
+
+export function useApproveMember(groupId: string) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (userId: string) => groupService.approveMember(groupId, userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', groupId, 'members'] });
+      qc.invalidateQueries({ queryKey: ['group', groupId, 'pending-members'] });
+      toast.success('Đã phê duyệt thành viên!');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+}
+
+export function useRejectMember(groupId: string) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (userId: string) => groupService.rejectMember(groupId, userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', groupId, 'pending-members'] });
+      toast.success('Đã từ chối thành viên!');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+}
+
 export function useAddMembers(groupId: string) {
   const qc = useQueryClient();
 

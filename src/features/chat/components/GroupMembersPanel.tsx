@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { X, Search, Crown, Shield, UserMinus, MessageSquare, ChevronDown, User } from 'lucide-react';
-import { useGroupMembers, useRemoveMember, useChangeRole } from '../hooks/useGroup';
+import { X, Search, Crown, Shield, UserMinus, MessageSquare, ChevronDown, User, Check, XCircle } from 'lucide-react';
+import { useGroupMembers, useRemoveMember, useChangeRole, usePendingMembers, useApproveMember, useRejectMember } from '../hooks/useGroup';
 import type { GroupMember, GroupRole } from '../types/group';
 
 interface Props {
@@ -31,6 +31,10 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
   const [menuUserId, setMenuUserId] = useState<string | null>(null);
 
   const { data: members = [], isLoading } = useGroupMembers(groupId);
+  const { data: pendingMembers = [] } = usePendingMembers(groupId);
+  const approveMember = useApproveMember(groupId);
+  const rejectMember = useRejectMember(groupId);
+
   const removeMember = useRemoveMember(groupId);
   const changeRole = useChangeRole(groupId);
 
@@ -82,6 +86,54 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
 
       {/* Member list */}
       <div className="flex-1 overflow-y-auto py-1">
+        {/* Pending approvals section for Trưởng nhóm (OWNER) */}
+        {myRole === 'OWNER' && pendingMembers.length > 0 && (
+          <div className="border-b border-orange-100 bg-orange-50/50 pb-2 mb-2">
+            <p className="text-[10px] text-orange-600 font-semibold uppercase tracking-wider px-4 py-2">
+              Yêu cầu chờ duyệt ({pendingMembers.length})
+            </p>
+            {pendingMembers.map((member) => {
+              const displayName = member.nickname || profileCache[member.userId]?.name || member.userId;
+              const avatarUrl = profileCache[member.userId]?.avatarUrl;
+              return (
+                <div key={member.userId} className="flex items-center justify-between px-4 py-2 hover:bg-orange-50 group">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center text-xs font-bold text-orange-700 shrink-0 overflow-hidden">
+                      {avatarUrl ? (
+                        <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                      ) : (
+                        displayName.charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-gray-800 truncate">{displayName}</p>
+                      <span className="text-[9px] text-gray-400">Yêu cầu tham gia</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                    <button
+                      onClick={() => approveMember.mutate(member.userId)}
+                      className="p-1 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg transition"
+                      title="Phê duyệt"
+                      disabled={approveMember.isPending}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => rejectMember.mutate(member.userId)}
+                      className="p-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition"
+                      title="Từ chối"
+                      disabled={rejectMember.isPending}
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {isLoading ? (
           <div className="flex justify-center py-8 text-gray-400 text-xs">Đang tải...</div>
         ) : (
@@ -114,8 +166,8 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
         )}
       </div>
 
-      {/* Add members button */}
-      {canManage && (
+      {/* Add members button - visible to all active group members */}
+      {myRole !== undefined && (
         <div className="p-3 border-t">
           <button
             onClick={onAddMembers}
