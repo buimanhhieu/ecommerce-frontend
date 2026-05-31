@@ -21,10 +21,10 @@ export default function ContactPickerModal({ currentUserId, onSend, onClose }: P
   const [search, setSearch] = useState('');
   const [profiles, setProfiles] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
 
-  // Extract friend userIds (sellerId = the other person in the conversation)
+  // Extract friend userIds (the person in the conversation that is not the current user)
   const friendIds = friends
-    .filter((f) => !!f.sellerId && f.sellerId !== currentUserId)
-    .map((f) => f.sellerId as string);
+    .map((f) => f.userId === currentUserId ? f.sellerId : f.userId)
+    .filter((id): id is string => !!id);
 
   // Fetch profiles for friends
   useEffect(() => {

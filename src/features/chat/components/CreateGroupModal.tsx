@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { X, Users, Search, Check, Loader2 } from 'lucide-react';
 import { useCreateGroup } from '../hooks/useGroup';
 import { useGetFriends } from '../hooks/useFriend';
+import { useAuthStore } from '@/stores/authStore';
 
 interface ParticipantProfile {
   id: string;
@@ -25,14 +26,17 @@ export default function CreateGroupModal({ onClose, profileCache = {} }: Props) 
   const createGroup = useCreateGroup();
   const { data: friends = [], isLoading: loadingFriends } = useGetFriends();
 
-  // Each friend entry is a conversation object; sellerId = friend's userId
+  const { user } = useAuthStore();
+
+  // Each friend entry is a conversation object; resolve the one that is not current user
   const friendItems = friends
-    .filter((f) => !!f.sellerId)
     .map((f) => {
-      const uid = f.sellerId!;
+      const uid = f.userId === user?.id ? f.sellerId : f.userId;
+      if (!uid) return null;
       const profile = profileCache[uid];
       return { uid, name: profile?.fullName || uid, avatarUrl: profile?.avatarUrl };
-    });
+    })
+    .filter((f): f is NonNullable<typeof f> => f !== null);
 
   const filtered = friendItems.filter((f) =>
     f.name.toLowerCase().includes(search.toLowerCase())
