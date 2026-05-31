@@ -1103,7 +1103,7 @@ export default function ChatPage() {
                 onTyping={(isTyping) => { if (isTyping) emitTyping(); }}
                 onOpenInvoice={() => setShowInvoiceModal(true)}
                 onOpenVoucher={
-                  isSeller && activeConversation?.conversationType !== 'DIRECT' && activeOtherParticipantId
+                  isSeller && activeOtherParticipantId
                     ? () => setShowVoucherModal(true)
                     : undefined
                 }
