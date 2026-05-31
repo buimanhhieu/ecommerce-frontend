@@ -10,12 +10,9 @@ import HeroCarousel from '@/features/ads/components/HeroCarousel';
 const UTILITIES = [
   { icon: Ticket, label: 'Voucher Giảm 50%', color: 'text-orange-500', bg: 'bg-orange-100', path: '/campaigns/voucher' },
   { icon: Wallet, label: 'Thanh Toán Onl', color: 'text-blue-500', bg: 'bg-blue-100', path: '/campaigns/thanh-toan' },
-  { icon: Truck, label: 'Miễn Phí Vận Chuyển', color: 'text-green-500', bg: 'bg-green-100', path: '/campaigns/freeship' },
   { icon: Flame, label: 'Bắt Trend Giá Sốc', color: 'text-red-500', bg: 'bg-red-100', path: '/campaigns/gia-soc' },
   { icon: ShieldCheck, label: 'Hàng Chính Hãng', color: 'text-indigo-500', bg: 'bg-indigo-100', path: '/campaigns/chinh-hang' },
-  { icon: Gift, label: 'Quà Tặng Thẻ Nạp', color: 'text-pink-500', bg: 'bg-pink-100', path: '/campaigns/qua-tang' },
   { icon: Clock, label: 'Giao Hàng Siêu Tốc', color: 'text-yellow-500', bg: 'bg-yellow-100', path: '/campaigns/sieu-toc' },
-  { icon: CreditCard, label: 'Mua Trước Trả Sau', color: 'text-purple-500', bg: 'bg-purple-100', path: '/campaigns/tra-sau' },
 ];
 
 const CATS_PER_PAGE = 12;
@@ -36,9 +33,9 @@ export default function HomePage() {
       {/* Utilities Icons Row (Marketplace Style) */}
       <section className="px-4 sm:px-6 lg:px-8 mt-10">
         <div className="mx-auto max-w-7xl bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-          <div className="grid grid-cols-4 md:grid-cols-8 gap-4 overflow-x-auto pb-4 md:pb-0 scrollbar-hide">
+          <div className="flex justify-between overflow-x-auto pb-4 md:pb-0 scrollbar-hide gap-4 w-full">
             {UTILITIES.map((u, i) => (
-              <Link key={i} to={u.path || "/products"} className="flex flex-col items-center justify-center gap-3 group text-center min-w-[80px]">
+              <Link key={i} to={u.path || "/products"} className="flex flex-col items-center justify-center gap-3 group text-center flex-1 min-w-[80px]">
                 <div className={`flex h-14 w-14 items-center justify-center rounded-2xl ${u.bg} ${u.color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
                   <u.icon className="h-6 w-6 stroke-[2]" />
                 </div>
