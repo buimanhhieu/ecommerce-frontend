@@ -500,7 +500,8 @@ export default function GroupMessageBubble({
   }
 
   // POLL / REMINDER / CALL — render without orange/white bubble wrapper (card has own styling)
-  const isCardType = message.type === 'POLL' || message.type === 'REMINDER' || message.type === 'CALL' || message.type === 'CONTACT';
+  const isCardType = message.type === 'POLL' || message.type === 'REMINDER' || message.type === 'CALL' || message.type === 'CONTACT'
+    || message.type === 'IMAGE' || message.type === 'VIDEO' || message.type === 'GIF' || message.type === 'PDF' || message.type === 'AUDIO';
 
   return (
     <div className={`flex items-end gap-2 mb-2 group ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
