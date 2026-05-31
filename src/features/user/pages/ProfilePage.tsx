@@ -1,6 +1,7 @@
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard, Store } from 'lucide-react';
+import { User, MapPin, Lock, Camera, Plus, Trash2, Edit2, Check, X, Eye, EyeOff, CreditCard, Store, QrCode } from 'lucide-react';
+import { QRCode, Modal as AntdModal } from 'antd';
 import PaymentMethodsPage from './PaymentMethodsPage';
 import {
   useProfile,
@@ -61,6 +62,8 @@ export default function ProfilePage() {
       window.history.replaceState({}, document.title);
     }
   }, [location.state]);
+
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
 
   // ─── Profile ────────────────────────────────────────────────────
   const { data: profile, isLoading: profileLoading } = useProfile();
@@ -217,8 +220,16 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Right side: Following shop count */}
-            <div className="shrink-0 flex items-center justify-start sm:justify-end">
+            {/* Right side: Following shop count & QR */}
+            <div className="shrink-0 flex items-center justify-start sm:justify-end gap-4">
+              <button
+                onClick={() => setIsQrModalOpen(true)}
+                className="flex items-center gap-1.5 text-white/90 hover:text-white transition-colors cursor-pointer text-left focus:outline-none"
+              >
+                <QrCode className="w-5 h-5 text-white" />
+                <span className="text-white/80 text-sm font-medium hidden sm:inline">Mã QR</span>
+              </button>
+              <div className="w-px h-6 bg-white/20 hidden sm:block"></div>
               <button
                 onClick={() => setIsFollowedShopsOpen(true)}
                 className="flex items-center gap-2 text-white/90 hover:text-white transition-colors cursor-pointer text-left focus:outline-none"
@@ -677,6 +688,48 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* QR Code Modal */}
+      <AntdModal
+        title={null}
+        open={isQrModalOpen}
+        onCancel={() => setIsQrModalOpen(false)}
+        footer={null}
+        width={320}
+        centered
+        className="rounded-2xl"
+      >
+        <div className="flex flex-col items-center justify-center py-6">
+          <div className="w-16 h-16 rounded-full border-2 border-orange-100 bg-orange-50 mb-3 flex items-center justify-center overflow-hidden">
+             {avatarUrl ? (
+                <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+             ) : (
+                <User className="w-8 h-8 text-orange-400" />
+             )}
+          </div>
+          <h3 className="text-lg font-bold text-gray-900 mb-1">{displayName}</h3>
+          <p className="text-sm text-gray-500 mb-6">Quét mã để kết bạn trên ZORA</p>
+          
+          <div className="p-3 bg-white rounded-xl shadow-sm border border-gray-100">
+             <QRCode
+                value={`http://localhost:5173/qr/user/${user?.id}`}
+                size={200}
+                color="#000000"
+                bordered={false}
+             />
+          </div>
+          
+          <button 
+             className="mt-6 w-full rounded-xl bg-orange-500 py-2.5 text-white font-semibold hover:bg-orange-600 transition-colors"
+             onClick={() => {
+                navigator.clipboard.writeText(`http://localhost:5173/qr/user/${user?.id}`);
+                toast.success('Đã sao chép liên kết');
+             }}
+          >
+             Sao chép liên kết
+          </button>
+        </div>
+      </AntdModal>
     </div>
   );
 }
