@@ -1,6 +1,6 @@
 import api from '@/lib/axios';
 
-export type AdCampaignStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type AdCampaignStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'FORCE_STOPPED';
 
 export interface AdCampaign {
   id: string;
@@ -65,4 +65,7 @@ export const adCampaignService = {
 
   reject: (id: string, reason: string) =>
     api.patch<AdCampaign>(`/api/ads/campaigns/${id}/reject`, { reason }).then((r) => r.data),
+
+  forceStop: (id: string, reason: string) =>
+    api.patch<AdCampaign>(`/api/ads/campaigns/${id}/force-stop`, { reason }).then((r) => r.data),
 };

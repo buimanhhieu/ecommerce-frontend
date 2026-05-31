@@ -91,3 +91,17 @@ export function useRejectCampaign() {
     onError: () => toast.error('Không từ chối được'),
   });
 }
+
+export function useForceStopCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      adCampaignService.forceStop(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ADMIN_KEY });
+      qc.invalidateQueries({ queryKey: ACTIVE_KEY });
+      toast.success('Đã buộc dừng chiến dịch');
+    },
+    onError: () => toast.error('Không dừng được chiến dịch'),
+  });
+}
