@@ -21,12 +21,11 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
   const addMembers = useAddMembers(groupId);
 
   const existingIds = new Set(members.map((m) => m.userId));
-  const isSeller = user?.role === 'SELLER';
 
-  // Resolve friend's actual userId (mirrors ChatPage logic)
+  // Resolve friend's actual userId (the one that is not current user)
   const friendItems = friends
     .map((f) => {
-      const uid = isSeller ? f.userId : (f.sellerId || f.userId);
+      const uid = f.userId === user?.id ? f.sellerId : f.userId;
       return uid ? { uid } : null;
     })
     .filter((f): f is { uid: string } => f !== null && !existingIds.has(f.uid));
