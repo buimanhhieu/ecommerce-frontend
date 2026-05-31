@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Table, Tag, Button, Modal, Form, Input, Space, Typography, message, Select, InputNumber, Image } from 'antd';
+import { Table, Tag, Button, Modal, Form, Input, Space, Typography, message, Select, Image } from 'antd';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { appealService, BanAppeal } from '../services/appealService';
 import { getStompClient } from '@/lib/stompClient';
@@ -117,32 +117,41 @@ export default function AdminAppealsPage() {
       title: 'Tài khoản (Email)',
       dataIndex: 'email',
       key: 'email',
+      width: 200,
     },
     {
       title: 'Lý do',
       dataIndex: 'reason',
       key: 'reason',
-      render: (v: string) => <div className="max-w-xs truncate" title={v}>{v}</div>,
+      width: 300,
+      ellipsis: true,
+      render: (v: string) => <span title={v}>{v}</span>,
     },
     {
       title: 'Trạng thái',
       key: 'status',
+      width: 220,
       render: (_: any, r: BanAppeal) => <Tag color={STATUS_COLORS[r.status] || 'default'}>{STATUS_LABELS[r.status] || r.status}</Tag>,
     },
     {
       title: 'Ghi chú Admin',
       dataIndex: 'adminNote',
       key: 'adminNote',
-      render: (v?: string) => v || '—',
+      width: 220,
+      ellipsis: true,
+      render: (v?: string) => <span title={v || '—'}>{v || '—'}</span>,
     },
     {
       title: 'Ngày tạo',
       key: 'createdAt',
+      width: 150,
       render: (_: any, r: BanAppeal) => new Date(r.createdAt).toLocaleString('vi-VN'),
     },
     {
       title: 'Hành động',
       key: 'actions',
+      width: 100,
+      fixed: 'right' as const,
       render: (_: any, r: BanAppeal) => (
         <Button size="small" type="primary" onClick={() => handleReviewClick(r)}>
           Xử lý
@@ -181,6 +190,7 @@ export default function AdminAppealsPage() {
           onChange: setPage,
         }}
         size="small"
+        scroll={{ x: 1190 }}
       />
 
       <Modal
