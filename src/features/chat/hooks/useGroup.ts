@@ -157,7 +157,10 @@ export function useAddMembers(groupId: string) {
 
   return useMutation({
     mutationFn: (userIds: string[]) => groupService.addMembers(groupId, userIds),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['group', groupId, 'members'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', groupId, 'members'] });
+      qc.invalidateQueries({ queryKey: ['group', groupId, 'pending-members'] });
+    },
     onError: (err: Error) => toast.error(err.message),
   });
 }

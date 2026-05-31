@@ -18,6 +18,7 @@ interface Props {
   onAudioCall: () => void;
   onVideoCall: () => void;
   onJoinCall?: () => void;
+  memberCount?: number;
 }
 
 export default function GroupChatHeader({
@@ -35,10 +36,12 @@ export default function GroupChatHeader({
   onAudioCall,
   onVideoCall,
   onJoinCall,
+  memberCount,
 }: Props) {
   const initial = (group.name || '?').charAt(0).toUpperCase();
   const isMuted = !!myMember?.mutedUntil;
   const canManage = myMember?.role === 'OWNER' || myMember?.role === 'DEPUTY';
+  const count = memberCount !== undefined ? memberCount : group.memberCount;
 
   return (
     <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-white shrink-0">
@@ -56,7 +59,7 @@ export default function GroupChatHeader({
         </div>
         <div className="min-w-0">
           <p className="font-semibold text-gray-800 truncate text-sm">{group.name}</p>
-          <p className="text-xs text-gray-500">{group.memberCount} thành viên</p>
+          <p className="text-xs text-gray-500">{count} thành viên</p>
         </div>
       </button>
 

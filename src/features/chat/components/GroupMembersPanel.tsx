@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Search, Crown, Shield, UserMinus, MessageSquare, ChevronDown, User, Check, XCircle } from 'lucide-react';
 import { useGroupMembers, useRemoveMember, useChangeRole, usePendingMembers, useApproveMember, useRejectMember } from '../hooks/useGroup';
+import { userService } from '@/features/user/services/userService';
 import type { GroupMember, GroupRole } from '../types/group';
 
 interface Props {
@@ -38,6 +39,20 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
   const removeMember = useRemoveMember(groupId);
   const changeRole = useChangeRole(groupId);
 
+  const [localProfiles, setLocalProfiles] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
+
+  useEffect(() => {
+    const all = [...members, ...pendingMembers];
+    if (all.length === 0) return;
+    const missing = all.map((m) => m.userId).filter((id) => id && !profileCache[id] && !localProfiles[id]);
+    if (missing.length === 0) return;
+    missing.forEach((id) => {
+      userService.getProfileById(id)
+        .then((p) => setLocalProfiles((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
+        .catch(() => setLocalProfiles((prev) => ({ ...prev, [id]: { name: id } })));
+    });
+  }, [members, pendingMembers, profileCache]);
+
   const canManage = myRole === 'OWNER' || myRole === 'DEPUTY';
 
   // Filter out any PENDING role members from active members list
@@ -46,7 +61,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
   const filtered = activeMembers.filter((m) => {
     if (!m.userId) return false;
     const q = search.toLowerCase();
-    const name = (m.nickname || profileCache[m.userId]?.name || m.userId || '').toLowerCase();
+    const name = (m.nickname || profileCache[m.userId]?.name || localProfiles[m.userId]?.name || m.userId || '').toLowerCase();
     return name.includes(q);
   });
 
@@ -104,8 +119,8 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
                     <MemberRow
                       key={member.userId}
                       member={member}
-                      displayName={member.nickname || profileCache[member.userId]?.name || member.userId || '?'}
-                      avatarUrl={profileCache[member.userId]?.avatarUrl}
+                      displayName={member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || member.userId || '?'}
+                      avatarUrl={profileCache[member.userId]?.avatarUrl || localProfiles[member.userId]?.avatarUrl}
                       isSelf={member.userId === currentUserId}
                       canManage={canManage && myRole === 'OWNER' || (canManage && member.role === 'MEMBER')}
                       isMenuOpen={menuUserId === member.userId}
@@ -128,8 +143,8 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
                   Yêu cầu chờ duyệt ({pendingMembers.length})
                 </p>
                 {pendingMembers.map((member) => {
-                  const displayName = member.nickname || profileCache[member.userId]?.name || member.userId;
-                  const avatarUrl = profileCache[member.userId]?.avatarUrl;
+                  const displayName = member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || member.userId;
+                  const avatarUrl = profileCache[member.userId]?.avatarUrl || localProfiles[member.userId]?.avatarUrl;
                   return (
                     <div key={member.userId} className="flex items-center justify-between px-4 py-2 hover:bg-orange-50 group">
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
