@@ -6,12 +6,12 @@ import {
   Modal,
   Form,
   Input,
-  Space,
   Tabs,
   Image,
   Descriptions,
   Typography,
   message,
+  Space,
 } from 'antd';
 import { CheckOutlined, CloseOutlined, EyeOutlined } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -119,30 +119,15 @@ export default function AdminSellerApplicationsPage() {
     {
       title: 'Hành động',
       key: 'actions',
+      width: 90,
+      fixed: 'right' as const,
+      align: 'center' as const,
       render: (_: unknown, r: SellerApplicationResponse) => (
-        <Space>
-          <Button size="small" icon={<EyeOutlined />} onClick={() => setViewApp(r)}>Xem</Button>
-          {r.status === 'PENDING' && (
-            <>
-              <Button
-                size="small"
-                type="primary"
-                icon={<CheckOutlined />}
-                onClick={() => { setReviewModal({ app: r, action: 'approve' }); form.resetFields(); }}
-              >
-                Duyệt
-              </Button>
-              <Button
-                size="small"
-                danger
-                icon={<CloseOutlined />}
-                onClick={() => { setReviewModal({ app: r, action: 'reject' }); form.resetFields(); }}
-              >
-                Từ chối
-              </Button>
-            </>
-          )}
-        </Space>
+        <Button
+          type="text"
+          icon={<EyeOutlined style={{ fontSize: '16px', color: '#1890ff' }} />}
+          onClick={() => setViewApp(r)}
+        />
       ),
     },
   ];
@@ -176,7 +161,36 @@ export default function AdminSellerApplicationsPage() {
       <Modal
         open={!!viewApp}
         onCancel={() => setViewApp(null)}
-        footer={null}
+        footer={
+          viewApp?.status === 'PENDING' ? (
+            <Space>
+              <Button onClick={() => setViewApp(null)}>Đóng</Button>
+              <Button
+                type="primary"
+                icon={<CheckOutlined />}
+                style={{ backgroundColor: '#52c41a', borderColor: '#52c41a' }}
+                onClick={() => {
+                  setReviewModal({ app: viewApp, action: 'approve' });
+                  form.resetFields();
+                }}
+              >
+                Duyệt
+              </Button>
+              <Button
+                danger
+                icon={<CloseOutlined />}
+                onClick={() => {
+                  setReviewModal({ app: viewApp, action: 'reject' });
+                  form.resetFields();
+                }}
+              >
+                Từ chối
+              </Button>
+            </Space>
+          ) : (
+            <Button onClick={() => setViewApp(null)}>Đóng</Button>
+          )
+        }
         width={700}
         title="Chi tiết đơn đăng ký"
       >
