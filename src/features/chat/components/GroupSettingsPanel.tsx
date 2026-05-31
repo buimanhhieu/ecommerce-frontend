@@ -299,7 +299,7 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
              className="mt-6 w-full rounded-xl bg-orange-500 py-2.5 text-white font-semibold hover:bg-orange-600 transition-colors"
              onClick={() => {
                 if (inviteToken) {
-                   navigator.clipboard.writeText(``                   navigator.clipboard.writeText(`{import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`);
+                   navigator.clipboard.writeText(`${import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`);
                    toast.success('Đã sao chép liên kết nhóm');
                 }
              }}
