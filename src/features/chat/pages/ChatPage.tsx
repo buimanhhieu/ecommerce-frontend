@@ -556,6 +556,7 @@ export default function ChatPage() {
   ].sort((a, b) => b.ts - a.ts);
 
   const filteredItems = sidebarItems.filter((item) => {
+    if (sidebarFilter === 'friends') return false;
     // 1. Filter by tab
     if (sidebarFilter === 'unread') {
       if (item.kind === 'conv' && item.conv) {
