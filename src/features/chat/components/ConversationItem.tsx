@@ -31,6 +31,30 @@ function timeAgo(ts?: string | number): string {
 export function formatLastMessage(msg?: any): string {
   if (!msg) return 'Bắt đầu cuộc trò chuyện';
   
+  // If msg is stringified JSON, try to parse it
+  if (typeof msg === 'string') {
+    try {
+      const parsed = JSON.parse(msg);
+      if (parsed && typeof parsed === 'object') {
+        msg = parsed;
+      }
+    } catch (e) {}
+  }
+  
+  if (typeof msg === 'object' && msg !== null) {
+    if (msg.type === 'STICKER') return '[Nhãn dán]';
+    if (msg.type === 'GIF') return '[Ảnh GIF]';
+    if (msg.type === 'IMAGE' || msg.type === 'PICTURE') return '[Hình ảnh]';
+    if (msg.type === 'VIDEO') return '[Video]';
+    if (msg.type === 'VOICE' || msg.type === 'AUDIO') return '[Tin nhắn thoại]';
+    if (msg.type === 'VOUCHER') return '[Voucher]';
+    if (msg.type === 'PRODUCT') return '[Sản phẩm]';
+    if (msg.type === 'ORDER') return '[Hóa đơn]';
+    if (msg.type === 'CALL') return '[Cuộc gọi]';
+    if (msg.type === 'FRIEND_REQUEST') return '[Lời mời kết bạn]';
+    if (msg.type === 'FRIEND_ACCEPT') return '[Đã kết bạn]';
+  }
+
   let text = msg;
   // Nếu msg là object (như { content: "..." })
   if (typeof msg === 'object' && msg !== null) {

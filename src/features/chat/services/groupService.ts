@@ -69,6 +69,19 @@ export const groupService = {
     await api.post(`${BASE}/${groupId}/leave`);
   },
 
+  getPendingMembers: async (groupId: string): Promise<GroupMember[]> => {
+    const res = await api.get(`${BASE}/${groupId}/pending-members`);
+    return res.data.data ?? [];
+  },
+
+  approveMember: async (groupId: string, userId: string): Promise<void> => {
+    await api.post(`${BASE}/${groupId}/members/${userId}/approve`);
+  },
+
+  rejectMember: async (groupId: string, userId: string): Promise<void> => {
+    await api.post(`${BASE}/${groupId}/members/${userId}/reject`);
+  },
+
   muteGroup: async (groupId: string, durationMs: number, mentionsOnly = false): Promise<void> => {
     await api.post(`${BASE}/${groupId}/mute`, { durationMs, mentionsOnly });
   },
