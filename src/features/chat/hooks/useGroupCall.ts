@@ -282,6 +282,26 @@ export function useGroupCall() {
       endGroupCall();
     };
 
+    // Backup mechanism: If we miss the group_call_ended event, the new_group_message (CALL type) will dismiss the ringing
+    const onNewGroupMessage = (data: { groupId: string; message: any }) => {
+      const msg = data.message;
+      if (msg?.type === 'CALL' || msg?.type === 'GROUP_CALL') {
+        try {
+          const content = typeof msg.content === 'string' ? JSON.parse(msg.content) : msg.content;
+          if (content?.status === 'missed' || content?.status === 'ended') {
+            const state = useGroupCallStore.getState();
+            if (state.status === 'ringing' && state.groupId === data.groupId) {
+              console.log('[GCALL] Backup: Missed call message received, dismissing ringing overlay');
+              stopLocalStream();
+              closeAllPeerConnections();
+              setParticipants({});
+              endGroupCall();
+            }
+          }
+        } catch { /* ignore */ }
+      }
+    };
+
     // Incoming group call notification (this user is being invited)
     const onIncomingCall = (data: {
       groupId: string;
@@ -398,6 +418,7 @@ export function useGroupCall() {
     socket.on('group_call_participant_joined', onParticipantJoined);
     socket.on('group_call_participant_left', onParticipantLeft);
     socket.on('group_call_ended', onCallEnded);
+    socket.on('new_group_message', onNewGroupMessage);
     socket.on('group_incoming_call', onIncomingCall);
     socket.on('group_webrtc_signal', onWebrtcSignal);
     socket.on('group_active_call_status', onActiveCallStatus);
@@ -406,6 +427,7 @@ export function useGroupCall() {
       socket.off('group_call_participant_joined', onParticipantJoined);
       socket.off('group_call_participant_left', onParticipantLeft);
       socket.off('group_call_ended', onCallEnded);
+      socket.off('new_group_message', onNewGroupMessage);
       socket.off('group_incoming_call', onIncomingCall);
       socket.off('group_webrtc_signal', onWebrtcSignal);
       socket.off('group_active_call_status', onActiveCallStatus);
