@@ -28,7 +28,7 @@ function timeAgo(ts?: string | number): string {
   return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 }
 
-function formatLastMessage(msg?: any): string {
+export function formatLastMessage(msg?: any): string {
   if (!msg) return 'Bắt đầu cuộc trò chuyện';
   
   let text = msg;
@@ -39,9 +39,62 @@ function formatLastMessage(msg?: any): string {
 
   if (typeof text !== 'string') return String(text);
 
+  const lowerText = text.toLowerCase();
+
+  // Detect GIF or Sticker from raw URL strings
+  if (lowerText.includes('giphy.com') || lowerText.endsWith('.gif') || lowerText.includes('/giphy/') || lowerText.includes('/gifs/')) {
+    if (lowerText.includes('sticker')) {
+      return '[Nhãn dán]';
+    }
+    return '[Ảnh GIF]';
+  }
+  if (lowerText.includes('sticker')) {
+    return '[Nhãn dán]';
+  }
+
+  // Detect general uploaded files/images/videos/audios
+  if (
+    lowerText.includes('/chat/upload') ||
+    lowerText.includes('/api/chat/download') ||
+    lowerText.endsWith('.png') ||
+    lowerText.endsWith('.jpg') ||
+    lowerText.endsWith('.jpeg') ||
+    lowerText.endsWith('.webp') ||
+    lowerText.endsWith('.mp3') ||
+    lowerText.endsWith('.wav') ||
+    lowerText.endsWith('.m4a') ||
+    lowerText.endsWith('.aac') ||
+    lowerText.endsWith('.opus') ||
+    lowerText.endsWith('.mp4') ||
+    lowerText.endsWith('.mov') ||
+    lowerText.endsWith('.avi') ||
+    lowerText.endsWith('.webm')
+  ) {
+    if (
+      lowerText.endsWith('.mp3') ||
+      lowerText.endsWith('.wav') ||
+      lowerText.endsWith('.m4a') ||
+      lowerText.endsWith('.aac') ||
+      lowerText.endsWith('.opus') ||
+      lowerText.includes('voice') ||
+      lowerText.includes('audio')
+    ) {
+      return '[Tin nhắn thoại]';
+    }
+    if (
+      lowerText.endsWith('.mp4') ||
+      lowerText.endsWith('.mov') ||
+      lowerText.endsWith('.avi') ||
+      lowerText.endsWith('.webm') ||
+      lowerText.includes('video')
+    ) {
+      return '[Video]';
+    }
+    return '[Hình ảnh]';
+  }
+
   // Fallback: Backend có thể cắt ngắn chuỗi JSON (truncate) nên JSON.parse sẽ lỗi.
   // Dùng string match để nhận diện các payload đặc biệt.
-  const lowerText = text.toLowerCase();
   if (text.startsWith('{"id":') || text.includes('"productid":') || text.includes('"price":')) return '[Sản phẩm]';
   if (text.includes('"voucherid":')) return '[Voucher]';
   if (text.includes('"orderid":')) return '[Hóa đơn]';

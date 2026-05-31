@@ -7,6 +7,8 @@ import { chatService } from '../services/chatService';
 import { userService } from '@/features/user/services/userService';
 import type { ProductCardContent } from '../types';
 
+import { formatLastMessage } from './ConversationItem';
+
 interface Props {
   product: ProductCardContent;
   onClose: () => void;
@@ -146,7 +148,7 @@ const ShareProductModal: React.FC<Props> = ({ product, onClose }) => {
                   <div className="flex-1 text-left min-w-0">
                     <p className={`text-sm font-medium truncate ${isSelected ? 'text-orange-600' : 'text-gray-800'}`}>{name}</p>
                     {conv.lastMessage && (
-                      <p className="text-xs text-gray-400 truncate">{conv.lastMessage}</p>
+                      <p className="text-xs text-gray-400 truncate">{formatLastMessage(conv.lastMessage)}</p>
                     )}
                   </div>
                   {isSelected && (
