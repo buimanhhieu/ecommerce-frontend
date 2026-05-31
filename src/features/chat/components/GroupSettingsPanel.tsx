@@ -285,7 +285,7 @@ export default function GroupSettingsPanel({ group, myMember, onClose }: Props) 
                  <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
              ) : inviteToken ? (
                  <QRCode
-                    value={``                    value={`{import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`}
+                    value={`${import.meta.env.VITE_APP_URL || 'http://localhost:5173'}/qr/group/${group.groupId}?token=${inviteToken}`}
                     size={200}
                     color="#000000"
                     bordered={false}
