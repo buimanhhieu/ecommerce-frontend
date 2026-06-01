@@ -248,7 +248,7 @@ export default function ChatPage() {
       if (conv.conversationType === 'DIRECT') return conv.sellerId;
       return isSeller ? conv.userId : conv.sellerId;
     });
-    const friendIds = friends.map((f) => isSeller ? f.userId : (f.sellerId || f.userId));
+    const friendIds = friends.map((f) => f.userId === user.id ? f.sellerId : f.userId);
     const idsToFetch = [...convIds, ...friendIds]
       .filter((id): id is string => !!id && !profileCache[id]);
     const uniqueIds = [...new Set(idsToFetch)];
@@ -702,7 +702,10 @@ export default function ChatPage() {
               </div>
             ) : (
               friends.map((friend) => {
-                const friendId = isSeller ? friend.userId : (friend.sellerId || friend.userId);
+                // Resolve the friend's id = the side that is NOT the current user.
+                // Each direct conv record stores {userId, sellerId}; the friend is
+                // whichever one differs from our own id.
+                const friendId = friend.userId === user?.id ? friend.sellerId : friend.userId;
                 const profile = friendId ? profileCache[friendId] : undefined;
                 const isOnline = !!(friendId && presenceByUserId[friendId]);
                 return (
