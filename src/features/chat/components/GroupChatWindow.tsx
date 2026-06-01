@@ -18,6 +18,7 @@ import GroupChatInput from './GroupChatInput';
 import GroupMembersPanel from './GroupMembersPanel';
 import GroupSettingsPanel from './GroupSettingsPanel';
 import PinnedMessagesPanel from './PinnedMessagesPanel';
+import PinnedBanner from './PinnedBanner';
 import MuteGroupModal from './MuteGroupModal';
 import AddMembersModal from './AddMembersModal';
 import UserProfilePanel from './UserProfilePanel';
@@ -144,14 +145,35 @@ export default function GroupChatWindow({
     setShowJumpToLatest(false);
   }, []);
 
-  const scrollToMessage = useCallback((messageId: string) => {
-    const el = document.getElementById(`msg-${messageId}`);
+  const scrollToMessage = useCallback(async (messageId: string) => {
+    // Fast path — message already rendered
+    let el = document.getElementById(`msg-${messageId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setHighlightedMessageId(messageId);
       setTimeout(() => setHighlightedMessageId(null), 2000);
+      return;
     }
-  }, []);
+
+    // Slow path — message is in an older page that hasn't been loaded yet.
+    // Iteratively fetch older pages until the message DOM node appears or
+    // there's nothing left to load. Capped at 30 page fetches as a safety net.
+    let attempts = 0;
+    while (attempts < 30) {
+      if (!hasNextPage) break;
+      await fetchNextPage();
+      // Wait one tick for DOM to flush
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      el = document.getElementById(`msg-${messageId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setHighlightedMessageId(messageId);
+        setTimeout(() => setHighlightedMessageId(null), 2000);
+        return;
+      }
+      attempts += 1;
+    }
+  }, [fetchNextPage, hasNextPage]);
 
   // Instant jump when switching to a different group or when messages first load
   const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
@@ -341,6 +363,14 @@ export default function GroupChatWindow({
           onAudioCall={onAudioCall ?? (() => {})}
           onVideoCall={onVideoCall ?? (() => {})}
           onJoinCall={onJoinCall}
+        />
+
+        {/* Pinned messages banner — always visible when there's at least 1 pin */}
+        <PinnedBanner
+          groupId={groupId}
+          pins={pins}
+          myRole={myMember?.role}
+          onJumpToMessage={scrollToMessage}
         />
 
         {/* Messages */}

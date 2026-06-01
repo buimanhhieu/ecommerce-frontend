@@ -291,7 +291,12 @@ export function usePinMessage(groupId: string) {
   return useMutation({
     mutationFn: (messageId: string) => groupMessageService.pinMessage(groupId, messageId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['group', groupId, 'pins'] }),
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: unknown) => {
+      const msg = (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data?.error
+        || (err as Error)?.message
+        || 'Không thể ghim tin nhắn';
+      toast.error(msg);
+    },
   });
 }
 
