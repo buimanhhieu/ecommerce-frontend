@@ -967,8 +967,16 @@ export default function CheckoutPage() {
                   </button>
                   <button
                     type="submit"
-                    disabled={addAddress.isPending}
-                    className="flex items-center gap-1.5 rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60 transition-colors"
+                    disabled={
+                      addAddress.isPending
+                      || !newAddress.receiverName?.trim()
+                      || !newAddress.phone?.trim()
+                      || !newAddress.province?.trim()
+                      || !newAddress.district?.trim()
+                      || !newAddress.ward?.trim()
+                      || !newAddress.street?.trim()
+                    }
+                    className="flex items-center gap-1.5 rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" /> {addAddress.isPending ? 'Đang lưu...' : 'Lưu địa chỉ'}
                   </button>
