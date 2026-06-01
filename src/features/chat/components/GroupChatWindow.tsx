@@ -245,11 +245,12 @@ export default function GroupChatWindow({
     const scrollingDown = target.scrollTop > lastScrollTopRef.current;
     lastScrollTopRef.current = target.scrollTop;
 
-    // Track user reading position. Lower threshold (30px) catches even small
-    // intentional scrolls. Hysteresis prevents flip-flop near the bottom.
-    if (distance > 30) {
+    // Direction-aware tracking:
+    //   ANY upward motion (> 5px from bottom) → user is reading old msgs
+    //   Reaching bottom while scrolling down → reset
+    if (!scrollingDown && distance > 5) {
       userScrolledUpRef.current = true;
-    } else if (distance < 10) {
+    } else if (scrollingDown && distance < 10) {
       userScrolledUpRef.current = false;
       setShowJumpToLatest(false);
       setUnreadWhileScrolledUp(0);
