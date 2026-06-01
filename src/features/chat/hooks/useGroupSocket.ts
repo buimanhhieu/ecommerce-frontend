@@ -46,12 +46,15 @@ export function useGroupGlobalSocket() {
     const onNewGroupMessage = (data: { groupId: string; message: GroupMessage }) => {
       console.log('[socket] new_group_message received', data.groupId, data.message?.messageId);
       const { addGroupMessage } = useGroupStore.getState();
-      // Add to message store so GroupChatWindow renders immediately
+      // Add to message store directly — GroupChatWindow reads from store and
+      // renders immediately. No need to invalidate the messages query (doing
+      // so would refetch page 1 → `setGroupMessages` REPLACES the entire
+      // activeMessages list with just 10 items → scrollHeight collapses →
+      // browser auto-clamps scrollTop → view jumps to bottom. THAT'S the
+      // root cause of "auto-scroll on new message" bug.
       addGroupMessage(data.groupId, data.message);
       // Invalidate group list so sidebar timestamp + unread badge refresh
       qc.invalidateQueries({ queryKey: ['group', 'list'] });
-      // Also invalidate messages query so GroupChatWindow refetches if needed
-      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'messages'] });
     };
 
     socket.on('group_created', onGroupCreated);

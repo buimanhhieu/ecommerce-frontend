@@ -168,34 +168,29 @@ export default function GroupChatWindow({
     userScrolledUpRef.current = false;
   }, []);
 
-  // When switching to a different group, message-list height grows again as
-  // late-loading content (poll cards, images, avatars) flushes — initial
-  // scrollToBottom hits the OLD scrollHeight and ends up mid-list. Observe
-  // size changes for a short window after group switch and re-stick to bottom.
+  // After group switch, late-loading content (poll cards, images) may grow
+  // scrollHeight slightly after the initial scrollToBottom. Instead of using
+  // a ResizeObserver (which had unexplained race conditions causing scroll),
+  // just schedule a couple of extra scrollToBottom('auto') calls. The ref
+  // check inside scrollToBottom prevents them from firing if the user
+  // scrolled up in the meantime.
   useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    let cancelled = false;
-    const startedAt = Date.now();
-    const stickWindowMs = 1500; // re-stick during the first 1.5s after switch
-    const obs = new ResizeObserver(() => {
-      if (cancelled) return;
-      if (Date.now() - startedAt > stickWindowMs) return;
-      // Only stick if user is at the LITERAL bottom AND hasn't manually
-      // scrolled up. The ref guard prevents the observer from yanking a
-      // user who scrolled up within the group-switch window.
-      if (userScrolledUpRef.current) return;
-      const distance = container.scrollHeight - (container.scrollTop + container.clientHeight);
-      if (distance < 5) {
+    const timers = [
+      setTimeout(() => {
+        if (userScrolledUpRef.current) return;
+        const container = scrollContainerRef.current;
+        if (!container) return;
         container.scrollTop = container.scrollHeight;
-      }
-    });
-    Array.from(container.children).forEach((child) => obs.observe(child));
-    const timeout = setTimeout(() => { cancelled = true; obs.disconnect(); }, stickWindowMs + 100);
+      }, 300),
+      setTimeout(() => {
+        if (userScrolledUpRef.current) return;
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        container.scrollTop = container.scrollHeight;
+      }, 800),
+    ];
     return () => {
-      cancelled = true;
-      obs.disconnect();
-      clearTimeout(timeout);
+      timers.forEach(clearTimeout);
       if (scrollDebounceRef.current) {
         clearTimeout(scrollDebounceRef.current);
         scrollDebounceRef.current = null;

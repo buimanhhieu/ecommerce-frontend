@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus, Users2 } from 'lucide-react';
+import { MessageCircle, Loader2, Search, Info, ArrowLeft, X, ChevronUp, ChevronDown, Video, Phone, UserPlus, Trash2, Users, Sparkles, HelpCircle, MessageSquarePlus, Users2, ArrowDown } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useGroupCallStore } from '@/stores/groupCallStore';
@@ -117,6 +117,17 @@ export default function ChatPage() {
 
   // Derive store message count early so the scroll useEffect can depend on it (avoids mid-component hook)
   const storeMessageCount = messages[activeConversationId ?? '']?.length ?? 0;
+
+  // ── Scroll-position tracking (ported from GroupChatWindow) ──
+  // True once the user has scrolled noticeably away from the bottom. Stays
+  // true until they manually scroll back to the bottom (or click the jump button).
+  const userScrolledUpRef = useRef(false);
+  const lastScrollTopRef = useRef(0);
+  const lastDistanceFromBottomRef = useRef(0);
+  const scrollDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevLastMessageIdRef = useRef<string | null>(null);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [unreadWhileScrolledUp, setUnreadWhileScrolledUp] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');       // sidebar conversation search
   const [sidebarFilter, setSidebarFilter] = useState<'all' | 'unread' | 'groups' | 'friends'>('all');
   const [profileCache, setProfileCache] = useState<Record<string, ParticipantProfile>>({});
@@ -291,38 +302,90 @@ export default function ChatPage() {
     });
   }, [searchParams, conversations, createConversation, setActiveConversation]);
 
-  const scrollToBottom = useCallback((smooth = false) => {
-    // double rAF: frame 1 = layout, frame 2 = paint — đảm bảo scrollHeight đã cập nhật
-    requestAnimationFrame(() => {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    // Debounce: coalesce rapid-fire calls into one animation
+    if (scrollDebounceRef.current) clearTimeout(scrollDebounceRef.current);
+    scrollDebounceRef.current = setTimeout(() => {
+      scrollDebounceRef.current = null;
+      // Re-check: if user started scrolling up during the debounce wait, respect their intent
+      if (userScrolledUpRef.current) return;
       requestAnimationFrame(() => {
         const container = messagesContainerRef.current;
         if (!container) return;
-        container.scrollTop = container.scrollHeight;
-        if (smooth) {
+        if (behavior === 'smooth') {
           container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        } else {
+          container.scrollTop = container.scrollHeight;
         }
       });
-    });
+    }, behavior === 'smooth' ? 60 : 0);
+    setShowJumpToLatest(false);
+    setUnreadWhileScrolledUp(0);
+    userScrolledUpRef.current = false;
+  }, []);
+
+  // Track scroll position to know if user is reading old messages
+  const handleMessagesScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const target = e.currentTarget;
+    const distance = target.scrollHeight - (target.scrollTop + target.clientHeight);
+    const scrollingDown = target.scrollTop > lastScrollTopRef.current;
+    lastScrollTopRef.current = target.scrollTop;
+    lastDistanceFromBottomRef.current = distance;
+
+    // ANY upward motion (> 5px from bottom) → user is reading old msgs
+    if (!scrollingDown && distance > 5) {
+      userScrolledUpRef.current = true;
+    } else if (scrollingDown && distance < 10) {
+      // Reaching bottom while scrolling down → reset
+      userScrolledUpRef.current = false;
+      setShowJumpToLatest(false);
+      setUnreadWhileScrolledUp(0);
+    }
   }, []);
 
   // Scroll tức thì khi đổi conversation
   useEffect(() => {
     if (!activeConversationId) return;
-    scrollToBottom(false);
+    userScrolledUpRef.current = false;
+    lastDistanceFromBottomRef.current = 0;
+    prevLastMessageIdRef.current = null;
+    setShowJumpToLatest(false);
+    setUnreadWhileScrolledUp(0);
+    scrollToBottom('auto');
   }, [activeConversationId, scrollToBottom]);
 
   // Scroll khi messages vừa load xong (msgsLoading: true → false)
   useEffect(() => {
     if (prevMsgsLoadingRef.current && !msgsLoading) {
-      scrollToBottom(false);
+      userScrolledUpRef.current = false;
+      scrollToBottom('auto');
     }
     prevMsgsLoadingRef.current = msgsLoading;
   }, [msgsLoading, scrollToBottom]);
 
-  // Scroll mượt khi có tin nhắn mới (socket hoặc gửi đi)
+  // Khi có tin nhắn mới: chỉ auto-scroll nếu user đang ở gần đáy, ngược lại hiện nút V
   useEffect(() => {
-    if (!storeMessageCount) return;
-    scrollToBottom(true);
+    if (!storeMessageCount || !activeConversationId) return;
+    const storemsgs = messages[activeConversationId] ?? [];
+    const lastMsg = storemsgs[storemsgs.length - 1];
+    const lastMsgId = lastMsg?.id ?? null;
+
+    // Skip nếu không phải tin nhắn mới thực sự
+    if (lastMsgId === prevLastMessageIdRef.current) return;
+    const isFirstLoad = prevLastMessageIdRef.current === null;
+    prevLastMessageIdRef.current = lastMsgId;
+    if (isFirstLoad) return; // Đã xử lý bởi conversation switch effect
+
+    const isOwnMessage = lastMsg?.senderId === user?.id;
+    const wasAtBottom = !userScrolledUpRef.current && lastDistanceFromBottomRef.current < 10;
+
+    if (isOwnMessage || wasAtBottom) {
+      scrollToBottom('smooth');
+    } else {
+      // User đang xem tin cũ → hiện nút V, không tự scroll
+      setShowJumpToLatest(true);
+      setUnreadWhileScrolledUp((c) => c + 1);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeMessageCount, activeConversationId]);
 
@@ -537,9 +600,9 @@ export default function ChatPage() {
     ? groups.find((group) => group.groupId === groupCallState.groupId)
     : undefined;
 
-  // Scroll to bottom when typing indicator appears
+  // Scroll to bottom when typing indicator appears — only if user is already at bottom
   useEffect(() => {
-    if (someoneTyping) scrollToBottom(true);
+    if (someoneTyping && !userScrolledUpRef.current) scrollToBottom('smooth');
   }, [someoneTyping, scrollToBottom]);
 
   // Gộp 1-1 conversations và groups, sort theo tin nhắn gần nhất
@@ -969,7 +1032,7 @@ export default function ChatPage() {
             )}
 
             {/* Messages */}
-            <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="flex-1 overflow-y-auto px-6 py-4 bg-gray-50 relative">
               {msgsLoading ? (
                 <div className="flex items-center justify-center h-full">
                   <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />
@@ -1066,6 +1129,25 @@ export default function ChatPage() {
               })()}
               <div ref={messagesEndRef} />
             </div>
+
+            {/* Jump to latest button (nút V) — hiện khi user đang xem tin cũ */}
+            {showJumpToLatest && (
+              <div className="absolute bottom-24 right-6 z-10">
+                <button
+                  type="button"
+                  onClick={() => scrollToBottom('smooth')}
+                  className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-gray-700 shadow-lg ring-1 ring-gray-200 transition hover:bg-gray-50 hover:text-orange-500"
+                  aria-label="Xuống tin nhắn mới nhất"
+                >
+                  <ArrowDown className="h-6 w-6" />
+                  {unreadWhileScrolledUp > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center shadow">
+                      {unreadWhileScrolledUp > 99 ? '99+' : unreadWhileScrolledUp}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* FAQ Toggle bar — user side, only when chat has messages */}
             {!isSeller && shopFaqs.length > 0 && activeMessages.length > 0 && (
