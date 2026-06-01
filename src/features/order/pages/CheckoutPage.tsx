@@ -321,7 +321,7 @@ export default function CheckoutPage() {
         const order = createdOrders[0];
         try {
           const token = localStorage.getItem('access_token');
-          const res = await fetch(`http://localhost:8080/api/payments/create?method=${paymentMethod}`, {
+          const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/payments/create?method=${paymentMethod}`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

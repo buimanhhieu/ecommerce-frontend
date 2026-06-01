@@ -26,8 +26,8 @@ export default function PaymentResultPage() {
     if (isSuccess && orderIdParam) {
       const token = localStorage.getItem('access_token');
       const confirmUrl = method === 'payos' 
-        ? 'http://localhost:8080/api/payments/payos-confirm'
-        : 'http://localhost:8080/api/payments/momo-confirm';
+        ? `${import.meta.env.VITE_API_BASE_URL}/api/payments/payos-confirm`
+        : `${import.meta.env.VITE_API_BASE_URL}/api/payments/momo-confirm`;
 
       fetch(confirmUrl, {
         method: 'POST',
