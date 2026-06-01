@@ -143,20 +143,15 @@ export default function GroupChatWindow({
   // would otherwise trigger overlapping smooth-scroll animations → jumpy UX.
   const scrollDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isNearBottom = useCallback(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return true;
-    // Strict threshold: only auto-scroll when essentially AT the bottom.
-    // A larger threshold caused random scrolling when user was just slightly
-    // scrolled up reading older messages.
-    return container.scrollHeight - (container.scrollTop + container.clientHeight) < 50;
-  }, []);
-
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
     // Debounce: coalesce rapid-fire calls (multi-message burst) into one
     // animation by waiting 60ms for the burst to settle, then scrolling once.
     if (scrollDebounceRef.current) clearTimeout(scrollDebounceRef.current);
     scrollDebounceRef.current = setTimeout(() => {
+      scrollDebounceRef.current = null;
+      // Re-check: if user started scrolling up during the debounce wait,
+      // don't yank them down — respect their intent.
+      if (userScrolledUpRef.current) return;
       requestAnimationFrame(() => {
         const container = scrollContainerRef.current;
         if (!container) return;
@@ -186,10 +181,12 @@ export default function GroupChatWindow({
     const obs = new ResizeObserver(() => {
       if (cancelled) return;
       if (Date.now() - startedAt > stickWindowMs) return;
-      // Only stick if user is essentially AT the bottom. Strict threshold
-      // prevents auto-scroll surprises when user is reading older messages.
+      // Only stick if user is at the LITERAL bottom AND hasn't manually
+      // scrolled up. The ref guard prevents the observer from yanking a
+      // user who scrolled up within the group-switch window.
+      if (userScrolledUpRef.current) return;
       const distance = container.scrollHeight - (container.scrollTop + container.clientHeight);
-      if (distance < 50) {
+      if (distance < 5) {
         container.scrollTop = container.scrollHeight;
       }
     });
@@ -291,24 +288,16 @@ export default function GroupChatWindow({
 
     if (!hasNewLatestMessage) return;
 
-    // Always scroll for the user's own outgoing message — they just hit Send,
-    // intent = be at the bottom.
+    // Always scroll for the user's own outgoing message — they just hit Send.
     const lastMsg = activeMessages[activeMessages.length - 1];
     const isOwnMessage = lastMsg?.senderId === user?.id;
 
-    // For incoming messages: trust userScrolledUpRef (set by real scroll events).
-    // Also do a generous distance fallback (< 100 from bottom = "still at bottom")
-    // to catch the case where DOM was already updated when this effect runs.
-    // The new message added ~50-80px below current view, so 100px threshold
-    // accommodates the new-message height + small slack without pulling users
-    // who actually scrolled up.
-    const container = scrollContainerRef.current;
-    const distanceFromBottom = container
-      ? container.scrollHeight - (container.scrollTop + container.clientHeight)
-      : 0;
-    const wasAtBottom = !userScrolledUpRef.current && distanceFromBottom < 100;
-
-    if (isOwnMessage || wasAtBottom) {
+    // For incoming messages: TRUST userScrolledUpRef ALONE. Distance-based
+    // checks (isNearBottom) are unreliable after the new message's DOM was
+    // appended (user who was at bottom is suddenly 60-80px above new bottom).
+    // The ref reflects real user scroll intent from scroll events, and the
+    // hysteresis 30/10 in handleScroll handles small bumps near the bottom.
+    if (isOwnMessage || !userScrolledUpRef.current) {
       scrollToBottom('smooth');
     } else {
       setShowJumpToLatest(true);
