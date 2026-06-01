@@ -294,19 +294,16 @@ export default function GroupChatWindow({
 
     if (!hasNewLatestMessage) return;
 
-    // Always scroll for the user's own outgoing message — they just hit Send.
     const lastMsg = activeMessages[activeMessages.length - 1];
     const isOwnMessage = lastMsg?.senderId === user?.id;
 
-    // For incoming: use the LAST KNOWN distance from BEFORE the new message
-    // DOM was appended. This is captured by handleScroll on every user scroll
-    // and on the initial auto-scroll. Avoids the offset bug where distance
-    // measured after the new message arrives appears artificially large.
-    const wasAtBottomPreMessage = lastDistanceFromBottomRef.current < 30;
+    // For incoming: auto-scroll ONLY when ALL signals say the user is at the
+    // literal bottom. Strict threshold (< 10px from bottom pre-message) plus
+    // ref check. Any doubt → show V button. Predictable beats clever.
+    const wasLiterallyAtBottom =
+      !userScrolledUpRef.current && lastDistanceFromBottomRef.current < 10;
 
-    if (isOwnMessage) {
-      scrollToBottom('smooth');
-    } else if (!userScrolledUpRef.current && wasAtBottomPreMessage) {
+    if (isOwnMessage || wasLiterallyAtBottom) {
       scrollToBottom('smooth');
     } else {
       setShowJumpToLatest(true);
