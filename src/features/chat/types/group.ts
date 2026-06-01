@@ -26,6 +26,9 @@ export interface Group {
   createdAt: string;
   updatedAt: string;
   lastMessageAt?: string;
+  lastMessage?: string;
+  lastMessageType?: string;
+  lastMessageSenderId?: string;
   /** Attached by listGroupsByUser — caller's own member metadata */
   memberMeta?: GroupMemberMeta;
 }

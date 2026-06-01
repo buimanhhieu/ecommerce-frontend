@@ -22,10 +22,27 @@ function timeAgo(ts?: string): string {
   return new Date(ts).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
 }
 
+function previewByType(type?: string, content?: string): string {
+  if (!type || type === 'TEXT') return content || '';
+  if (type === 'IMAGE') return '[Hình ảnh]';
+  if (type === 'VIDEO') return '[Video]';
+  if (type === 'AUDIO') return '[Tin nhắn thoại]';
+  if (type === 'PDF') return '[Tệp PDF]';
+  if (type === 'GIF') return '[Ảnh GIF]';
+  if (type === 'VOUCHER') return '[Voucher]';
+  if (type === 'PRODUCT') return '[Sản phẩm]';
+  if (type === 'CALL') return '[Cuộc gọi]';
+  if (type === 'POLL') return '[Bình chọn]';
+  if (type === 'REMINDER') return '[Nhắc hẹn]';
+  if (type === 'SYSTEM') return content || '';
+  return content || '';
+}
+
 const GroupConversationItem: React.FC<Props> = ({ group, isActive, onClick }) => {
-  const initial = group.name.charAt(0).toUpperCase();
+  const initial = (group.name || '?').charAt(0).toUpperCase();
   const unread = group.memberMeta?.unreadCount ?? 0;
   const role = group.memberMeta?.role;
+  const preview = previewByType(group.lastMessageType, group.lastMessage);
 
   return (
     <button
@@ -65,7 +82,9 @@ const GroupConversationItem: React.FC<Props> = ({ group, isActive, onClick }) =>
           <span className="text-[11px] text-gray-400 shrink-0">{timeAgo(group.lastMessageAt || group.updatedAt)}</span>
         </div>
         <div className="flex items-center justify-between gap-1 mt-0.5">
-          <p className="text-xs text-gray-500 truncate">{group.memberCount} thành viên</p>
+          <p className="text-xs text-gray-500 truncate">
+            {preview || `${group.memberCount} thành viên`}
+          </p>
           {unread > 0 && (
             <span className="shrink-0 h-5 min-w-5 px-1 rounded-full bg-orange-500 text-white text-[10px] flex items-center justify-center font-bold">
               {unread > 9 ? '9+' : unread}
