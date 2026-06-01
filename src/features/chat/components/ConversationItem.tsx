@@ -30,9 +30,16 @@ function timeAgo(ts?: string | number): string {
 
 export function formatLastMessage(msg?: any): string {
   if (!msg) return 'Bắt đầu cuộc trò chuyện';
-  
+
   // If msg is stringified JSON, try to parse it
   if (typeof msg === 'string') {
+    // Legacy data: friend-request JSON was stored raw and the backend
+    // truncated to 100 chars → invalid JSON that JSON.parse can't handle.
+    // Detect by prefix so the sidebar doesn't leak `{"fromUserId":"<uuid>"...`.
+    const trimmed = msg.trimStart();
+    if (trimmed.startsWith('{"fromUserId"') || trimmed.startsWith('{"toUserId"')) {
+      return '[Lời mời kết bạn]';
+    }
     try {
       const parsed = JSON.parse(msg);
       if (parsed && typeof parsed === 'object') {
