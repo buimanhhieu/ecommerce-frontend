@@ -56,7 +56,7 @@ export default function QRJoinPage() {
         setMessage('Tham gia nhóm thành công!');
         setTimeout(() => navigate('/chat'), 1500);
       } else if (type === 'user') {
-        await api.post('/api/chat/friends/request', { targetUserId: id });
+        await api.post('/api/chat/friends/request', { toUserId: id });
         setStatus('success');
         setMessage('Đã gửi lời mời kết bạn!');
         setTimeout(() => navigate('/chat'), 1500);
