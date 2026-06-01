@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles, Send, History, RefreshCw, Trash2, X, MessageSquarePlus } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAiChat } from '../hooks/useAiChat';
+import { useAuthStore } from '@/stores/authStore';
 
 function formatTime(d: Date) {
   return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -39,6 +40,7 @@ export default function AiChatPanel() {
     sendMessage, newConversation,
     loadHistory, openConversation, deleteAllHistory,
   } = useAiChat();
+  const isSeller = useAuthStore((s) => s.user?.role?.toUpperCase() === 'SELLER');
 
   const [input, setInput] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -111,8 +113,24 @@ export default function AiChatPanel() {
             </div>
             <p className="font-semibold text-gray-900">Xin chào! Tôi là ZORA AI</p>
             <p className="text-sm text-gray-500 mt-1 max-w-sm">
-              Hỏi gì cũng được — gợi ý sản phẩm, hướng dẫn mua hàng, hay bất kỳ thắc mắc nào.
+              {isSeller
+                ? 'Hỏi tôi về thống kê shop, đơn hàng, chính sách sàn...'
+                : 'Hỏi tôi về đơn hàng, sản phẩm, chính sách đổi trả, giao hàng...'}
             </p>
+            <div className="flex flex-col gap-2 mt-4 w-full max-w-xs">
+              {(isSeller
+                ? ['Thống kê doanh thu shop?', 'Đơn hàng cần xác nhận?', 'Chính sách Seller?']
+                : ['Chính sách đổi trả?', 'Theo dõi đơn hàng ở đâu?', 'Thời gian giao hàng?']
+              ).map((q) => (
+                <button
+                  key={q}
+                  onClick={() => sendMessage(q)}
+                  className="text-sm px-4 py-2.5 rounded-full border border-orange-200 text-orange-600 bg-orange-50/50 hover:bg-orange-100 transition-colors text-left"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

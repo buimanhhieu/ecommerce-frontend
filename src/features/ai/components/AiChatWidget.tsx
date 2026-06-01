@@ -3,10 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { Bot, X, Send, RotateCcw, ChevronLeft, Clock, Trash2, MessageSquarePlus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAiChat } from '../hooks/useAiChat';
+import { useAuthStore } from '@/stores/authStore';
 import { AiConversation } from '../services/aiService';
 
 const PRIMARY = '#FF6B35';
 const NAVY = '#0A2540';
+
+const USER_QUICK_PROMPTS = ['Chính sách đổi trả?', 'Theo dõi đơn hàng ở đâu?', 'Thời gian giao hàng?'];
+const SELLER_QUICK_PROMPTS = ['Thống kê doanh thu shop?', 'Đơn hàng cần xác nhận?', 'Chính sách Seller?'];
 
 function TypingDots() {
   return (
@@ -101,7 +105,7 @@ function HistoryPanel({
 function ChatPanel({
   messages, loading, input, setInput,
   onSend, onKeyDown, onHistory, onNew, onClose,
-  inputRef, bottomRef,
+  inputRef, bottomRef, isSeller,
 }: {
   messages: ReturnType<typeof useAiChat>['messages'];
   loading: boolean;
@@ -114,7 +118,12 @@ function ChatPanel({
   onClose: () => void;
   inputRef: React.RefObject<HTMLInputElement>;
   bottomRef: React.RefObject<HTMLDivElement>;
+  isSeller: boolean;
 }) {
+  const quickPrompts = isSeller ? SELLER_QUICK_PROMPTS : USER_QUICK_PROMPTS;
+  const subtitle = isSeller
+    ? 'Hỏi tôi về thống kê shop, đơn hàng, chính sách sàn...'
+    : 'Hỏi tôi về đơn hàng, sản phẩm, chính sách đổi trả...';
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
@@ -151,9 +160,9 @@ function ChatPanel({
               <Bot size={28} style={{ color: PRIMARY }} />
             </div>
             <p className="font-semibold text-gray-700 text-sm">Xin chào! Tôi là ZORA AI</p>
-            <p className="text-gray-400 text-xs leading-relaxed">Hỏi tôi về đơn hàng, sản phẩm, chính sách đổi trả...</p>
+            <p className="text-gray-400 text-xs leading-relaxed">{subtitle}</p>
             <div className="flex flex-col gap-2 mt-3 w-full">
-              {['Chính sách đổi trả?', 'Theo dõi đơn hàng ở đâu?', 'Thời gian giao hàng?'].map((q) => (
+              {quickPrompts.map((q) => (
                 <button key={q} onClick={() => {
                   // trigger via parent — handled in widget
                   const event = new CustomEvent('ai-quick-prompt', { detail: q });
@@ -247,6 +256,7 @@ export default function AiChatWidget() {
     sendMessage, newConversation,
     loadHistory, openConversation, deleteAllHistory,
   } = useAiChat();
+  const isSeller = useAuthStore((s) => s.user?.role?.toUpperCase() === 'SELLER');
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -321,6 +331,7 @@ export default function AiChatWidget() {
                     onNew={handleNew}
                     onClose={() => setOpen(false)}
                     inputRef={inputRef} bottomRef={bottomRef}
+                    isSeller={isSeller}
                   />
                 </motion.div>
               ) : (
