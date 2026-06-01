@@ -53,6 +53,9 @@ export function formatLastMessage(msg?: any): string {
     if (msg.type === 'CALL') return '[Cuộc gọi]';
     if (msg.type === 'FRIEND_REQUEST') return '[Lời mời kết bạn]';
     if (msg.type === 'FRIEND_ACCEPT') return '[Đã kết bạn]';
+    // Fallback for legacy data where lastMessage was stored as raw friend-request JSON
+    // (content shape: { fromUserId, toUserId } without a `type` field)
+    if (!msg.type && msg.fromUserId && msg.toUserId) return '[Lời mời kết bạn]';
   }
 
   let text = msg;
