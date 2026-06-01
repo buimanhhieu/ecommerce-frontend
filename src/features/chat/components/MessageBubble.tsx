@@ -727,7 +727,11 @@ const MessageBubble: React.FC<Props> = ({
             </div>
             <div className="min-w-0">
               <p className={`text-sm font-medium truncate max-w-[160px] ${isMine ? 'text-white' : 'text-gray-800'}`}>
-                {message.content.split('/').pop()?.split('_').slice(2).join('_') || 'Tài liệu PDF'}
+                {(() => {
+                  const last = message.content.split('/').pop() ?? '';
+                  const raw = last.split('_').slice(2).join('_');
+                  try { return decodeURIComponent(raw) || 'Tài liệu PDF'; } catch { return raw || 'Tài liệu PDF'; }
+                })()}
               </p>
               <p className={`text-xs ${isMine ? 'text-gray-400' : 'text-gray-500'}`}>PDF • Nhấn để mở</p>
             </div>
