@@ -24,8 +24,10 @@ export interface ChatReportItem {
 export interface EvidenceMessageSnapshot {
   messageId: string;
   senderId: string;
-  text: string;
-  timestamp: string;
+  text?: string;
+  content?: string;
+  timestamp?: string;
+  createdAt?: string;
 }
 
 export interface AdminProductResponse {
