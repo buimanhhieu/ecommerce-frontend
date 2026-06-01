@@ -52,6 +52,7 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
   const videoInputRef = useRef<HTMLInputElement>(null);
   const emojiRef      = useRef<HTMLDivElement>(null);
   const gifRef        = useRef<HTMLDivElement>(null);
+  const textareaRef   = useRef<HTMLTextAreaElement>(null);
   const isTypingRef   = useRef(false);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -109,6 +110,8 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
     onTyping(false);
     isTypingRef.current = false;
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    // Keep focus on the textarea so the user can keep typing without re-clicking
+    textareaRef.current?.focus();
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -427,12 +430,15 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
 
         {/* Textarea */}
         <textarea
+          ref={textareaRef}
           value={text}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder={preview ? 'Thêm chú thích...' : isRecording ? 'Đang ghi âm...' : 'Nhập tin nhắn...'}
           rows={1}
-          disabled={disabled || isRecording}
+          // Don't disable while a send is in-flight — user can keep typing the
+          // next message. Send button is still gated by `disabled`.
+          disabled={isRecording}
           className="flex-1 resize-none rounded-2xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-orange-300 focus:bg-white transition-all max-h-32 leading-relaxed disabled:opacity-60"
           style={{ minHeight: '42px' }}
         />

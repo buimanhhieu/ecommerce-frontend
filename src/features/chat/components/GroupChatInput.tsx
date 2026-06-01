@@ -153,6 +153,8 @@ export default function GroupChatInput({
     onCancelReply();
 
     setTimeout(() => { sendingRef.current = false; }, 300);
+    // Refocus textarea so user can keep typing without re-clicking
+    textareaRef.current?.focus();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -384,7 +386,9 @@ export default function GroupChatInput({
               onChange={handleTextChange}
               onKeyDown={handleKeyDown}
               placeholder="Nhập tin nhắn... (@ để mention)"
-              disabled={disabled || uploading}
+              // Never disable during a pending send — losing focus mid-typing
+              // breaks UX. `postingBlocked` is handled separately with a banner
+              // (early return above). Send is gated by sendingRef debounce + disabled prop.
               rows={1}
               className={`w-full resize-none border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 disabled:opacity-50 max-h-[120px] overflow-y-auto transition ${
                 isImportant
