@@ -236,27 +236,38 @@ export default function GroupChatWindow({
     }
   }, [fetchNextPage, hasNextPage]);
 
-  // Instant jump when switching to a different group or when messages first load
+  // Track previous scrollTop to detect direction; pagination should only fire
+  // when user is genuinely scrolling UP (not during a programmatic down-scroll
+  // that briefly passes through scrollTop < 50 — that would auto-load the
+  // OLDEST messages even though the user just wanted to jump to latest).
+  const lastScrollTopRef = useRef(0);
+
   const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.currentTarget;
     const distance = target.scrollHeight - (target.scrollTop + target.clientHeight);
-    // Track user reading position. Hysteresis prevents flip-flop:
-    //   > 150px from bottom → mark as scrolled up
-    //   < 20px from bottom  → mark as at bottom (reset)
-    if (distance > 150) {
+    const scrollingDown = target.scrollTop > lastScrollTopRef.current;
+    lastScrollTopRef.current = target.scrollTop;
+
+    // Track user reading position. Lower threshold (30px) catches even small
+    // intentional scrolls. Hysteresis prevents flip-flop near the bottom.
+    if (distance > 30) {
       userScrolledUpRef.current = true;
-    } else if (distance < 20) {
+    } else if (distance < 10) {
       userScrolledUpRef.current = false;
       setShowJumpToLatest(false);
       setUnreadWhileScrolledUp(0);
     }
-    if (target.scrollTop < 50 && hasNextPage && !isFetchingNextPage) {
+
+    // Pagination: only when user actively scrolled UP to the top, NOT when a
+    // programmatic scroll-to-bottom passes through scrollTop < 50 going down.
+    if (!scrollingDown && target.scrollTop < 50 && hasNextPage && !isFetchingNextPage) {
       const scrollHeightBefore = target.scrollHeight;
       const scrollTopBefore = target.scrollTop;
       await fetchNextPage();
       requestAnimationFrame(() => {
         const scrollHeightAfter = target.scrollHeight;
         target.scrollTop = scrollHeightAfter - scrollHeightBefore + scrollTopBefore;
+        lastScrollTopRef.current = target.scrollTop;
       });
     }
   }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
@@ -281,16 +292,23 @@ export default function GroupChatWindow({
     if (!hasNewLatestMessage) return;
 
     // Always scroll for the user's own outgoing message — they just hit Send,
-    // intent = be at the bottom. (Without this, after the new message's DOM
-    // node is appended the user is suddenly ~60px above the new bottom →
-    // isNearBottom returns false → V button shown instead of scrolling.)
+    // intent = be at the bottom.
     const lastMsg = activeMessages[activeMessages.length - 1];
     const isOwnMessage = lastMsg?.senderId === user?.id;
 
-    // For incoming messages, rely on userScrolledUpRef (tracked from real
-    // user scroll events) — NOT isNearBottom, because the latter measures
-    // AFTER the new DOM node was added and gives misleading results.
-    if (isOwnMessage || !userScrolledUpRef.current) {
+    // For incoming messages: trust userScrolledUpRef (set by real scroll events).
+    // Also do a generous distance fallback (< 100 from bottom = "still at bottom")
+    // to catch the case where DOM was already updated when this effect runs.
+    // The new message added ~50-80px below current view, so 100px threshold
+    // accommodates the new-message height + small slack without pulling users
+    // who actually scrolled up.
+    const container = scrollContainerRef.current;
+    const distanceFromBottom = container
+      ? container.scrollHeight - (container.scrollTop + container.clientHeight)
+      : 0;
+    const wasAtBottom = !userScrolledUpRef.current && distanceFromBottom < 100;
+
+    if (isOwnMessage || wasAtBottom) {
       scrollToBottom('smooth');
     } else {
       setShowJumpToLatest(true);
