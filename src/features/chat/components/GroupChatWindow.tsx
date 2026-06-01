@@ -280,17 +280,24 @@ export default function GroupChatWindow({
 
     if (!hasNewLatestMessage) return;
 
-    // Respect the user's reading position. Only auto-scroll if they're at
-    // the bottom AND haven't manually scrolled up earlier. The ref takes
-    // precedence so a user actively reading old messages won't be yanked
-    // even if they're momentarily within the 50px isNearBottom threshold.
-    if (!userScrolledUpRef.current && isNearBottom()) {
+    // Always scroll for the user's own outgoing message — they just hit Send,
+    // intent = be at the bottom. (Without this, after the new message's DOM
+    // node is appended the user is suddenly ~60px above the new bottom →
+    // isNearBottom returns false → V button shown instead of scrolling.)
+    const lastMsg = activeMessages[activeMessages.length - 1];
+    const isOwnMessage = lastMsg?.senderId === user?.id;
+
+    // For incoming messages, rely on userScrolledUpRef (tracked from real
+    // user scroll events) — NOT isNearBottom, because the latter measures
+    // AFTER the new DOM node was added and gives misleading results.
+    if (isOwnMessage || !userScrolledUpRef.current) {
       scrollToBottom('smooth');
     } else {
       setShowJumpToLatest(true);
       setUnreadWhileScrolledUp((c) => c + 1);
     }
-  }, [groupId, activeMessages.length, isNearBottom, lastMessageId, scrollToBottom]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupId, activeMessages.length, lastMessageId, scrollToBottom]);
 
   // Mark as read on mount + when new foreign message arrives
   const lastReadRef = useRef<string | null>(null);
