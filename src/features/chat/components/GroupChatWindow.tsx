@@ -86,6 +86,7 @@ export default function GroupChatWindow({
   const [pollCache, setPollCache] = useState<Record<string, Poll>>({});
   const [showContactPicker, setShowContactPicker] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [unreadWhileScrolledUp, setUnreadWhileScrolledUp] = useState(0);
 
   // Socket
   const { emitGroupTyping } = useGroupSocket(groupId, {
@@ -137,7 +138,10 @@ export default function GroupChatWindow({
   const isNearBottom = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return true;
-    return container.scrollHeight - (container.scrollTop + container.clientHeight) < 120;
+    // Strict threshold: only auto-scroll when essentially AT the bottom.
+    // A larger threshold caused random scrolling when user was just slightly
+    // scrolled up reading older messages.
+    return container.scrollHeight - (container.scrollTop + container.clientHeight) < 50;
   }, []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -157,6 +161,7 @@ export default function GroupChatWindow({
       });
     });
     setShowJumpToLatest(false);
+    setUnreadWhileScrolledUp(0);
   }, []);
 
   // When switching to a different group, message-list height grows again as
@@ -172,10 +177,10 @@ export default function GroupChatWindow({
     const obs = new ResizeObserver(() => {
       if (cancelled) return;
       if (Date.now() - startedAt > stickWindowMs) return;
-      // Only stick if user is still essentially at the bottom; if they
-      // scrolled up mid-load, respect their position.
+      // Only stick if user is essentially AT the bottom. Strict threshold
+      // prevents auto-scroll surprises when user is reading older messages.
       const distance = container.scrollHeight - (container.scrollTop + container.clientHeight);
-      if (distance < 200) {
+      if (distance < 50) {
         container.scrollTop = container.scrollHeight;
       }
     });
@@ -217,8 +222,11 @@ export default function GroupChatWindow({
   // Instant jump when switching to a different group or when messages first load
   const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.currentTarget;
-    const nearBottom = target.scrollHeight - (target.scrollTop + target.clientHeight) < 120;
-    if (nearBottom) setShowJumpToLatest(false);
+    const nearBottom = target.scrollHeight - (target.scrollTop + target.clientHeight) < 50;
+    if (nearBottom) {
+      setShowJumpToLatest(false);
+      setUnreadWhileScrolledUp(0);
+    }
     if (target.scrollTop < 50 && hasNextPage && !isFetchingNextPage) {
       const scrollHeightBefore = target.scrollHeight;
       const scrollTopBefore = target.scrollTop;
@@ -242,6 +250,7 @@ export default function GroupChatWindow({
 
     if (isGroupSwitch || prev.lastMessageId === null) {
       scrollToBottom('auto');
+      setUnreadWhileScrolledUp(0);
       return;
     }
 
@@ -250,7 +259,14 @@ export default function GroupChatWindow({
     if (isNearBottom()) {
       scrollToBottom('smooth');
     } else {
+      // Don't auto-scroll while user is reading older messages — show a
+      // jump-to-latest button with the count of new messages instead.
       setShowJumpToLatest(true);
+      // Only count messages from OTHERS (own messages should always scroll
+      // since sending = intent to be at the bottom — but handleSend isn't
+      // called here, so we can't easily tell; counting all new messages is
+      // safe and matches Zalo behavior).
+      setUnreadWhileScrolledUp((c) => c + 1);
     }
   }, [groupId, activeMessages.length, isNearBottom, lastMessageId, scrollToBottom]);
 
@@ -528,10 +544,15 @@ export default function GroupChatWindow({
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-200 text-black shadow-lg transition hover:bg-gray-300"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-gray-700 shadow-lg ring-1 ring-gray-200 transition hover:bg-gray-50 hover:text-orange-500"
               aria-label="Xuống tin nhắn mới nhất"
             >
               <ChevronDown className="h-6 w-6" />
+              {unreadWhileScrolledUp > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-bold flex items-center justify-center shadow">
+                  {unreadWhileScrolledUp > 99 ? '99+' : unreadWhileScrolledUp}
+                </span>
+              )}
             </button>
           </div>
         )}
