@@ -487,10 +487,26 @@ export default function GroupMessageBubble({
 
   // SYSTEM messages render as a centered pill — no bubble chrome
   if (message.type === 'SYSTEM') {
+    const resolveName = (uid?: string) => {
+      if (!uid) return 'Người dùng';
+      const m = members.find((x) => x.userId === uid);
+      return m?.nickname || profileCache?.[uid]?.name || 'Người dùng';
+    };
+    let displayText = message.content;
+    try {
+      const parsed = typeof message.content === 'string' ? JSON.parse(message.content) : null;
+      if (parsed && parsed.action) {
+        const target = resolveName(parsed.userId);
+        const actor = resolveName(parsed.actorId);
+        if (parsed.action === 'MEMBER_ADDED') displayText = `${target} được ${actor} thêm vào nhóm`;
+        else if (parsed.action === 'MEMBER_REMOVED') displayText = `${target} đã bị ${actor} xoá khỏi nhóm`;
+        else if (parsed.action === 'MEMBER_LEFT') displayText = `${target} đã rời nhóm`;
+      }
+    } catch { /* not JSON, render raw */ }
     return (
       <div className="flex justify-center my-2">
-        <span className="text-[11px] text-gray-400 bg-gray-100 px-3 py-1 rounded-full">
-          {message.content}
+        <span className="text-[11px] text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+          {displayText}
         </span>
       </div>
     );
