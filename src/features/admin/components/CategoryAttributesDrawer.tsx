@@ -97,10 +97,14 @@ export default function CategoryAttributesDrawer({ open, categoryId, categoryNam
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
+    // Compute next order as max existing + 1 so the auto-value never collides
+    // even if the DB already has duplicate or out-of-sequence values.
+    const existing = (attributes ?? []).map((a) => a.displayOrder ?? 0);
+    const nextOrder = existing.length === 0 ? 1 : Math.max(...existing) + 1;
     form.setFieldsValue({
       type: 'TEXT',
       required: false,
-      displayOrder: (attributes?.length ?? 0) + 1,
+      displayOrder: nextOrder,
     });
     setModalOpen(true);
   };
@@ -287,8 +291,12 @@ export default function CategoryAttributesDrawer({ open, categoryId, categoryNam
             <Switch />
           </Form.Item>
 
-          <Form.Item name="displayOrder" label="Thứ tự hiển thị">
-            <InputNumber min={0} style={{ width: '100%' }} />
+          <Form.Item
+            name="displayOrder"
+            label="Thứ tự hiển thị"
+            tooltip="Tự động gán dựa trên số trường đã có. Không cho phép chỉnh tay để tránh trùng."
+          >
+            <InputNumber min={0} style={{ width: '100%' }} disabled />
           </Form.Item>
 
           <Form.Item name="placeholder" label="Placeholder gợi ý (tùy chọn)">
