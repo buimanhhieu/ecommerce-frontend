@@ -134,6 +134,14 @@ export default function GroupChatWindow({
     groupId: null,
     lastMessageId: null,
   });
+  // True once the user has scrolled noticeably away from the bottom. Stays
+  // true until they manually scroll back to the bottom (or click the jump
+  // button). Prevents auto-scroll from fighting the user's reading position.
+  const userScrolledUpRef = useRef(false);
+  // Debounce timer for scrollToBottom — multiple new messages arriving in
+  // quick succession (e.g. add-many-members emits several SYSTEM messages)
+  // would otherwise trigger overlapping smooth-scroll animations → jumpy UX.
+  const scrollDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isNearBottom = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -145,11 +153,10 @@ export default function GroupChatWindow({
   }, []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    // Direct scrollTop = scrollHeight is more reliable than scrollIntoView
-    // here — scrollIntoView's default block:'start' aligned the end marker to
-    // the TOP of the viewport, pushing the latest message above the visible
-    // area. Use double rAF so DOM layout has flushed before we measure.
-    requestAnimationFrame(() => {
+    // Debounce: coalesce rapid-fire calls (multi-message burst) into one
+    // animation by waiting 60ms for the burst to settle, then scrolling once.
+    if (scrollDebounceRef.current) clearTimeout(scrollDebounceRef.current);
+    scrollDebounceRef.current = setTimeout(() => {
       requestAnimationFrame(() => {
         const container = scrollContainerRef.current;
         if (!container) return;
@@ -159,9 +166,11 @@ export default function GroupChatWindow({
           container.scrollTop = container.scrollHeight;
         }
       });
-    });
+    }, behavior === 'smooth' ? 60 : 0);
     setShowJumpToLatest(false);
     setUnreadWhileScrolledUp(0);
+    // Manual reset: scrollToBottom is "user intent to be at bottom", clear flag
+    userScrolledUpRef.current = false;
   }, []);
 
   // When switching to a different group, message-list height grows again as
@@ -186,7 +195,15 @@ export default function GroupChatWindow({
     });
     Array.from(container.children).forEach((child) => obs.observe(child));
     const timeout = setTimeout(() => { cancelled = true; obs.disconnect(); }, stickWindowMs + 100);
-    return () => { cancelled = true; obs.disconnect(); clearTimeout(timeout); };
+    return () => {
+      cancelled = true;
+      obs.disconnect();
+      clearTimeout(timeout);
+      if (scrollDebounceRef.current) {
+        clearTimeout(scrollDebounceRef.current);
+        scrollDebounceRef.current = null;
+      }
+    };
   }, [groupId]);
 
   const scrollToMessage = useCallback(async (messageId: string) => {
@@ -222,8 +239,14 @@ export default function GroupChatWindow({
   // Instant jump when switching to a different group or when messages first load
   const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.currentTarget;
-    const nearBottom = target.scrollHeight - (target.scrollTop + target.clientHeight) < 50;
-    if (nearBottom) {
+    const distance = target.scrollHeight - (target.scrollTop + target.clientHeight);
+    // Track user reading position. Hysteresis prevents flip-flop:
+    //   > 150px from bottom → mark as scrolled up
+    //   < 20px from bottom  → mark as at bottom (reset)
+    if (distance > 150) {
+      userScrolledUpRef.current = true;
+    } else if (distance < 20) {
+      userScrolledUpRef.current = false;
       setShowJumpToLatest(false);
       setUnreadWhileScrolledUp(0);
     }
@@ -249,6 +272,7 @@ export default function GroupChatWindow({
     prevMessageStateRef.current = { groupId, lastMessageId };
 
     if (isGroupSwitch || prev.lastMessageId === null) {
+      userScrolledUpRef.current = false;
       scrollToBottom('auto');
       setUnreadWhileScrolledUp(0);
       return;
@@ -256,16 +280,14 @@ export default function GroupChatWindow({
 
     if (!hasNewLatestMessage) return;
 
-    if (isNearBottom()) {
+    // Respect the user's reading position. Only auto-scroll if they're at
+    // the bottom AND haven't manually scrolled up earlier. The ref takes
+    // precedence so a user actively reading old messages won't be yanked
+    // even if they're momentarily within the 50px isNearBottom threshold.
+    if (!userScrolledUpRef.current && isNearBottom()) {
       scrollToBottom('smooth');
     } else {
-      // Don't auto-scroll while user is reading older messages — show a
-      // jump-to-latest button with the count of new messages instead.
       setShowJumpToLatest(true);
-      // Only count messages from OTHERS (own messages should always scroll
-      // since sending = intent to be at the bottom — but handleSend isn't
-      // called here, so we can't easily tell; counting all new messages is
-      // safe and matches Zalo behavior).
       setUnreadWhileScrolledUp((c) => c + 1);
     }
   }, [groupId, activeMessages.length, isNearBottom, lastMessageId, scrollToBottom]);
