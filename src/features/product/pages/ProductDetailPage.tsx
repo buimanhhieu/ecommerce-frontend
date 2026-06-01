@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useProductDetail, useProductReviews, useProducts } from '@/features/product/hooks/useProducts';
+import { userService } from '@/features/user/services/userService';
 import { useCategories, useCategoryAttributes } from '@/features/product/hooks/useCategories';
 import { useShop, useShopVouchers, useSaveVoucher, useUnsaveVoucher } from '@/features/shop/hooks/useShop';
 import { useAuthStore } from '@/stores/authStore';
@@ -48,6 +49,19 @@ export default function ProductDetailPage() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState<number | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [reviewerProfiles, setReviewerProfiles] = useState<Record<string, { name: string; avatarUrl?: string }>>({});
+
+  // Resolve reviewer userIds → names (backend currently returns the UUID as customerName)
+  useEffect(() => {
+    if (!reviews || reviews.length === 0) return;
+    const missing = Array.from(new Set(reviews.map((r) => r.userId).filter((id) => id && !reviewerProfiles[id])));
+    if (missing.length === 0) return;
+    missing.forEach((id) => {
+      userService.getProfileById(id)
+        .then((p) => setReviewerProfiles((prev) => ({ ...prev, [id]: { name: p.fullName || 'Người dùng', avatarUrl: p.avatarUrl } })))
+        .catch(() => setReviewerProfiles((prev) => ({ ...prev, [id]: { name: 'Người dùng' } })));
+    });
+  }, [reviews, reviewerProfiles]);
 if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -565,15 +579,29 @@ if (isLoading) {
         {/* Review List */}
         {reviews && reviews.length > 0 ? (
           <div className="flex flex-col gap-4">
-            {reviews.map((review) => (
-              <div key={review.id} className="rounded-xl border border-border bg-card p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <RatingStars rating={review.rating} />
-                  <span className="text-xs text-muted-foreground">{formatDate(review.createdAt)}</span>
+            {reviews.map((review) => {
+              const profile = reviewerProfiles[review.userId];
+              const displayName = profile?.name || 'Người dùng';
+              return (
+                <div key={review.id} className="rounded-xl border border-border bg-card p-4">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 overflow-hidden shrink-0">
+                        {profile?.avatarUrl
+                          ? <img src={profile.avatarUrl} alt={displayName} className="w-full h-full object-cover" />
+                          : displayName.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
+                        <RatingStars rating={review.rating} />
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground shrink-0">{formatDate(review.createdAt)}</span>
+                  </div>
+                  <p className="text-sm text-foreground">{review.comment}</p>
                 </div>
-                <p className="text-sm text-foreground">{review.comment}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Chưa có đánh giá nào cho sản phẩm này.</p>
