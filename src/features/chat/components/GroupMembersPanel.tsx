@@ -119,7 +119,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
                     <MemberRow
                       key={member.userId}
                       member={member}
-                      displayName={member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || member.userId || '?'}
+                      displayName={member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || 'Người dùng'}
                       avatarUrl={profileCache[member.userId]?.avatarUrl || localProfiles[member.userId]?.avatarUrl}
                       isSelf={member.userId === currentUserId}
                       canManage={canManage && myRole === 'OWNER' || (canManage && member.role === 'MEMBER')}
@@ -143,7 +143,7 @@ export default function GroupMembersPanel({ groupId, currentUserId, myRole, prof
                   Yêu cầu chờ duyệt ({pendingMembers.length})
                 </p>
                 {pendingMembers.map((member) => {
-                  const displayName = member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || member.userId;
+                  const displayName = member.nickname || profileCache[member.userId]?.name || localProfiles[member.userId]?.name || 'Người dùng';
                   const avatarUrl = profileCache[member.userId]?.avatarUrl || localProfiles[member.userId]?.avatarUrl;
                   return (
                     <div key={member.userId} className="flex items-center justify-between px-4 py-2 hover:bg-orange-50 group">

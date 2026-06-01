@@ -325,7 +325,9 @@ export default function GroupChatWindow({
   const getSenderName = (userId: string) => {
     const member = memberMap[userId];
     if (member?.nickname) return member.nickname;
-    return profileCache[userId]?.name || userId;
+    // Don't fall back to the raw userId (UUID) — show a friendly placeholder
+    // while the profile is loading so we never leak the id in the UI.
+    return profileCache[userId]?.name || 'Người dùng';
   };
 
   const getSenderAvatar = (userId: string) => profileCache[userId]?.avatarUrl;
@@ -389,8 +391,8 @@ export default function GroupChatWindow({
     if (missing.length === 0) return;
     missing.forEach((id) => {
       userService.getProfileById(id)
-        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
-        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
+        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || 'Người dùng', avatarUrl: p.avatarUrl } })))
+        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: 'Người dùng' } })));
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members, activeMessages]);

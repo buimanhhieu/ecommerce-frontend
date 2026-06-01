@@ -36,8 +36,8 @@ export default function AddMembersModal({ groupId, onClose }: Props) {
     if (missing.length === 0) return;
     missing.forEach((id) => {
       userService.getProfileById(id)
-        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
-        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
+        .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || 'Người dùng', avatarUrl: p.avatarUrl } })))
+        .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: 'Người dùng' } })));
     });
   }, [friends, members]);
 

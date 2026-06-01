@@ -117,7 +117,7 @@ export default function GroupChatInput({
   };
 
   const getMemberDisplayName = (m: GroupMember) =>
-    m.nickname || profileCache[m.userId]?.name || m.userId;
+    m.nickname || profileCache[m.userId]?.name || 'Người dùng';
 
   const insertMention = (member: GroupMember) => {
     const display = getMemberDisplayName(member);

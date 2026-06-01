@@ -113,7 +113,7 @@ export default function CreateReminderModal({ groupId, members, profileCache = {
             <div className="max-h-40 overflow-y-auto space-y-0.5 border border-gray-100 rounded-xl p-1">
               {members.map((m) => {
                 const isSelected = selectedMembers.includes(m.userId);
-                const displayName = m.nickname || profileCache[m.userId]?.name || m.userId;
+                const displayName = m.nickname || profileCache[m.userId]?.name || 'Người dùng';
                 const avatarUrl = profileCache[m.userId]?.avatarUrl;
                 return (
                   <button
