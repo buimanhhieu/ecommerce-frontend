@@ -26,6 +26,7 @@ interface GroupState {
   recallGroupMessage: (groupId: string, messageId: string) => void;
   deleteGroupMessage: (groupId: string, messageId: string) => void;
   updateGroupReactions: (groupId: string, messageId: string, reactions: Record<string, string[]>) => void;
+  setMessagePinned: (groupId: string, messageId: string, pinned: boolean) => void;
 
   setGroupMembers: (groupId: string, members: GroupMember[]) => void;
 
@@ -122,6 +123,16 @@ export const useGroupStore = create<GroupState>((set) => ({
         ...state.groupMessages,
         [groupId]: (state.groupMessages[groupId] ?? []).map((m) =>
           m.messageId === messageId ? { ...m, reactions } : m
+        ),
+      },
+    })),
+
+  setMessagePinned: (groupId, messageId, pinned) =>
+    set((state) => ({
+      groupMessages: {
+        ...state.groupMessages,
+        [groupId]: (state.groupMessages[groupId] ?? []).map((m) =>
+          m.messageId === messageId ? { ...m, isPinned: pinned } : m
         ),
       },
     })),

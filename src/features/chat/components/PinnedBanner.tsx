@@ -59,13 +59,7 @@ export default function PinnedBanner({ groupId, pins, myRole, onJumpToMessage }:
       {/* Compact bar — always visible */}
       <button
         type="button"
-        onClick={() => {
-          if (pins.length > 1) {
-            setExpanded((v) => !v);
-          } else {
-            onJumpToMessage(latest.messageId);
-          }
-        }}
+        onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center gap-2.5 px-4 py-2 hover:bg-orange-50 transition text-left"
       >
         <Pin className="w-4 h-4 text-orange-500 shrink-0" />
@@ -77,15 +71,13 @@ export default function PinnedBanner({ groupId, pins, myRole, onJumpToMessage }:
           </div>
           <p className="text-xs text-gray-700 truncate">{previewText(latest)}</p>
         </div>
-        {pins.length > 1 && (
-          <ChevronDown
-            className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
-          />
-        )}
+        <ChevronDown
+          className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
+        />
       </button>
 
       {/* Expanded list — dropdown */}
-      {expanded && pins.length > 1 && (
+      {expanded && (
         <div className="absolute top-full left-0 right-0 bg-white border-b border-gray-200 shadow-lg z-20 max-h-80 overflow-y-auto">
           <div className="flex items-center justify-between px-4 py-2 border-b bg-gray-50">
             <p className="text-xs font-semibold text-gray-700">Tất cả tin nhắn đã ghim ({pins.length})</p>

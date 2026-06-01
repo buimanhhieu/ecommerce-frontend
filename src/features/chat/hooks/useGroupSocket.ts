@@ -126,8 +126,15 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
       updateGroupReactions(data.groupId, data.messageId, data.reactions);
     };
 
-    const handlePinUpdated = (data: { groupId: string }) => {
+    const handlePinned = (data: { groupId: string; pin?: { messageId?: string }; messageId?: string }) => {
       qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pins'] });
+      const mid = data.pin?.messageId || data.messageId;
+      if (mid) useGroupStore.getState().setMessagePinned(data.groupId, mid, true);
+    };
+
+    const handleUnpinned = (data: { groupId: string; messageId: string }) => {
+      qc.invalidateQueries({ queryKey: ['group', data.groupId, 'pins'] });
+      if (data.messageId) useGroupStore.getState().setMessagePinned(data.groupId, data.messageId, false);
     };
 
     const handleMemberChanged = (data: { groupId: string }) => {
@@ -185,8 +192,8 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
     socket.on('new_group_message', handleNewGroupMessage);
     socket.on('group_message_recalled', handleRecalled);
     socket.on('group_reaction_updated', handleReactionUpdated);
-    socket.on('group_message_pinned', handlePinUpdated);
-    socket.on('group_message_unpinned', handlePinUpdated);
+    socket.on('group_message_pinned', handlePinned);
+    socket.on('group_message_unpinned', handleUnpinned);
     socket.on('group_member_added', handleMemberChanged);
     socket.on('group_member_removed', handleMemberChanged);
     socket.on('group_member_pending', handleMemberPending);
@@ -207,8 +214,8 @@ export function useGroupSocket(activeGroupId: string | null, callbacks: GroupSoc
       socket.off('new_group_message', handleNewGroupMessage);
       socket.off('group_message_recalled', handleRecalled);
       socket.off('group_reaction_updated', handleReactionUpdated);
-      socket.off('group_message_pinned', handlePinUpdated);
-      socket.off('group_message_unpinned', handlePinUpdated);
+      socket.off('group_message_pinned', handlePinned);
+      socket.off('group_message_unpinned', handleUnpinned);
       socket.off('group_member_added', handleMemberChanged);
       socket.off('group_member_removed', handleMemberChanged);
       socket.off('group_member_pending', handleMemberPending);
