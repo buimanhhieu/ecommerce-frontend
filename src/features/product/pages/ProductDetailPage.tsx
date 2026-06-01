@@ -303,7 +303,7 @@ if (isLoading) {
                           : 'border-border hover:border-primary hover:text-primary'
                       }`}
                   >
-                    {variant.color || variant.size || `Loại ${i + 1}`}
+                    {[variant.color, variant.size].filter(Boolean).join(' - ') || `Loại ${i + 1}`}
                   </button>
                 ))}
               </div>
