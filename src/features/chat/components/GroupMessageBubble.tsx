@@ -418,18 +418,24 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
       if (typeof safeContent !== 'string' || !safeContent.includes('@')) {
         return <span className={baseClass}>{safeContent}</span>;
       }
+      // Normalize to NFC — Vietnamese chars (ễ, ạ, ố...) can be stored as
+      // either NFC (single code point) or NFD (base + combining mark) depending
+      // on input source (macOS keyboard, paste, etc.). Without normalization,
+      // visually-identical strings fail startsWith comparison and only ASCII
+      // names like "Son" match.
+      const nfc = (s: string) => s.normalize('NFC');
+      const text = nfc(safeContent);
       // Build list of all group members' display names, longest-first so
       // multi-word names (e.g. "Nguyễn Quốc Bảo") match before partial names.
       const mentionList = members
         .map((m) => ({
           uid: m.userId,
-          name: m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
+          name: nfc(m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId),
         }))
         .filter((m) => m.name)
         .sort((a, b) => b.name.length - a.name.length);
 
       const segments: React.ReactNode[] = [];
-      const text = safeContent;
       let pos = 0;
       let key = 0;
       while (pos < text.length) {

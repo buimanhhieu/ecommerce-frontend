@@ -141,7 +141,11 @@ export default function GroupChatWindow({
   }, []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+    // block: 'end' so the marker aligns to BOTTOM of viewport. Default 'start'
+    // would align the marker's TOP to viewport TOP, pushing every message
+    // (including the latest) above the visible area — looking like the chat
+    // scrolled UP to old messages.
+    messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
     setShowJumpToLatest(false);
   }, []);
 
