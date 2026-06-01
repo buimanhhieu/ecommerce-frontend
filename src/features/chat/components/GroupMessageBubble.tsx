@@ -413,32 +413,45 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
       }
       
       // Parse @mentions — resolve display name: nickname > profileCache.name > userId
-      if (!msg.mentions?.length) return <span className={baseClass}>{safeContent}</span>;
+      if (!msg.mentions?.length || typeof safeContent !== 'string') {
+        return <span className={baseClass}>{safeContent}</span>;
+      }
       const mentionIds = new Set(msg.mentions);
-      const memberNameMap = Object.fromEntries(
-        members.map((m) => [
-          m.userId,
-          m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
-        ])
-      );
-      const parts = typeof safeContent === 'string' ? safeContent.split(/(@\S+)/g) : [safeContent];
-      return (
-        <span className={baseClass}>
-          {parts.map((part, i) => {
-            if (typeof part !== 'string' || !part.startsWith('@')) return part;
-            // Try to match by display name or userId
-            const afterAt = part.slice(1);
-            // Find member whose display name or userId matches
-            const matchedEntry = Object.entries(memberNameMap).find(
-              ([uid, name]) => mentionIds.has(uid) && (name === afterAt || uid === afterAt)
+      // Build list of mention display names, longest-first so multi-word names
+      // (e.g. "Nguyễn Quốc Bảo") are matched before partial single-word names.
+      const mentionList = members
+        .filter((m) => mentionIds.has(m.userId))
+        .map((m) => ({
+          uid: m.userId,
+          name: m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
+        }))
+        .sort((a, b) => b.name.length - a.name.length);
+
+      const segments: React.ReactNode[] = [];
+      const text = safeContent;
+      let pos = 0;
+      let key = 0;
+      while (pos < text.length) {
+        if (text[pos] === '@') {
+          const matched = mentionList.find((m) => text.startsWith('@' + m.name, pos))
+            || mentionList.find((m) => text.startsWith('@' + m.uid, pos));
+          if (matched) {
+            segments.push(
+              <span key={key++} className="text-orange-500 font-semibold bg-orange-50 rounded px-0.5">
+                @{matched.name}
+              </span>
             );
-            if (matchedEntry) {
-              return <span key={i} className="text-orange-500 font-semibold bg-orange-50 rounded px-0.5">@{matchedEntry[1]}</span>;
-            }
-            return part;
-          })}
-        </span>
-      );
+            pos += matched.name.length + 1; // +1 for '@'
+            continue;
+          }
+        }
+        // Collect plain text until the next '@' or end of string
+        const nextAt = text.indexOf('@', pos + 1);
+        const end = nextAt === -1 ? text.length : nextAt;
+        segments.push(text.slice(pos, end));
+        pos = end;
+      }
+      return <span className={baseClass}>{segments}</span>;
     }
   }
 }
