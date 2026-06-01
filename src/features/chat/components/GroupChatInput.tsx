@@ -153,8 +153,11 @@ export default function GroupChatInput({
     onCancelReply();
 
     setTimeout(() => { sendingRef.current = false; }, 300);
-    // Refocus textarea so user can keep typing without re-clicking
-    textareaRef.current?.focus();
+    // Refocus textarea so user can keep typing without re-clicking.
+    // preventScroll: true → don't let the browser auto-scroll any ancestor
+    // container to bring the textarea into view (it's already visible and
+    // any scroll here would conflict with the messages-list scrollToBottom).
+    textareaRef.current?.focus({ preventScroll: true });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

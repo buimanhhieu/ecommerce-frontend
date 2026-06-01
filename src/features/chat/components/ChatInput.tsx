@@ -111,7 +111,7 @@ const ChatInput: React.FC<Props> = ({ onSend, onUploadFile, onTyping, onOpenInvo
     isTypingRef.current = false;
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
     // Keep focus on the textarea so the user can keep typing without re-clicking
-    textareaRef.current?.focus();
+    textareaRef.current?.focus({ preventScroll: true });
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {

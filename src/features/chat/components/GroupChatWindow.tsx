@@ -141,11 +141,21 @@ export default function GroupChatWindow({
   }, []);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    // block: 'end' so the marker aligns to BOTTOM of viewport. Default 'start'
-    // would align the marker's TOP to viewport TOP, pushing every message
-    // (including the latest) above the visible area — looking like the chat
-    // scrolled UP to old messages.
-    messagesEndRef.current?.scrollIntoView({ behavior, block: 'end' });
+    // Direct scrollTop = scrollHeight is more reliable than scrollIntoView
+    // here — scrollIntoView's default block:'start' aligned the end marker to
+    // the TOP of the viewport, pushing the latest message above the visible
+    // area. Use double rAF so DOM layout has flushed before we measure.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        if (behavior === 'smooth') {
+          container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        } else {
+          container.scrollTop = container.scrollHeight;
+        }
+      });
+    });
     setShowJumpToLatest(false);
   }, []);
 
