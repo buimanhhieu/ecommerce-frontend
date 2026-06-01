@@ -370,17 +370,30 @@ export default function GroupChatWindow({
     leaveGroup.mutate(groupId);
   }, [group.memberCount, group.name, groupId, leaveGroup, myMember?.role]);
 
-  // Fetch display names for all group members
+  // Fetch display names for all group members AND any userIds referenced in
+  // SYSTEM messages (members who left no longer appear in `members`, so we
+  // must fetch their profile explicitly to avoid showing "Người dùng").
   useEffect(() => {
-    if (members.length === 0) return;
-    const missing = members.map((m) => m.userId).filter((id) => !profileCache[id]);
+    const memberIds = members.map((m) => m.userId);
+    const systemUserIds: string[] = [];
+    for (const msg of activeMessages) {
+      if (msg.type !== 'SYSTEM' || typeof msg.content !== 'string') continue;
+      try {
+        const data = JSON.parse(msg.content);
+        if (data?.userId) systemUserIds.push(data.userId);
+        if (data?.actorId) systemUserIds.push(data.actorId);
+      } catch { /* non-JSON SYSTEM (e.g. CALL) — skip */ }
+    }
+    const all = Array.from(new Set([...memberIds, ...systemUserIds]));
+    const missing = all.filter((id) => id && !profileCache[id]);
     if (missing.length === 0) return;
     missing.forEach((id) => {
       userService.getProfileById(id)
         .then((p) => setProfileCache((prev) => ({ ...prev, [id]: { name: p.fullName || id, avatarUrl: p.avatarUrl } })))
         .catch(() => setProfileCache((prev) => ({ ...prev, [id]: { name: id } })));
     });
-  }, [members]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [members, activeMessages]);
 
   return (
     <div className="flex h-full overflow-hidden relative">
