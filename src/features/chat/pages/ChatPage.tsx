@@ -239,15 +239,17 @@ export default function ChatPage() {
 
   usePresenceSocket(presenceUserIds);
 
-  // Fetch participant profiles
+  // Fetch participant profiles for conversations AND friends (friends list may
+  // include people whose conversation was soft-deleted and thus absent from
+  // `conversations`)
   useEffect(() => {
-    if (!conversations || !user) return;
-    const idsToFetch = conversations
-      .map((conv: Conversation) => {
-        // DIRECT: userId=self, sellerId=other → always use sellerId
-        if (conv.conversationType === 'DIRECT') return conv.sellerId;
-        return isSeller ? conv.userId : conv.sellerId;
-      })
+    if (!user) return;
+    const convIds = (conversations ?? []).map((conv: Conversation) => {
+      if (conv.conversationType === 'DIRECT') return conv.sellerId;
+      return isSeller ? conv.userId : conv.sellerId;
+    });
+    const friendIds = friends.map((f) => isSeller ? f.userId : (f.sellerId || f.userId));
+    const idsToFetch = [...convIds, ...friendIds]
       .filter((id): id is string => !!id && !profileCache[id]);
     const uniqueIds = [...new Set(idsToFetch)];
     if (uniqueIds.length === 0) return;
@@ -257,7 +259,7 @@ export default function ChatPage() {
       }).catch(() => {});
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversations, user]);
+  }, [conversations, friends, user]);
 
   // Auto-create conversation from product detail
   useEffect(() => {
