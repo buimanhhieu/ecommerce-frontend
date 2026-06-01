@@ -138,6 +138,13 @@ export default function AdminUsersPage() {
             </Tooltip>
           );
         }
+        if (r.emailVerified === false) {
+          return (
+            <Tooltip title="Người dùng chưa xác thực email">
+              <Tag color="orange">CHƯA XÁC THỰC</Tag>
+            </Tooltip>
+          );
+        }
         return <Tag color="green" icon={<CheckCircleOutlined />}>ACTIVE</Tag>;
       },
     },

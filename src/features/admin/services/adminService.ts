@@ -125,6 +125,7 @@ export interface AdminUserResponse {
   status: string;
   statusReason?: string;
   createdAt?: string;
+  emailVerified?: boolean;
 }
 
 export interface AdminReviewRequest {
