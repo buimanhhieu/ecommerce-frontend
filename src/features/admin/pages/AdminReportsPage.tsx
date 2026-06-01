@@ -453,11 +453,11 @@ export default function AdminReportsPage() {
                               {safeSenderId ? `(${safeSenderId.slice(-6).toUpperCase()})` : ''}
                             </Text>
                             <Text type="secondary" style={{ fontSize: '11px' }}>
-                              {msg?.timestamp ? new Date(msg.timestamp).toLocaleString('vi-VN') : '—'}
+                              {msg?.createdAt || msg?.timestamp ? new Date(msg.createdAt || msg.timestamp).toLocaleString('vi-VN') : '—'}
                             </Text>
                           </div>
                           <Paragraph style={{ margin: 0, fontSize: '13px', whiteSpace: 'pre-wrap' }}>
-                            {msg?.text || ''}
+                            {msg?.content || msg?.text || ''}
                           </Paragraph>
                         </Card>
                       </List.Item>
