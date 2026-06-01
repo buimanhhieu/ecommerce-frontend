@@ -45,11 +45,12 @@ export const productService = {
   delete: (id: string) =>
     api.delete<Product>(`${BASE}/${id}`).then((r) => r.data),
 
-  uploadImages: (id: string, files: File[]) => {
+  uploadImages: (id: string, files: File[], replace = false) => {
     const formData = new FormData();
     files.forEach((file) => formData.append('files', file));
     return api
       .post<string[]>(`${BASE}/${id}/images`, formData, {
+        params: { replace },
         headers: { 'Content-Type': 'multipart/form-data' },
       })
       .then((r) => r.data);

@@ -140,7 +140,8 @@ export default function SellerProductsPage() {
           onSuccess: () => {
             toast.success('Cập nhật sản phẩm thành công!');
             if (imageFiles.length > 0) {
-              uploadImages({ id: editingProduct.id, files: imageFiles });
+              // Khi edit có chọn ảnh mới → replace = xoá ảnh cũ trên S3 + DB
+              uploadImages({ id: editingProduct.id, files: imageFiles, replace: true });
             }
             setShowModal(false);
           },

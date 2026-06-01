@@ -79,8 +79,8 @@ export const useDeleteProduct = () => {
 export const useUploadProductImages = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (params: { id: string; files: File[] }) =>
-      productService.uploadImages(params.id, params.files),
+    mutationFn: (params: { id: string; files: File[]; replace?: boolean }) =>
+      productService.uploadImages(params.id, params.files, params.replace ?? false),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['product', variables.id] });
     },
