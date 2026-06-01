@@ -238,12 +238,16 @@ export default function GroupChatWindow({
   // that briefly passes through scrollTop < 50 — that would auto-load the
   // OLDEST messages even though the user just wanted to jump to latest).
   const lastScrollTopRef = useRef(0);
+  // Continuously tracks distance from bottom. The effect uses this snapshot
+  // (taken BEFORE a new message DOM was added) to decide whether to auto-scroll.
+  const lastDistanceFromBottomRef = useRef(0);
 
   const handleScroll = useCallback(async (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.currentTarget;
     const distance = target.scrollHeight - (target.scrollTop + target.clientHeight);
     const scrollingDown = target.scrollTop > lastScrollTopRef.current;
     lastScrollTopRef.current = target.scrollTop;
+    lastDistanceFromBottomRef.current = distance;
 
     // Direction-aware tracking:
     //   ANY upward motion (> 5px from bottom) → user is reading old msgs
@@ -282,6 +286,7 @@ export default function GroupChatWindow({
 
     if (isGroupSwitch || prev.lastMessageId === null) {
       userScrolledUpRef.current = false;
+      lastDistanceFromBottomRef.current = 0;
       scrollToBottom('auto');
       setUnreadWhileScrolledUp(0);
       return;
@@ -293,12 +298,15 @@ export default function GroupChatWindow({
     const lastMsg = activeMessages[activeMessages.length - 1];
     const isOwnMessage = lastMsg?.senderId === user?.id;
 
-    // For incoming messages: TRUST userScrolledUpRef ALONE. Distance-based
-    // checks (isNearBottom) are unreliable after the new message's DOM was
-    // appended (user who was at bottom is suddenly 60-80px above new bottom).
-    // The ref reflects real user scroll intent from scroll events, and the
-    // hysteresis 30/10 in handleScroll handles small bumps near the bottom.
-    if (isOwnMessage || !userScrolledUpRef.current) {
+    // For incoming: use the LAST KNOWN distance from BEFORE the new message
+    // DOM was appended. This is captured by handleScroll on every user scroll
+    // and on the initial auto-scroll. Avoids the offset bug where distance
+    // measured after the new message arrives appears artificially large.
+    const wasAtBottomPreMessage = lastDistanceFromBottomRef.current < 30;
+
+    if (isOwnMessage) {
+      scrollToBottom('smooth');
+    } else if (!userScrolledUpRef.current && wasAtBottomPreMessage) {
       scrollToBottom('smooth');
     } else {
       setShowJumpToLatest(true);
