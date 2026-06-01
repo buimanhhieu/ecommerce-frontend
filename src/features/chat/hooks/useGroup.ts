@@ -206,9 +206,9 @@ export function useGroupMessages(groupId: string | null) {
   return useInfiniteQuery({
     queryKey: ['group', groupId, 'messages'],
     queryFn: async ({ pageParam }) => {
-      const data = await groupMessageService.getGroupMessages(groupId!, { 
-        limit: 50, 
-        lastKey: pageParam as string | undefined 
+      const data = await groupMessageService.getGroupMessages(groupId!, {
+        limit: 10,
+        lastKey: pageParam as string | undefined
       });
       if (!pageParam) {
         if (groupId) setGroupMessages(groupId, data.messages ?? []);
