@@ -159,6 +159,31 @@ export default function GroupChatWindow({
     setShowJumpToLatest(false);
   }, []);
 
+  // When switching to a different group, message-list height grows again as
+  // late-loading content (poll cards, images, avatars) flushes — initial
+  // scrollToBottom hits the OLD scrollHeight and ends up mid-list. Observe
+  // size changes for a short window after group switch and re-stick to bottom.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let cancelled = false;
+    const startedAt = Date.now();
+    const stickWindowMs = 1500; // re-stick during the first 1.5s after switch
+    const obs = new ResizeObserver(() => {
+      if (cancelled) return;
+      if (Date.now() - startedAt > stickWindowMs) return;
+      // Only stick if user is still essentially at the bottom; if they
+      // scrolled up mid-load, respect their position.
+      const distance = container.scrollHeight - (container.scrollTop + container.clientHeight);
+      if (distance < 200) {
+        container.scrollTop = container.scrollHeight;
+      }
+    });
+    Array.from(container.children).forEach((child) => obs.observe(child));
+    const timeout = setTimeout(() => { cancelled = true; obs.disconnect(); }, stickWindowMs + 100);
+    return () => { cancelled = true; obs.disconnect(); clearTimeout(timeout); };
+  }, [groupId]);
+
   const scrollToMessage = useCallback(async (messageId: string) => {
     // Fast path — message already rendered
     let el = document.getElementById(`msg-${messageId}`);
