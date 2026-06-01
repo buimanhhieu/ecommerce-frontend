@@ -40,7 +40,6 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
   const recallMessage = useChatStore((s) => s.recallMessage);
   const updateReactions = useChatStore((s) => s.updateReactions);
   const setTyping = useChatStore((s) => s.setTyping);
-  const incrementUnreadChat = useChatStore((s) => s.incrementUnreadChat);
   const setRead = useChatStore((s) => s.setRead);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const qc = useQueryClient();
@@ -126,7 +125,10 @@ export function useChatSocket(conversationId: string | null, callHandlers?: Call
         // KHÔNG invalidate conversations ở đây — handleNewMessage sẽ patch
         // lastMessage trực tiếp, tránh refetch bị unread stale.
       } else {
-        incrementUnreadChat();
+        // KHÔNG gọi incrementUnreadChat() — useChatSocket được mount ở 2 nơi
+        // (GlobalRealtimeMount + ChatPage) → handler fire 2 lần → badge cộng
+        // dồn +2 mỗi tin. Chỉ invalidate, để `useConversations` refetch và
+        // recompute total từ DB (ground truth).
         qc.invalidateQueries({ queryKey: ['chat', 'conversations'] });
       }
 
