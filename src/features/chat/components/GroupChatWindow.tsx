@@ -369,7 +369,6 @@ export default function GroupChatWindow({
         <PinnedBanner
           groupId={groupId}
           pins={pins}
-          myRole={myMember?.role}
           onJumpToMessage={scrollToMessage}
         />
 
@@ -406,7 +405,6 @@ export default function GroupChatWindow({
                     members={members}
                     profileCache={profileCache}
                     currentUserId={user?.id ?? ''}
-                    myRole={myMember?.role}
                     pollCache={pollCache}
                     highlightAdmin={highlightAdmin}
                     onVote={handleVote}
@@ -525,7 +523,6 @@ export default function GroupChatWindow({
       {showPins && (
         <PinnedMessagesPanel
           groupId={groupId}
-          myRole={myMember?.role}
           onClose={() => setShowPins(false)}
           onScrollToMessage={scrollToMessage}
         />

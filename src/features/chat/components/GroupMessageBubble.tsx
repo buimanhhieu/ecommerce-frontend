@@ -341,7 +341,6 @@ interface Props {
   members: GroupMember[];
   profileCache?: Record<string, { name: string; avatarUrl?: string }>;
   currentUserId: string;
-  myRole?: string;
   pollCache?: Record<string, Poll>;
   highlightAdmin?: boolean;
   onVote?: (pollId: string, optionIds: string[]) => void;
@@ -453,7 +452,6 @@ export default function GroupMessageBubble({
   members,
   profileCache,
   currentUserId,
-  myRole,
   pollCache,
   highlightAdmin = false,
   onVote,
@@ -471,7 +469,6 @@ export default function GroupMessageBubble({
   const [showEmoji, setShowEmoji] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
 
-  const canManage = myRole === 'OWNER' || myRole === 'DEPUTY';
   const canRecall = isOwn; // Only the sender can recall their own message
 
   const totalReactions = Object.values(message.reactions || {}).flat().length;
@@ -596,6 +593,15 @@ export default function GroupMessageBubble({
                     </button>
                     {showMenu && (
                       <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[140px]`}>
+                        {!message.recalled && (
+                          <button
+                            onClick={() => { message.isPinned ? onUnpin(message.messageId) : onPin(message.messageId); setShowMenu(false); }}
+                            className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
+                          >
+                            <Pin className="w-3.5 h-3.5" />
+                            {message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
+                          </button>
+                        )}
                         {onForward && !message.recalled && (
                           <button
                             onClick={() => { onForward(message); setShowMenu(false); }}
@@ -681,15 +687,13 @@ export default function GroupMessageBubble({
                 </button>
                 {showMenu && (
                   <div className={`absolute bottom-full mb-1 ${isOwn ? 'right-0' : 'left-0'} bg-white border rounded-xl shadow-lg py-1 z-10 min-w-[140px]`}>
-                    {canManage && (
-                      <button
-                        onClick={() => { message.isPinned ? onUnpin(message.messageId) : onPin(message.messageId); setShowMenu(false); }}
-                        className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
-                      >
-                        <Pin className="w-3.5 h-3.5" />
-                        {message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
-                      </button>
-                    )}
+                    <button
+                      onClick={() => { message.isPinned ? onUnpin(message.messageId) : onPin(message.messageId); setShowMenu(false); }}
+                      className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex items-center gap-2"
+                    >
+                      <Pin className="w-3.5 h-3.5" />
+                      {message.isPinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
+                    </button>
                     {onForward && !message.recalled && (
                       <button
                         onClick={() => { onForward(message); setShowMenu(false); }}

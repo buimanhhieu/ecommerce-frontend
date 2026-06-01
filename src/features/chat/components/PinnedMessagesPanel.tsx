@@ -1,11 +1,9 @@
 
 import { X, Pin, Trash2 } from 'lucide-react';
 import { usePinnedMessages, useUnpinMessage } from '../hooks/useGroup';
-import type { GroupRole } from '../types/group';
 
 interface Props {
   groupId: string;
-  myRole?: GroupRole;
   onClose: () => void;
   onScrollToMessage?: (messageId: string) => void;
 }
@@ -17,10 +15,9 @@ function formatDate(ts: string) {
   });
 }
 
-export default function PinnedMessagesPanel({ groupId, myRole, onClose, onScrollToMessage }: Props) {
+export default function PinnedMessagesPanel({ groupId, onClose, onScrollToMessage }: Props) {
   const { data: pins = [], isLoading } = usePinnedMessages(groupId);
   const unpin = useUnpinMessage(groupId);
-  const canUnpin = myRole === 'OWNER' || myRole === 'DEPUTY';
 
   return (
     <div className="flex flex-col h-full w-72 border-l border-gray-100 bg-white">
@@ -67,15 +64,13 @@ export default function PinnedMessagesPanel({ groupId, myRole, onClose, onScroll
                   <p className="text-[10px] text-gray-400 mt-0.5">{formatDate(pin.pinnedAt)}</p>
                 </div>
               </button>
-              {canUnpin && (
-                <button
-                  onClick={() => unpin.mutate(pin.messageId)}
-                  className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition shrink-0"
-                  title="Bỏ ghim"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <button
+                onClick={() => unpin.mutate(pin.messageId)}
+                className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition shrink-0"
+                title="Bỏ ghim"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
           ))
         )}

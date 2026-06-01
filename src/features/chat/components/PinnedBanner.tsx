@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { Pin, ChevronDown, X, Trash2 } from 'lucide-react';
 import { useUnpinMessage } from '../hooks/useGroup';
-import type { PinnedMessage, GroupRole } from '../types/group';
+import type { PinnedMessage } from '../types/group';
 
 interface Props {
   groupId: string;
   pins: PinnedMessage[];
-  myRole?: GroupRole;
   onJumpToMessage: (messageId: string) => void;
 }
 
@@ -31,11 +30,10 @@ function formatPinDate(ts: string) {
  * when at least one message is pinned. Shows the most recently pinned message
  * by default; clicking expands to a dropdown listing every pinned message.
  */
-export default function PinnedBanner({ groupId, pins, myRole, onJumpToMessage }: Props) {
+export default function PinnedBanner({ groupId, pins, onJumpToMessage }: Props) {
   const [expanded, setExpanded] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const unpin = useUnpinMessage(groupId);
-  const canUnpin = myRole === 'OWNER' || myRole === 'DEPUTY';
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -102,15 +100,13 @@ export default function PinnedBanner({ groupId, pins, myRole, onJumpToMessage }:
                   <p className="text-[10px] text-gray-400 mt-0.5">{formatPinDate(pin.pinnedAt)}</p>
                 </div>
               </button>
-              {canUnpin && (
-                <button
-                  onClick={() => unpin.mutate(pin.messageId)}
-                  className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition shrink-0"
-                  title="Bỏ ghim"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <button
+                onClick={() => unpin.mutate(pin.messageId)}
+                className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition shrink-0"
+                title="Bỏ ghim"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
           ))}
         </div>
