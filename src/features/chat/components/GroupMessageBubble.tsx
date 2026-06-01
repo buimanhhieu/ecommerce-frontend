@@ -412,19 +412,20 @@ function renderContent(msg: GroupMessage, members: GroupMember[], isOwn: boolean
         safeContent = JSON.stringify(msg.content);
       }
       
-      // Parse @mentions — resolve display name: nickname > profileCache.name > userId
-      if (!msg.mentions?.length || typeof safeContent !== 'string') {
+      // Parse @mentions — highlight any @<member-name> pattern regardless of
+      // whether it was added via the mention picker (msg.mentions). This keeps
+      // the orange color consistent when users type @ manually.
+      if (typeof safeContent !== 'string' || !safeContent.includes('@')) {
         return <span className={baseClass}>{safeContent}</span>;
       }
-      const mentionIds = new Set(msg.mentions);
-      // Build list of mention display names, longest-first so multi-word names
-      // (e.g. "Nguyễn Quốc Bảo") are matched before partial single-word names.
+      // Build list of all group members' display names, longest-first so
+      // multi-word names (e.g. "Nguyễn Quốc Bảo") match before partial names.
       const mentionList = members
-        .filter((m) => mentionIds.has(m.userId))
         .map((m) => ({
           uid: m.userId,
           name: m.nickname || ctx.profileCache?.[m.userId]?.name || m.userId,
         }))
+        .filter((m) => m.name)
         .sort((a, b) => b.name.length - a.name.length);
 
       const segments: React.ReactNode[] = [];
