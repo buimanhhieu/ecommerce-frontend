@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useChatStore } from './chatStore';
 
 export type GroupCallStatus = 'idle' | 'ringing' | 'in_call';
 
@@ -54,8 +55,13 @@ export const useGroupCallStore = create<GroupCallStore>()((set) => ({
 
   receiveGroupCall: (groupId, groupName, callId, callType, callerId, callerName) =>
     set((state) => {
-      if (state.status === 'in_call') return state;
+      // Duplicate event for the same call — no-op
       if (state.callId === callId) return state;
+      // Busy with another group call (ringing or in_call) → drop the new one
+      if (state.status !== 'idle') return state;
+      // Cross-store guard — already in / ringing a 1-1 call
+      const oneOnOne = useChatStore.getState().call;
+      if (oneOnOne.callStatus !== 'idle') return state;
       return { ...state, groupId, groupName, callId, callType, status: 'ringing', callerId, callerName, isInitiator: false };
     }),
 

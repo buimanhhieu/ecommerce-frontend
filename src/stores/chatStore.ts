@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Message } from '@/features/chat/types';
+import { useGroupCallStore } from './groupCallStore';
 
 export type CallStatus = 'idle' | 'calling' | 'incoming' | 'in_call';
 
@@ -163,9 +164,15 @@ export const useChatStore = create<ChatState>()((set) => ({
 
   receiveCall: (conversationId, callId, callType, callerId, callerName) =>
     set((state) => {
-      // Don't override an active/same call
-      if (state.call.callStatus === 'in_call') return state;
-      if (state.call.callId === callId) return state; // deduplicate duplicate events
+      // Duplicate event for the same call — no-op
+      if (state.call.callId === callId) return state;
+      // Busy with another call (incoming / calling / in_call) → drop the new one.
+      // This prevents call state from being overwritten when a second caller
+      // rings while the first call is still pending.
+      if (state.call.callStatus !== 'idle') return state;
+      // Cross-store guard — already in / ringing a group call
+      const groupCall = useGroupCallStore.getState();
+      if (groupCall.status !== 'idle') return state;
       return {
         call: {
           callId,
