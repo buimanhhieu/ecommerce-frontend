@@ -293,7 +293,11 @@ export default function AiChatWidget() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      if ((e.nativeEvent as KeyboardEvent).isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      handleSend();
+    }
   };
 
   const handleOpenConv = async (conv: typeof conversations[0]) => {
