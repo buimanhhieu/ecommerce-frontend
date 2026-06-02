@@ -73,7 +73,9 @@ export interface OcrResult {
 
 export const sellerApplicationService = {
   submit: (data: SellerApplicationRequest) =>
-    api.post<SellerApplicationResponse>('/api/users/seller-applications', data).then((r) => r.data),
+    api
+      .post<SellerApplicationResponse>('/api/users/seller-applications', data, { timeout: 60000 })
+      .then((r) => r.data),
 
   getMyApplication: () =>
     api.get<SellerApplicationResponse>('/api/users/seller-applications/my').then((r) => r.data),
@@ -91,6 +93,6 @@ export const sellerApplicationService = {
 
   runOcr: (imageUrl: string) =>
     api
-      .post<OcrResult>('/api/users/seller-applications/ocr-cccd', { imageUrl })
+      .post<OcrResult>('/api/users/seller-applications/ocr-cccd', { imageUrl }, { timeout: 60000 })
       .then((r) => r.data),
 };
