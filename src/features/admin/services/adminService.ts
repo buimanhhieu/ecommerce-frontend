@@ -28,6 +28,7 @@ export interface EvidenceMessageSnapshot {
   content?: string;
   timestamp?: string;
   createdAt?: string;
+  type?: string;
 }
 
 export interface AdminProductResponse {

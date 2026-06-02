@@ -27,6 +27,7 @@ import {
 } from '@ant-design/icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminService, type ChatReportItem, type EvidenceMessageSnapshot } from '../services/adminService';
+import { userService } from '@/features/user/services/userService';
 
 const { TextArea } = Input;
 const { Text, Paragraph } = Typography;
@@ -73,12 +74,63 @@ const REASON_LABELS: Record<string, string> = {
   OTHER: 'Lý do khác',
 };
 
+function renderMessageContent(msg: EvidenceMessageSnapshot) {
+  if (!msg) return '';
+  const type = msg.type || 'TEXT';
+  const content = msg.content || msg.text || '';
+  if (type === 'TEXT') return content;
+
+  try {
+    const parsed = JSON.parse(content);
+    switch (type) {
+      case 'FRIEND_REQUEST':
+        return '[Lời mời kết bạn]';
+      case 'FRIEND_ACCEPT':
+        return '[Đã chấp nhận kết bạn]';
+      case 'PRODUCT':
+        return `[Sản phẩm: ${parsed.name || parsed.productId || 'Sản phẩm'}]`;
+      case 'INVOICE':
+        return `[Hóa đơn đơn hàng #${(parsed.orderId || '').slice(-8).toUpperCase()}]`;
+      case 'VOUCHER':
+        return `[Voucher: ${parsed.code || parsed.voucherId || 'Voucher'}]`;
+      case 'CALL':
+        return parsed.status === 'missed' ? '[Cuộc gọi nhỡ]' : '[Cuộc gọi thoại/video]';
+      case 'IMAGE':
+        return '[Hình ảnh]';
+      case 'VIDEO':
+        return '[Video]';
+      case 'AUDIO':
+        return '[Tin nhắn thoại]';
+      case 'PDF':
+        return '[Tài liệu PDF]';
+      case 'GIF':
+        return '[Ảnh GIF]';
+      default:
+        return content;
+    }
+  } catch (e) {
+    return content;
+  }
+}
+
 export default function AdminReportsPage() {
   const [tab, setTab] = useState('PENDING');
   const [viewReport, setViewReport] = useState<ChatReportItem | null>(null);
   const [actionModal, setActionModal] = useState<{ report: ChatReportItem; action: 'RESOLVED' | 'REJECTED' } | null>(null);
   const [form] = Form.useForm();
   const queryClient = useQueryClient();
+
+  const { data: reporterProfile } = useQuery({
+    queryKey: ['user-profile', viewReport?.reporterId],
+    queryFn: () => userService.getProfileById(viewReport!.reporterId),
+    enabled: !!viewReport?.reporterId,
+  });
+
+  const { data: reportedUserProfile } = useQuery({
+    queryKey: ['user-profile', viewReport?.reportedUserId],
+    queryFn: () => userService.getProfileById(viewReport!.reportedUserId),
+    enabled: !!viewReport?.reportedUserId,
+  });
 
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ['admin-chat-reports', tab],
@@ -340,10 +392,20 @@ export default function AdminReportsPage() {
                 <Text code copyable={viewReport.id ? { text: viewReport.id } : false}>{viewReport.id || '—'}</Text>
               </Descriptions.Item>
               <Descriptions.Item label="Người báo cáo">
-                <Text code copyable={viewReport.reporterId ? { text: viewReport.reporterId } : false}>{viewReport.reporterId || '—'}</Text>
+                <Space direction="vertical" size={0}>
+                  <Text strong>{reporterProfile?.fullName || '—'}</Text>
+                  <Text code copyable={viewReport.reporterId ? { text: viewReport.reporterId } : false} style={{ fontSize: 11 }}>
+                    {viewReport.reporterId || '—'}
+                  </Text>
+                </Space>
               </Descriptions.Item>
               <Descriptions.Item label="Người bị báo cáo">
-                <Text code copyable={viewReport.reportedUserId ? { text: viewReport.reportedUserId } : false}>{viewReport.reportedUserId || '—'}</Text>
+                <Space direction="vertical" size={0}>
+                  <Text strong>{reportedUserProfile?.fullName || '—'}</Text>
+                  <Text code copyable={viewReport.reportedUserId ? { text: viewReport.reportedUserId } : false} style={{ fontSize: 11 }}>
+                    {viewReport.reportedUserId || '—'}
+                  </Text>
+                </Space>
               </Descriptions.Item>
               <Descriptions.Item label="Mã cuộc trò chuyện" span={2}>
                 <Text code copyable={viewReport.conversationId ? { text: viewReport.conversationId } : false}>{viewReport.conversationId || '—'}</Text>
@@ -436,7 +498,20 @@ export default function AdminReportsPage() {
                   dataSource={viewReport.evidenceMessages}
                   renderItem={(msg: EvidenceMessageSnapshot) => {
                     const isReporterSender = msg && msg.senderId === viewReport.reporterId;
+                    const isReportedSender = msg && msg.senderId === viewReport.reportedUserId;
                     const safeSenderId = msg?.senderId || '';
+
+                    // Lấy tên hiển thị: Tên người dùng thực tế từ API, fallback về nhãn cứng và ID rút gọn
+                    let senderName = '';
+                    if (isReporterSender) {
+                      senderName = reporterProfile?.fullName || 'Người báo cáo';
+                    } else if (isReportedSender) {
+                      senderName = reportedUserProfile?.fullName || 'Người bị báo cáo';
+                    } else {
+                      senderName = 'Hệ thống';
+                    }
+                    const formattedSenderLabel = `${senderName} (${safeSenderId ? safeSenderId.slice(-6).toUpperCase() : ''})`;
+
                     return (
                       <List.Item style={{ padding: '8px 0' }}>
                         <Card
@@ -449,15 +524,14 @@ export default function AdminReportsPage() {
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                             <Text strong>
-                              {isReporterSender ? 'Người báo cáo' : 'Người bị báo cáo'}{' '}
-                              {safeSenderId ? `(${safeSenderId.slice(-6).toUpperCase()})` : ''}
+                              {formattedSenderLabel}
                             </Text>
                             <Text type="secondary" style={{ fontSize: '11px' }}>
                               {msg?.createdAt || msg?.timestamp ? new Date(msg.createdAt || msg.timestamp).toLocaleString('vi-VN') : '—'}
                             </Text>
                           </div>
                           <Paragraph style={{ margin: 0, fontSize: '13px', whiteSpace: 'pre-wrap' }}>
-                            {msg?.content || msg?.text || ''}
+                            {renderMessageContent(msg)}
                           </Paragraph>
                         </Card>
                       </List.Item>
