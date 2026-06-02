@@ -56,6 +56,8 @@ export default function AdminSellerApplicationsPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-seller-apps'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
       setReviewModal(null);
+      setViewApp(null);
+      form.resetFields();
     },
     onError: (err: any) => message.error(err?.response?.data?.message || 'Lỗi'),
   });
@@ -68,6 +70,8 @@ export default function AdminSellerApplicationsPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-seller-apps'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
       setReviewModal(null);
+      setViewApp(null);
+      form.resetFields();
     },
     onError: (err: any) => message.error(err?.response?.data?.message || 'Lỗi'),
   });
