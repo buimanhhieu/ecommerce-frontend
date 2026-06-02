@@ -43,7 +43,10 @@ export default function AdminAdsPage() {
     if (!forceStopping || !reason.trim()) return;
     forceStopMutation.mutate(
       { id: forceStopping.id, reason: reason.trim() },
-      { onSuccess: () => { setForceStopping(null); setReason(''); } }
+      {
+        onSuccess: () => { setForceStopping(null); setReason(''); },
+        onError: () => { setForceStopping(null); setReason(''); },
+      }
     );
   };
 

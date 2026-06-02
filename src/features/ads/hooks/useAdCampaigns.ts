@@ -66,6 +66,10 @@ export function useAdminCampaigns(status: AdCampaignStatus = 'PENDING') {
   });
 }
 
+function backendMessage(err: any, fallback: string) {
+  return err?.response?.data?.message || err?.response?.data?.error || fallback;
+}
+
 export function useApproveCampaign() {
   const qc = useQueryClient();
   return useMutation({
@@ -75,7 +79,7 @@ export function useApproveCampaign() {
       qc.invalidateQueries({ queryKey: ACTIVE_KEY });
       toast.success('Đã duyệt chiến dịch');
     },
-    onError: () => toast.error('Không duyệt được'),
+    onError: (err: any) => toast.error(backendMessage(err, 'Không duyệt được')),
   });
 }
 
@@ -88,7 +92,7 @@ export function useRejectCampaign() {
       qc.invalidateQueries({ queryKey: ADMIN_KEY });
       toast.success('Đã từ chối chiến dịch');
     },
-    onError: () => toast.error('Không từ chối được'),
+    onError: (err: any) => toast.error(backendMessage(err, 'Không từ chối được')),
   });
 }
 
@@ -102,6 +106,10 @@ export function useForceStopCampaign() {
       qc.invalidateQueries({ queryKey: ACTIVE_KEY });
       toast.success('Đã buộc dừng chiến dịch');
     },
-    onError: () => toast.error('Không dừng được chiến dịch'),
+    onError: (err: any) => {
+      toast.error(backendMessage(err, 'Không dừng được chiến dịch'));
+      // Refetch để xoá campaign đã đổi trạng thái khỏi UI nếu data cũ
+      qc.invalidateQueries({ queryKey: ADMIN_KEY });
+    },
   });
 }
